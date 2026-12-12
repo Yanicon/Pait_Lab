@@ -12,6 +12,7 @@ import {
   drawFlag,
   drawPenguin,
   drawSnow,
+  drawWinterSky,
   drawYeti,
   hudText,
   makeSnow,
@@ -146,8 +147,7 @@ export function PenguinThrow() {
 
     /* ---------- Отрисовка ---------- */
     // небо
-    ctx.fillStyle = WINTER.sky;
-    ctx.fillRect(0, 0, w, h);
+    drawWinterSky(ctx, w, h);
     // далёкие холмы с параллаксом
     ctx.fillStyle = WINTER.ice;
     const hillShift = -(s.camX * 0.25) % 420;
