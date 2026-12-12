@@ -61,7 +61,7 @@ export function DemoStage({ children, caption, hint, status, tall, short, style,
       <div
         className={`demo-stage${tall ? ' is-tall' : ''}${short ? ' is-short' : ''}`}
         style={style}
-        role="img"
+        role="group"
         aria-label={label ?? 'Интерактивная демонстрация анимации'}
       >
         {children}

@@ -109,10 +109,11 @@ export function bindAction(
       onAction();
     }
   };
-  el.addEventListener('pointerdown', pointer);
+  // click fires for a deliberate tap, not for swiping the scrollable game dialog.
+  el.addEventListener('click', pointer);
   el.addEventListener('keydown', key);
   return () => {
-    el.removeEventListener('pointerdown', pointer);
+    el.removeEventListener('click', pointer);
     el.removeEventListener('keydown', key);
   };
 }

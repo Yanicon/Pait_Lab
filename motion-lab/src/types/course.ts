@@ -17,7 +17,7 @@ export type FigmaTool = 'prototype' | 'motion';
 export interface LessonTask {
   /** Конкретный результат, который нужно спроектировать в Figma */
   goal: string;
-  /** Основной инструмент Figma: Smart-Animate прототип или плагин Figma Motion */
+  /** Основной инструмент Figma: Smart-Animate прототип или таймлайн Figma Motion */
   tool: FigmaTool;
   /** Пояснение к выбору инструмента */
   toolNote?: string;
@@ -50,6 +50,10 @@ export interface Lesson {
   goal: string;
   /** Идентификатор демо-компонента в реестре demos/registry.ts */
   demoId: string;
+  /** Короткая инструкция по контролам именно этой демонстрации. */
+  demoGuide: string;
+  /** Практический сценарий и граница применимости. */
+  useCase: { title: string; example: string; avoid: string };
   /** «Что происходит» — абзацы */
   whatHappens: string[];
   /** «Почему это работает» — абзацы */

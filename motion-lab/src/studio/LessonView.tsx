@@ -18,7 +18,7 @@ import { fadeUp, staggerChildren } from '../motion/presets';
 
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
-    <div className={`reveal${open ? ' is-open' : ''}`}>
+    <div className={`reveal${open ? ' is-open' : ''}`} aria-hidden={!open}>
       <div>{children}</div>
     </div>
   );
@@ -92,12 +92,12 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
     }
   };
 
-  const item = fadeUp;
+  const item = reduceMotion ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } } : fadeUp;
 
   return (
     <motion.article
       className="lesson-flow"
-      variants={staggerChildren(0.07, 0.05)}
+      variants={reduceMotion ? staggerChildren(0, 0) : staggerChildren(0.07, 0.05)}
       initial="hidden"
       animate="visible"
       aria-label={lesson.title}
@@ -123,7 +123,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
 
       {/* Демонстрация */}
       <motion.section variants={item} aria-label="Интерактивная демонстрация">
-        {Demo ? <Demo /> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
+        {Demo ? <><Demo /><p className="small muted" style={{ marginBlockStart: "var(--space-3, 12px)" }}><b>Как проверить: </b>{lesson.demoGuide}</p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 
       {/* Параметры движения */}
@@ -145,6 +145,14 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
         <ExplainBlock title="Что происходит" paragraphs={lesson.whatHappens} />
         <div className="explain-divider" />
         <ExplainBlock title="Почему это работает" paragraphs={lesson.whyItWorks} />
+      </motion.section>
+
+      <motion.section variants={item} className="card card-pad-lg explain-block-wrap" aria-label="Где применить">
+        <div className="explain-block">
+          <h3>Где применить</h3>
+          <p><b>{lesson.useCase.title}.</b> {lesson.useCase.example}</p>
+          <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
+        </div>
       </motion.section>
 
       {/* Сравнение */}
@@ -182,7 +190,10 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
           )}
         </div>
         <div className="task-body">
-          <p className="task-goal">{lesson.task.goal}</p>
+          <div>
+            <h3 className="spec-title">Что сделать</h3>
+            <p className="task-goal">{lesson.task.goal}</p>
+          </div>
           {lesson.task.toolNote && <p className="task-toolnote small muted">{lesson.task.toolNote}</p>}
 
           {/* Общая рекомендация ко всем заданиям курса */}
@@ -208,7 +219,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
           </div>
 
           <div>
-            <p className="spec-title">Как делать в Figma</p>
+            <h3 className="spec-title">План работы</h3>
             <ol className="stack gap-2 small task-list task-steps">
               {lesson.task.steps.map((st, i) => (
                 <li key={i}>
@@ -217,18 +228,6 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
                 </li>
               ))}
             </ol>
-          </div>
-
-          <div>
-            <p className="spec-title">Критерии самопроверки</p>
-            <ul className="stack gap-2 small task-list">
-              {lesson.task.criteria.map((c, i) => (
-                <li key={i}>
-                  <span className="task-diamond" aria-hidden="true">◆</span>
-                  <span>{c}</span>
-                </li>
-              ))}
-            </ul>
           </div>
 
           <div className="task-actions">
@@ -248,10 +247,9 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
           <div className="agent-card">
             <div className="agent-head">
               <div className="stack gap-2">
-                <b className="small">Быстрый путь: Figma Agents</b>
+                <h3 className="small">Пример запроса для Figma Agents</h3>
                 <span className="micro muted">
-                  Ручная настройка — не единственный способ. Откройте в Figma панель Agents, вставьте запрос — агент
-                  соберёт каркас, а параметры вы донастроите вручную.
+                  Если Figma Agent доступен в вашем файле, вставьте запрос как черновик. Затем вручную проверьте состояния и триггеры в Present.
                 </span>
               </div>
               <Button variant="secondary" size="sm" onClick={copyAgentsPrompt} aria-label="Скопировать запрос для Figma Agents">
@@ -263,6 +261,18 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               формулировки под вашу задачу.
             </p>
             <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+          </div>
+
+          <div>
+            <h3 className="spec-title">Критерии самопроверки</h3>
+            <ul className="stack gap-2 small task-list">
+              {lesson.task.criteria.map((c, i) => (
+                <li key={i}>
+                  <span className="task-diamond" aria-hidden="true">◆</span>
+                  <span>{c}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="task-complete-row">

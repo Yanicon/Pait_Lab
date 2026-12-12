@@ -1,314 +1,104 @@
-/* ============================================================
-   PAIT Lab — Зимние игры. «Тюлень-батут».
-   Дань уважения Yeti Sports Seal Bounce: пингвин подбрасывает
-   тюленя вверх через ледяные ярусы с тюленями — каждый контакт
-   подбрасывает дальше. Высота в метрах, рекорды сохраняются.
-   ============================================================ */
+import { useRef, useState } from 'react';
+import { drawSealHead, hudText, WINTER } from './art';
+import { useGameLoop } from './engine';
+import { Choice, drawMeter, useWinterScenery, WinterStage } from './WinterStage';
+import { clamp, type GameProps, type Medal } from './winterProgress';
 
-import { useEffect, useRef, useState } from 'react';
-import {
-  WINTER,
-  type Flake,
-  drawPenguin,
-  drawSealHead,
-  drawSnow,
-  drawWinterSky,
-  hudText,
-  makeSnow,
-} from './art';
-import { bindAction, loadBest, saveBest, useGameLoop } from './engine';
+const CONFIG = [
+  { path: [0, -1, 1], beat: 1.65, window: 0.23 },
+  { path: [1, -1, 0, 1, 0], beat: 1.52, window: 0.19 },
+  { path: [-1, 0, 1, -1, 1, 0, -1], beat: 1.38, window: 0.165 },
+];
+const LANES = ['Лево', 'Центр', 'Право'];
+const IDEAL = 0.64;
+type Phase = 'ready' | 'aim' | 'climb' | 'done';
+type State = { phase: Phase; time: number; step: number; mistakes: number; perfect: number; lane: number; from: number; position: number };
+const fresh = (): State => ({ phase: 'ready', time: 0, step: 0, mistakes: 0, perfect: 0, lane: 0, from: 0, position: 0 });
 
-const PX_PER_M = 9;
-const G = 1150;
-const LEDGE_STEP = 96; // расстояние между ярусами
-const BALL_R = 15;
-
-interface Body {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-}
-
-interface Ledge {
-  x: number; // центр яруса
-  y: number;
-  side: -1 | 1; // откуда торчит тюлень
-  hit: boolean;
-}
-
-interface State {
-  phase: 'ready' | 'aim' | 'fly' | 'done';
-  aimT: number;
-  power: number;
-  ball: Body;
-  ledges: Ledge[];
-  camY: number;
-  maxY: number;
-  startScreenY: number;
-  heightResult?: number;
-  puffs: Array<{ x: number; y: number; life: number }>;
-}
-
-function buildLedges(count: number, firstY: number): Ledge[] {
-  const ledges: Ledge[] = [];
-  for (let i = 0; i < count; i++) {
-    ledges.push({
-      x: 0.5 + (i % 2 === 0 ? 0.22 : -0.22),
-      y: firstY - i * LEDGE_STEP,
-      side: i % 2 === 0 ? 1 : -1,
-      hit: false,
-    });
-  }
-  return ledges;
-}
-
-export function SealBounce() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const areaRef = useRef<HTMLDivElement | null>(null);
-  const flakes = useRef<Flake[]>([]);
-  const st = useRef<State>({
-    phase: 'ready',
-    aimT: 0,
-    power: 0,
-    ball: { x: 0, y: 0, vx: 0, vy: 0 },
-    ledges: [],
-    camY: 0,
-    maxY: 0,
-    startScreenY: 0,
-    puffs: [],
-  });
-  const [best, setBest] = useState(() => loadBest('seal'));
-  const bestRef = useRef(best);
-  bestRef.current = best;
-
-  const act = useRef<() => void>(() => undefined);
-  act.current = () => {
-    const s = st.current;
+export function SealBounce({ level, onFinish }: GameProps) {
+  const config = CONFIG[level];
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useWinterScenery();
+  const state = useRef<State>(fresh());
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [lane, setLane] = useState(0);
+  const [status, setStatus] = useState('Выберите дорожку активного карниза и нажмите «Прыгнуть» в отмеченной зоне шкалы. Две страховки на маршрут.');
+  const set = (p: Phase) => { state.current.phase = p; state.current.time = 0; setPhase(p); };
+  const announce = () => {
+    const s = state.current;
+    setStatus('Ярус ' + (s.step + 1) + ' из ' + config.path.length + ': ' + LANES[config.path[s.step] + 1].toLowerCase() + '. Страховок: ' + (2 - s.mistakes) + '.');
+  };
+  const steer = (n: number) => {
+    const s = state.current;
+    if (s.phase !== 'ready' && s.phase !== 'aim') return;
+    s.lane = clamp(n, -1, 1);
+    setLane(s.lane);
+  };
+  const finish = (cleared: boolean) => {
+    const s = state.current;
+    const medal: Medal = cleared ? s.mistakes === 0 ? 3 : s.mistakes === 1 ? 2 : 1 : 0;
+    const detail = 'Ярусы: ' + s.step + '/' + config.path.length + ' · точных прыжков: ' + s.perfect + '.';
+    set('done'); setStatus((cleared ? 'Вершина взята! ' : 'Страховки закончились. ') + detail);
+    onFinish({ medal, score: s.step * 100 + s.perfect * 10, detail });
+  };
+  const fail = (why: string) => {
+    const s = state.current;
+    s.mistakes++;
+    if (s.mistakes > 2) { finish(false); return; }
+    s.time = 0;
+    setStatus(why + ' Повторите ярус ' + (s.step + 1) + '. Страховок: ' + (2 - s.mistakes) + '.');
+  };
+  const action = () => {
+    const s = state.current;
     if (s.phase === 'ready' || s.phase === 'done') {
-      s.phase = 'aim';
-      s.aimT = 0;
-      s.maxY = 99999; // «ещё не поднимался»: любое реальное y ниже
-      s.camY = 0;
-      s.puffs = [];
-      s.heightResult = undefined;
-      s.ball = { x: 0.5, y: 0, vx: 0, vy: 0 };
-      // startScreenY НЕ сбрасываем: он уже проставлен в кадре ready,
-      // и от него строятся ярусы при следующем клике
+      state.current = { ...fresh(), lane, position: lane, from: lane };
+      set('aim'); announce();
     } else if (s.phase === 'aim') {
-      const power = s.power; // 0..1 captured
-      const s0 = s.startScreenY;
-      s.ball = {
-        x: 0.5 + 0.14 * (Math.random() < 0.5 ? -1 : 1),
-        y: s0 - 26,
-        vx: (Math.random() - 0.5) * 0.12,
-        vy: -(680 + 760 * power),
-      };
-      s.ledges = buildLedges(26, s0 - LEDGE_STEP * 1.6);
-      s.phase = 'fly';
+      if (s.lane !== config.path[s.step]) {
+        fail('Нужная дорожка: ' + LANES[config.path[s.step] + 1].toLowerCase() + '.');
+        return;
+      }
+      const beat = s.time / config.beat;
+      if (Math.abs(beat - IDEAL) > config.window) { fail(beat < IDEAL ? 'Слишком рано.' : 'Слишком поздно.'); return; }
+      if (Math.abs(beat - IDEAL) < config.window / 2) s.perfect++;
+      s.step++; s.from = s.position;
+      set('climb'); setStatus('Ярус пройден · ' + s.step + ' из ' + config.path.length + '.');
     }
   };
 
-  useEffect(() => bindAction(areaRef, () => act.current()), []);
-
-  useGameLoop(canvasRef, ({ ctx, w, h }, dt) => {
-    const s = st.current;
-    if (flakes.current.length === 0) flakes.current = makeSnow(60, w, h);
-
-    const waterY = h - 78;
-    if (s.phase === 'ready') s.startScreenY = waterY - 40;
-    const s0 = s.startScreenY || waterY - 40;
-    const ballX = (x: number) => x * w;
-
-    /* ---------- Логика ---------- */
-    if (s.phase === 'aim') {
-      s.aimT += dt;
-      s.power = (Math.sin(s.aimT * Math.PI * 1.5) + 1) / 2;
+  useGameLoop(canvas, (frame, dt) => {
+    const { ctx, w, h } = frame, s = state.current;
+    s.time += dt;
+    if (s.phase === 'aim' && s.time > config.beat * 1.1) fail('Шкала закончилась.');
+    if (s.phase === 'climb' && s.time >= 0.56) {
+      s.position = s.lane;
+      if (s.step === config.path.length) finish(true);
+      else { set('aim'); announce(); }
     }
 
-    if (s.phase === 'fly') {
-      const b = s.ball;
-      b.vy += G * dt;
-      b.x += b.vx * dt; // vx в долях ширины за секунду
-      b.y += b.vy * dt;
-      s.maxY = Math.min(s.maxY, b.y);
-      // пухи
-      for (const pf of s.puffs) pf.life -= dt;
-
-      // столкновения с тюленями на ярусах (только при подъёме)
-      if (b.vy < 0) {
-        for (const l of s.ledges) {
-          if (l.hit) continue;
-          const lx = ballX(l.x) - l.side * 46;
-          const ly = l.y - 10;
-          if (Math.hypot(ballX(b.x) - lx, b.y - ly) < BALL_R + 20) {
-            l.hit = true;
-            b.vy = -Math.abs(b.vy) * 0.94 - 150;
-            b.vx = (b.x > l.x ? -1 : 1) * (0.06 + Math.random() * 0.06);
-            s.puffs.push({ x: lx, y: ly, life: 0.5 });
-            break;
-          }
-        }
-      }
-      // камера следует вверх: мяч держим на 42% высоты экрана;
-      // camY ≥ 0 — насколько мир смещён вниз (поднялись выше старта)
-      const targetCam = Math.max(0, h * 0.42 - b.y);
-      s.camY += (targetCam - s.camY) * Math.min(1, dt * 6);
-
-      // возвращение в воду
-      if (b.vy > 0 && b.y > s0 - BALL_R) {
-        s.phase = 'done';
-        const heightM = ((s0 - s.maxY) / PX_PER_M) - 0; // уже в пикселях
-        const h1 = Math.round(heightM * 10) / 10;
-        if (h1 > bestRef.current) {
-          setBest(h1);
-          saveBest('seal', h1);
-          bestRef.current = h1;
-        }
-        s.heightResult = h1;
-      }
-    }
-
-    /* ---------- Отрисовка ---------- */
-    drawWinterSky(ctx, w, h);
-
-    // мировая система: сдвиг по камере (camY ≥ 0 — поднялись выше старта)
-    ctx.save();
-    ctx.translate(0, s.camY);
-
-    // ярусы с тюленями
-    if (s.ledges.length > 0) {
-      for (const l of s.ledges) {
-        // отсечение: screen_y = l.y + camY, видимы ярусы в диапазоне [0, h]
-        if (l.y + s.camY < -60 || l.y + s.camY > h + 60) continue;
-        const lx = ballX(l.x);
-        // ледяной карниз
-        ctx.fillStyle = WINTER.ice;
-        ctx.strokeStyle = WINTER.ink;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        if (l.side === 1) {
-          ctx.rect(lx + 26, l.y - 6, w / 2, 12);
-        } else {
-          ctx.rect(0, l.y - 6, lx - 26, 12);
-        }
-        ctx.fill();
-        ctx.stroke();
-        // тюлень, высунувшийся из карниза
-        drawSealHead(ctx, lx - l.side * 46, l.y - 10, 20, l.side === 1);
-        if (l.hit) {
-          ctx.globalAlpha = 0.8;
-          ctx.strokeStyle = WINTER.red;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(lx - l.side * 46, l.y - 10, 26, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-        }
-      }
-    }
-
-    // вода внизу
-    ctx.fillStyle = WINTER.iceShadow;
-    ctx.fillRect(0, s0 + BALL_R, w, h);
-    ctx.strokeStyle = WINTER.ink;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, s0 + BALL_R + 6);
-    ctx.lineTo(w, s0 + BALL_R + 6);
-    ctx.stroke();
-
-    // пингвин-бросающий на стартовой льдине
-    drawPenguin(ctx, w / 2, s0 + BALL_R, 16);
-
-    // мяч-тюлень (в полёте)
-    if (s.phase === 'fly') {
-      const b = s.ball;
-      // силуэт тюленя-шара
-      ctx.fillStyle = '#7665c9';
-      ctx.beginPath();
-      ctx.arc(ballX(b.x), b.y, BALL_R, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#d2c8ff';
-      ctx.beginPath();
-      ctx.arc(ballX(b.x), b.y - 4, BALL_R * 0.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = WINTER.ink;
-      ctx.beginPath();
-      ctx.arc(ballX(b.x) + BALL_R * 0.35, b.y - 3, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // пыхи при отскоках
-    for (const pf of s.puffs) {
-      if (pf.life <= 0) continue;
-      ctx.globalAlpha = pf.life * 1.6;
-      ctx.strokeStyle = WINTER.red;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(pf.x, pf.y, 26 + (0.5 - pf.life) * 20, 0, Math.PI * 2);
-      ctx.stroke();
+    scene(frame, dt);
+    const x = (n: number) => w * (0.50 + n * 0.265);
+    const laneW = w * 0.215, floor = h * 0.76;
+    for (let i = -1; i <= 1; i++) {
+      ctx.strokeStyle = WINTER.ink; ctx.globalAlpha = i === s.lane ? 0.7 : 0.23;
+      ctx.strokeRect(x(i) - laneW / 2, h * 0.23, laneW, floor - h * 0.23);
       ctx.globalAlpha = 1;
     }
-
-    ctx.restore();
-
-    // падающий снег (экранные координаты)
-    drawSnow(ctx, flakes.current, dt, w, h);
-
-    /* ---------- HUD ---------- */
-    if (s.phase === 'fly' || s.phase === 'done') {
-      const live = Math.max(0, (s0 - Math.min(s.ball.y, s0)) / PX_PER_M);
-      hudText(ctx, `${(s.phase === 'done' ? (s.heightResult ?? live) : live).toFixed(1)} м`, w / 2, 36, {
-        size: 26,
-        align: 'center',
-        weight: '700',
-      });
-    }
-    hudText(ctx, `РЕКОРД ${bestRef.current.toFixed(1)} м`, 16, 26, { size: 12, color: WINTER.inkSoft });
-
-    if (s.phase === 'aim') {
-      // шкала мощности
-      const barW = Math.min(220, w * 0.5);
-      const bx = w / 2 - barW / 2;
-      ctx.fillStyle = WINTER.white;
-      ctx.strokeStyle = WINTER.ink;
-      ctx.lineWidth = 2;
-      ctx.fillRect(bx, h - 52, barW, 16);
-      ctx.strokeRect(bx, h - 52, barW, 16);
-      ctx.fillStyle = WINTER.red;
-      ctx.fillRect(bx, h - 52, barW * s.power, 16);
-      hudText(ctx, 'Клик — бросок с этой силой', w / 2, h - 62, {
-        size: 13,
-        align: 'center',
-        color: WINTER.inkSoft,
-      });
-    } else if (s.phase === 'ready') {
-      hudText(ctx, 'Клик или пробел — зарядить бросок', w / 2, h - 30, {
-        size: 13,
-        align: 'center',
-        color: WINTER.inkSoft,
-      });
-    } else if (s.phase === 'done') {
-      const h1 = s.heightResult ?? 0;
-      const isBest = h1 >= bestRef.current - 0.05;
-      hudText(ctx, isBest ? 'НОВЫЙ РЕКОРД!' : 'Тюлень вернулся в воду', w / 2, h - 56, {
-        size: 14,
-        align: 'center',
-        color: isBest ? WINTER.red : WINTER.inkSoft,
-        weight: '700',
-      });
-      hudText(ctx, 'Клик или пробел — снова', w / 2, h - 30, {
-        size: 13,
-        align: 'center',
-        color: WINTER.inkSoft,
-      });
-    }
+    const step = config.path[Math.min(s.step, config.path.length - 1)];
+    const ledgeY = h * 0.32;
+    ctx.fillStyle = WINTER.red;
+    ctx.fillRect(x(step) - laneW / 2, ledgeY, laneW, 8);
+    hudText(ctx, LANES[step + 1].toUpperCase(), x(step), ledgeY - 12, { size: 11, align: 'center', color: WINTER.ink });
+    const t = s.phase === 'climb' ? clamp(s.time / 0.56) : 0;
+    drawSealHead(ctx, x(s.phase === 'climb' ? s.from + (s.lane - s.from) * t : s.phase === 'aim' ? s.lane : s.position), floor - 18 - Math.sin(Math.PI * t) * h * 0.39, w < 415 ? 18 : 23);
+    hudText(ctx, 'ЯРУСЫ ' + s.step + '/' + config.path.length, 16, 25, { size: 12, color: WINTER.ink });
+    hudText(ctx, 'СТРАХОВКИ ' + Math.max(0, 2 - s.mistakes), w - 16, 25, { size: 12, color: WINTER.ink, align: 'right' });
+    if (s.phase === 'aim') drawMeter(frame, clamp(s.time / config.beat), IDEAL, config.window, 'ПРЫЖОК В ЗОНЕ');
   });
 
-  return (
-    <div className="game-stage" ref={areaRef} tabIndex={0} role="button" aria-label="Тюлень-батут: пробел или Enter — действие">
-      <canvas ref={canvasRef} />
-    </div>
-  );
+  return <WinterStage title="Ледяная башня: стрелки выбирают дорожку, пробел или Enter — действие" status={status} canvasRef={canvas}
+    action={action} actionEnabled={phase !== 'climb'} onDirection={d => steer(state.current.lane + d)}
+    buttonLabel={phase === 'aim' ? 'Прыгнуть' : phase === 'climb' ? 'Подъём' : phase === 'done' ? 'Новая попытка' : 'На старт'}
+    controls={<Choice label="Дорожка" items={LANES} value={lane + 1} disabled={phase === 'climb' || phase === 'done'} onChange={i => steer(i - 1)} />} />;
 }
+

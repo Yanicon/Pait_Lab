@@ -4,7 +4,7 @@
    element (layoutId), модальный слой, навигация и reduced motion.
    ============================================================ */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePrefersReducedMotion } from './useClock';
 import { DemoStage, Param, Segmented } from './ui';
@@ -416,12 +416,17 @@ export function DemoT6Modal() {
   const [duration, setDuration] = useState(260);
   const [closeMode, setCloseMode] = useState<'animated' | 'instant'>('animated');
 
+  const reduced = usePrefersReducedMotion();
+  const dialogTitle = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocus = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const entered = phase === 'open';
-  const overlayMs = Math.max(120, Math.round(duration * 0.78));
+  const instantClose = closeMode === 'instant' || reduced;
+  const overlayMs = reduced ? 0 : Math.max(120, Math.round(duration * 0.78));
 
   useEffect(
     () => () => {
@@ -443,39 +448,51 @@ export function DemoT6Modal() {
     };
   }, [phase]);
 
-  // Фокус внутрь слоя при открытии
-  useEffect(() => {
-    if (phase === 'opening') closeBtnRef.current?.focus();
+  useLayoutEffect(() => {
+    if (phase === 'opening' || phase === 'open') {
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        closeBtnRef.current?.focus({ preventScroll: true });
+      }
+    } else if (phase === 'closed' && returnFocus.current) {
+      returnFocus.current = false;
+      triggerRef.current?.focus({ preventScroll: true });
+    }
   }, [phase]);
 
   const closeLayer = useCallback(() => {
-    if (phase === 'opening') {
+    if (phase === 'opening' || (phase === 'open' && instantClose)) {
       setPhase('closed');
-      triggerRef.current?.focus();
       return;
     }
     if (phase !== 'open') return;
-    if (closeMode === 'instant') {
-      setPhase('closed');
-      triggerRef.current?.focus();
-      return;
-    }
     setPhase('closing');
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       setPhase('closed');
-      triggerRef.current?.focus();
     }, T6_MODAL_CLOSE_MS);
-  }, [phase, closeMode]);
+  }, [phase, instantClose]);
 
-  // Escape работает, только пока слой открыт; слушатель снимается в cleanup
   useEffect(() => {
-    if (phase !== 'open') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeLayer();
+    if (phase === 'closed') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeLayer();
+      }
+      if (event.key !== 'Tab') return;
+      const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
+      if (!buttons?.length) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      if (!dialogRef.current?.contains(active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus({ preventScroll: true });
+      }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
   }, [phase, closeLayer]);
 
   const openLayer = () => {
@@ -484,7 +501,8 @@ export function DemoT6Modal() {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    setPhase('opening');
+    returnFocus.current = true;
+    setPhase(reduced ? 'open' : 'opening');
   };
 
   const phaseLabel = phase === 'closed' ? 'закрыто' : phase === 'opening' ? 'открытие' : phase === 'open' ? 'открыто' : 'закрытие';
@@ -496,7 +514,7 @@ export function DemoT6Modal() {
         tall
         label="Модальный слой: открытие и закрытие с обратной анимацией"
         hint="Кнопка, клик по фону или Escape закрывают слой — с обратной анимацией"
-        status={`фаза: ${phaseLabel} · закрытие за ${closeMode === 'animated' ? `${T6_MODAL_CLOSE_MS} мс` : '0 мс'}`}
+        status={`фаза: ${phaseLabel} · закрытие за ${!instantClose ? `${T6_MODAL_CLOSE_MS} мс` : '0 мс'}`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           {/* Расширенный экран: попапу с кнопками нужно место */}
@@ -515,7 +533,9 @@ export function DemoT6Modal() {
                 type="button"
                 className="mini-item"
                 onClick={openLayer}
-                style={{ background: '#ff3b00', borderColor: 'transparent', color: '#fff', fontWeight: 700, textAlign: 'center' }}
+                aria-haspopup="dialog"
+                disabled={phase !== 'closed'}
+                style={{ background: 'var(--accent-strong)', borderColor: 'transparent', color: '#fff', fontWeight: 700, textAlign: 'center' }}
               >
                 Открыть слой
               </button>
@@ -532,15 +552,19 @@ export function DemoT6Modal() {
               >
                 <div
                   className="scene-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby={dialogTitle}
+                  ref={dialogRef}
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     padding: 16,
                     opacity: entered ? 1 : 0,
-                    transform: entered ? 'translateY(0) scale(1)' : 'translateY(16px) scale(0.97)',
+                    transform: reduced || entered ? 'none' : 'translateY(16px) scale(0.97)',
                     transition: `transform ${duration}ms cubic-bezier(0, 0, 0.58, 1), opacity ${duration}ms ease-out`,
                   }}
                 >
-                  <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
+                  <div id={dialogTitle} style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
                   <div style={{ fontSize: '0.7rem', lineHeight: 1.5, color: 'var(--stage-muted)', marginBottom: 14 }}>
                     Изменения применятся ко всем экранам приложения.
                   </div>
@@ -548,7 +572,7 @@ export function DemoT6Modal() {
                     <button ref={closeBtnRef} type="button" onClick={closeLayer} style={t6MiniBtn}>
                       Закрыть
                     </button>
-                    <button type="button" onClick={closeLayer} style={{ ...t6MiniBtn, background: '#ff3b00', borderColor: 'transparent', color: '#fff' }}>
+                    <button type="button" onClick={closeLayer} style={{ ...t6MiniBtn, background: 'var(--accent-strong)', borderColor: 'transparent', color: '#fff' }}>
                       Применить
                     </button>
                   </div>

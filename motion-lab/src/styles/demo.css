@@ -169,7 +169,20 @@
 
 /* Расширенный экран: для сцен, где внутри попап с кнопками */
 .mini-screen.is-wide {
-  width: 320px;
+  width: min(320px, 100%);
+}
+
+.demo-stage:has(.mini-screen.is-wide) {
+  padding-inline: var(--sp-3);
+}
+
+.demo-stage:has(.mini-screen.is-wide) > :first-child {
+  min-width: 0;
+  width: 100%;
+}
+
+.scene-modal:focus-visible {
+  outline: 2px solid var(--stage-text);
 }
 
 /* Слой экрана внутри мини-экрана (shared element, переходы) */

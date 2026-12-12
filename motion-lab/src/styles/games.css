@@ -1,331 +1,147 @@
-/* ============================================================
-   PAIT Lab — Зимние игры: оверлей, хаб, кнопка в шапке.
-   Эстетика сайта (жёсткие линии, плоскости, один акцент)
-   + зимняя палитра из art.ts.
-   ============================================================ */
-
-/* ---------- Кнопка в шапке (новогодняя) ---------- */
-
+/* Winter Lab shares the course's paper, ink, type and spacing. Only the scenery is seasonal. */
 .winter-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--accent);
-  color: #fff;
-  border: 2px solid var(--rule);
-  padding: 7px 12px;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: background var(--t-fast), transform var(--t-fast);
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--sp-2); min-height: 36px; border: 1.5px solid var(--rule);
+  padding: 6px 12px; background: var(--surface); color: var(--text);
+  font: 700 var(--fs-micro)/1.1 var(--font-mono); text-transform: uppercase; cursor: pointer;
 }
-
-.winter-button:hover {
-  background: var(--accent-strong);
-}
-
-.winter-button-flake {
-  transition: transform 0.5s var(--ease-spring);
-}
-
-.winter-button:hover .winter-button-flake {
-  transform: rotate(90deg);
-}
-
-@media (max-width: 640px) {
-  .winter-button span {
-    display: none; /* на узких экранах — только снежинка */
-  }
-}
-
-/* ---------- Оверлей ---------- */
-
+.winter-button:hover { background: var(--accent-strong); color: #fff; }
+.winter-button-flake { width: 16px; height: 16px; flex: 0 0 16px; }
 .winter-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(10, 10, 10, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: clamp(12px, 3vw, 40px);
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  padding: clamp(8px, 3vw, 36px); background: rgba(10,10,10,.64);
 }
-
 .winter-modal {
-  width: min(960px, 100%);
-  max-height: min(92vh, 760px);
-  background: var(--bg);
-  border: 2px solid var(--rule);
-  box-shadow: 8px 8px 0 rgba(10, 10, 10, 1);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  isolation: isolate; display: flex; flex-direction: column; min-height: 0;
+  width: min(1120px,100%); max-height: min(936px,calc(100dvh - clamp(16px,6vw,72px)));
+  overflow: hidden; color: var(--text); background: var(--bg);
+  border: 2px solid var(--rule); box-shadow: var(--shadow-lg);
 }
-
 .winter-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5);
-  border-bottom: 2px solid var(--rule);
-  background: var(--bg-elevated);
+  position: relative; display: flex; align-items: flex-start; justify-content: space-between;
+  flex: 0 0 auto; gap: var(--sp-4); padding: clamp(14px,3vw,31px);
+  border-bottom: 2px solid var(--rule); background: var(--bg-elevated);
 }
-
-.winter-head-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+.winter-head::after {
+  content: ""; pointer-events: none; position: absolute; right: 12%; inset-block: 0;
+  width: min(110px,22%); background: url("/winter/flake.svg") center/70px no-repeat; opacity: .13;
 }
-
+.winter-head-title { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; z-index: 1; }
+.winter-kicker,.winter-origin,.winter-card-origin,.winter-hint,.winter-card-index {
+  font: 600 .68rem/1.35 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary);
+}
+.winter-kicker { color: var(--accent-strong); }
+.winter-title { margin: 3px 0 0; font: 750 clamp(1.25rem,3vw,2.4rem)/1.13 var(--font-display); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .winter-badge {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: #fff;
-  border: 2px solid var(--rule);
-  flex-shrink: 0;
+  flex: 0 0 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid var(--rule);
+  background: var(--accent); color: var(--text);
 }
-
-.winter-kicker {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
+.winter-close,.winter-level,.winter-control {
+  display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: var(--sp-2);
+  padding: 8px 13px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--text);
+  font: 600 .78rem/1.25 var(--font-mono); cursor: pointer; z-index: 1;
 }
-
-.winter-title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.25rem;
-  color: var(--text);
-  line-height: 1.1;
-}
-
-.winter-close {
-  background: none;
-  border: 2px solid var(--rule);
-  padding: 7px 12px;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--text);
-  cursor: pointer;
-  transition: background var(--t-fast);
-  white-space: nowrap;
-}
-
-.winter-close:hover {
-  background: var(--bg-alt);
-}
-
-/* ---------- Хаб: карточки игр ---------- */
-
+.winter-close { flex: 0 0 auto; white-space: nowrap; }
+.winter-close:hover,.winter-control:hover,.winter-level:hover:not(:disabled) { background: var(--accent-strong); color: #fff; }
 .winter-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-4);
-  padding: var(--sp-5);
-  overflow-y: auto;
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-content: start; grid-auto-rows: max-content;
+  gap: var(--sp-4); padding: var(--sp-5); overflow: auto; min-height: 0; overscroll-behavior: contain;
 }
-
 .winter-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  text-align: left;
-  background: var(--surface);
-  border: 2px solid var(--rule);
-  padding: 0 0 var(--sp-3);
-  cursor: pointer;
-  transition: transform var(--t-fast), box-shadow var(--t-fast);
+  min-width: 0; display: flex; flex-direction: column; align-items: stretch; position: relative;
+  padding: 0; text-align: left; border: 1.5px solid var(--rule); color: var(--text);
+  background: var(--surface); cursor: pointer; transition: background-color var(--t-fast),border-color var(--t-fast);
 }
-
-.winter-card:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 4px 4px 0 rgba(10, 10, 10, 1);
-}
-
+.winter-card:hover { border-color: var(--accent-strong); background: var(--bg); }
 .winter-card-art {
-  display: block;
-  border-bottom: 2px solid var(--rule);
+  position: relative; display: grid; place-items: center; height: clamp(124px,18vw,200px); flex-shrink: 0; isolation: isolate;
+  overflow: hidden; border-bottom: 1.5px solid var(--rule);
+  background: var(--bg-alt) url("/winter/snowfield.svg") 53% 54%/cover no-repeat;
 }
-
-.winter-card-art svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.winter-card-art::after {
+  content: ""; position: absolute; pointer-events: none; right: 12px; bottom: 10px; height: 38px; width: 38px;
+  background: url("/winter/gift.svg") center/contain no-repeat; z-index: 1;
 }
-
-.winter-card-name {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--text);
-  padding: var(--sp-3) var(--sp-4) 2px;
-}
-
-.winter-card-origin {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  padding: 0 var(--sp-4);
-}
-
-.winter-card-note {
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--text-secondary);
-  padding: 8px var(--sp-4) 0;
-  flex: 1;
-}
-
+.winter-card-art[data-game="orca"]::after { background-image: url("/winter/flake.svg"); }
+.winter-card-art[data-game="seal"]::after { background-image: url("/winter/fir.svg"); }
+.winter-card-art img,.winter-card-art svg { width: auto; height: 76%; max-width: 68%; object-fit: contain; margin-top: 12px; }
+.winter-card-index { position: absolute; z-index: 2; top: 9px; left: 10px; padding: 4px 7px; color: var(--text); background: var(--surface); border: 1px solid var(--rule); }
+.winter-card-name,.winter-card-origin,.winter-card-note,.winter-card-best { padding-inline: var(--sp-4); }
+.winter-card-name { padding-top: var(--sp-4); font: 700 1rem/1.28 var(--font-display); }
+.winter-card-origin { padding-top: 6px; }
+.winter-card-note { padding-top: var(--sp-2); color: var(--text-secondary); font-size: .9rem; line-height: 1.45; }
 .winter-card-best {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: var(--sp-3) var(--sp-4) 0;
-  padding-top: var(--sp-2);
-  border-top: 1.5px solid var(--hairline);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap;
+  margin-top: auto; padding-block: 15px; font: 600 .73rem/1.35 var(--font-mono);
 }
-
-.winter-card-play {
-  color: var(--accent-strong);
-  font-weight: 700;
-}
-
-.winter-card:hover .winter-card-play {
-  color: var(--accent);
-}
-
-/* ---------- Экран игры ---------- */
-
-.winter-game {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-4) var(--sp-5) var(--sp-5);
-  overflow-y: auto;
-}
-
-.winter-game-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-}
-
-.winter-origin {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-.winter-best {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--accent-strong);
-}
-
+.winter-card-play { padding: 7px 10px; color: var(--text); border: 1px solid var(--rule); background: var(--bg); }
+.winter-card:hover .winter-card-play { color: #fff; background: var(--rule); }
+.winter-game { display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior: contain; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5); }
+.winter-game-meta { display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.winter-best { display: inline-block; color: var(--accent-strong); border: 1px solid currentColor; padding: 6px 9px; font: 700 var(--fs-micro)/1.25 var(--font-mono); }
+.winter-hint { line-height: 1.5; text-align: left; }
 .game-stage {
-  position: relative;
-  height: clamp(320px, 52vh, 480px);
-  border: 2px solid var(--rule);
-  background: #e9f1f6;
-  overflow: hidden;
-  cursor: pointer;
-  user-select: none;
-  touch-action: manipulation;
+  position: relative; flex: 0 0 auto; min-width: 0; width: 100%; height: clamp(260px,47dvh,480px);
+  border: 1.5px solid var(--rule); background: var(--bg-alt); outline-offset: 3px; touch-action: manipulation;
 }
-
-.game-stage canvas {
-  display: block;
-  position: absolute;
-  inset: 0;
+.game-stage canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.winter-modal :focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.winter-season {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--sp-2); min-width: 0; padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--rule);
+  background: var(--bg-alt); font: 600 .78rem/1.45 var(--font-mono);
 }
-
-.winter-hint {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
-  color: var(--text-tertiary);
-  text-align: center;
-}
-
-/* ---------- Адаптив ---------- */
-
+.winter-season a,.winter-credits a { color: var(--accent-strong); }
+.winter-levels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--sp-2); }
+.winter-level { text-align: left; justify-content: flex-start; }
+.winter-level[aria-pressed="true"],.winter-level.is-active { color: #fff; background: var(--rule); }
+.winter-level:disabled { opacity: .55; cursor: not-allowed; }
+.winter-run,.winter-run-result { padding: var(--sp-3); background: var(--surface); border: 1.5px solid var(--rule); overflow-wrap: anywhere; }
+.winter-run-result { border-left: 4px solid var(--accent-strong); }
+.winter-run-goals { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); list-style-position: inside; }
+.winter-controls { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.winter-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 @media (max-width: 860px) {
-  .winter-grid {
-    grid-template-columns: 1fr;
-    padding: var(--sp-4);
-  }
-
-  .winter-game {
-    padding: var(--sp-3) var(--sp-4) var(--sp-4);
-  }
-
-  .game-stage {
-    height: clamp(300px, 48vh, 420px);
-  }
+  .winter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-
+@media (max-width: 640px) {
+  .winter-button { width: 36px; min-height: 36px; padding: 0; }
+  .winter-button span { display: none; }
+  .winter-grid { grid-template-columns: minmax(0,1fr); gap: var(--sp-3); padding: var(--sp-3); }
+  .winter-card-art { height: 126px; }
+  .winter-game,.winter-season { padding: var(--sp-3); }
+  .winter-levels { grid-template-columns: 1fr; }
+  .winter-head,.winter-head-title { gap: var(--sp-2); }
+  .winter-badge { flex-basis: 30px; height: 30px; }
+  .winter-head::after { display: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .winter-button-flake,
-  .winter-card {
-    transition: none;
-  }
+  .winter-button,.winter-card { transition: none; }
 }
-
-/* WINTER FEST — separate visual identity, scoped to the game experience. */
-.winter-button{border:0;border-radius:999px;background:#5740c6;color:white;padding:9px 14px;box-shadow:0 3px 0 #36258a}
-.winter-button:hover{background:#4630ae}
-.winter-overlay{background:rgba(22,18,55,.72);backdrop-filter:blur(8px)}
-.winter-modal{--winter-text:#22234f;--winter-muted:#514f73;width:min(1080px,100%);max-height:min(94dvh,850px);border:1px solid #fff9;border-radius:28px;background:#f6f3ff;color:var(--winter-text);box-shadow:0 24px 80px #18104d55}
-.winter-head{position:relative;background:linear-gradient(120deg,#30206f,#5740c6 60%,#7356d7);color:white;border:0;padding:24px clamp(16px,4vw,36px);isolation:isolate}
-.winter-head::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#ffffff55 1px,transparent 1.5px) 0 0/24px 24px;mask-image:linear-gradient(90deg,transparent,#000)}
-.winter-badge{background:#c9f9e3;color:#30206f;border:0;border-radius:16px;width:50px;height:50px;transform:rotate(-8deg)}
-.winter-kicker{color:#e5ddff;letter-spacing:.13em;font-weight:600}
-.winter-title{color:white;font-size:clamp(1.35rem,3vw,2.4rem);letter-spacing:-.055em;line-height:1.15;margin:4px 0 0}
-.winter-close{background:#ffffff20;border:1px solid #ffffff70;color:white;border-radius:999px;padding:10px 15px}
-.winter-close:hover{background:#ffffff35}
-.winter-grid{padding:clamp(16px,3vw,28px);gap:16px}
-.winter-card{overflow:hidden;min-width:0;background:#fff;border:1px solid #e3dcff;border-radius:20px;padding:0 0 14px;box-shadow:0 5px 0 #dfd6ff;transition:transform .2s,box-shadow .2s}
-.winter-card:hover{transform:translateY(-4px);box-shadow:0 9px 0 #d9ceff,0 12px 24px #44328419}
-.winter-card-art{position:relative;border:0;background:#b9c8ff;isolation:isolate;overflow:hidden;padding:32px 12px 0}
-.winter-card-art[data-game="orca"]{background:#a7e9e0}
-.winter-card-art[data-game="seal"]{background:#f8bcdd}
-.winter-card-art svg{border-radius:16px 16px 0 0;transition:transform .25s ease-out}
-.winter-card:hover .winter-card-art svg{transform:scale(1.045)}
-.winter-card-index{position:absolute;left:13px;top:11px;font:700 10px var(--font-mono);color:#292053;letter-spacing:.08em}
-.winter-card-name{font-size:clamp(1.05rem,2vw,1.35rem);letter-spacing:-.05em;color:var(--winter-text);padding:16px 15px 3px}
-.winter-card-origin,.winter-origin,.winter-hint{color:var(--winter-muted);letter-spacing:.04em}
-.winter-card-origin,.winter-card-note{padding-left:15px;padding-right:15px}
-.winter-card-note{color:var(--winter-muted)}
-.winter-card-best{margin:14px 15px 0;padding-top:12px;border-color:#e9e2ff;color:var(--winter-text);letter-spacing:0;flex-wrap:wrap}
-.winter-card-play{background:#5740c6;color:white;border-radius:999px;padding:8px 11px;font-weight:700}
-.winter-card:hover .winter-card-play{color:white;background:#38258a}
-.winter-best{color:#922050;background:#ffe0ef;padding:8px 12px;border-radius:999px}
-.game-stage{background:#dceaff;border:1px solid #b1b8ef;border-radius:20px;box-shadow:0 5px 0 #dbd3fa;outline-offset:4px}
-.winter-modal :focus-visible{outline:3px solid #b64d8f;outline-offset:3px}
-.winter-hint{line-height:1.5}
-@media(max-width:860px){.winter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:550px){.winter-grid{grid-template-columns:1fr}.winter-head{padding:16px}.winter-modal{border-radius:18px;max-height:94dvh}.winter-card-art svg{max-height:150px;object-fit:contain}.winter-badge{width:37px;height:37px}.winter-close{padding:8px 10px}}
-@media(prefers-reduced-motion:reduce){.winter-card,.winter-card-art svg,.winter-button{transition:none}.winter-card:hover,.winter-card:hover .winter-card-art svg{transform:none}}
+.winter-run-status { color: var(--text-secondary); font: 600 .78rem/1.45 var(--font-mono); }
+.winter-control-group { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.winter-control.is-primary { background: var(--rule); color: #fff; }
+.winter-control.is-primary:hover { background: var(--accent-strong); }
+.winter-control[aria-pressed="true"] { border-color: var(--accent-strong); box-shadow: inset 0 -3px var(--accent-strong); }
+.winter-control:disabled { opacity: .53; cursor: not-allowed; }
+/* Only the dialog content scrolls. Its cards keep their intrinsic height. */
+.winter-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.winter-scroll .winter-grid,.winter-scroll .winter-game { overflow: visible; }
+.winter-level { flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; }
+.winter-level span { font-size: .68rem; }
+.winter-season > span { min-width: 62px; font-size: 1.15rem; line-height: 1; text-align: center; padding: 8px; border: 1.5px solid var(--rule); background: var(--surface); }
+.winter-season strong { color: var(--text); }
+.winter-season p { color: var(--text-secondary); font-family: var(--font); font-weight: 400; }
+.winter-run { display: flex; flex-direction: column; gap: var(--sp-3); }
+.winter-run-goals { flex-direction: column; gap: var(--sp-1); }
+.winter-run-goals span { color: var(--text-secondary); font-size: var(--fs-small); }
+.winter-run-result { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.winter-credits { padding: 0 var(--sp-5) var(--sp-4); font: 600 .73rem/1.35 var(--font-mono); }
+@media (max-width: 640px) {
+  .winter-levels { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .winter-level { padding: 5px; font-size: .64rem; overflow-wrap: anywhere; }
+  .winter-level span { font-size: .61rem; }
+  .winter-credits { padding: 0 var(--sp-3) var(--sp-3); }
+}
+.winter-scroll { overscroll-behavior: contain; }
+.game-stage { touch-action: pan-y; }

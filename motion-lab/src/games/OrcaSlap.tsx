@@ -1,307 +1,101 @@
-/* ============================================================
-   PAIT Lab — Зимние игры. «Удар касатки».
-   Дань уважения Yeti Sports Orca Slap: касатка выбивает пингвина
-   из лунки в сторону мишени-медведя. Маятник цели курсирует
-   по дуге — клик в нужный момент задаёт угол запуска.
-   5 бросков за раунд; кольца: 100 / 50 / 25 очков.
-   ============================================================ */
+import { useRef, useState } from 'react';
+import { drawOrca, drawPenguin, drawTarget, hudText, WINTER } from './art';
+import { useGameLoop } from './engine';
+import { Choice, drawMeter, useWinterScenery, WinterStage } from './WinterStage';
+import { clamp, levelMedal, type GameProps } from './winterProgress';
 
-import { useEffect, useRef, useState } from 'react';
-import {
-  WINTER,
-  type Flake,
-  drawOrca,
-  drawPenguin,
-  drawSnow,
-  drawWinterSky,
-  drawTarget,
-  hudText,
-  makeSnow,
-} from './art';
-import { bindAction, loadBest, saveBest, useGameLoop } from './engine';
+const CONFIG = [
+  { rate: 0.95, window: 0.14, bronze: 150, silver: 265, gold: 410 },
+  { rate: 1.24, window: 0.111, bronze: 230, silver: 340, gold: 460 },
+  { rate: 1.55, window: 0.092, bronze: 300, silver: 420, gold: 540 },
+];
+const SHOTS = 5;
+type Phase = 'aim' | 'power' | 'flight' | 'between' | 'done';
+type State = { phase: Phase; time: number; target: number; aim: number; power: number; throwN: number; score: number; combo: number; hit: number; safe: number };
+const fresh = (): State => ({ phase: 'aim', time: 0, target: 0.63, aim: 0.25, power: 0, throwN: 1, score: 0, combo: 0, hit: 0, safe: 0 });
 
-const SLAPS = 5;
-const G = 1150;
-const V0 = 1020;
-
-interface Body {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-}
-
-interface State {
-  phase: 'aim' | 'fly' | 'between' | 'over';
-  aimT: number;
-  orcaRise: number;
-  orcaX: number;
-  orcaY: number;
-  penguin: Body;
-  ghost: Array<{ x: number; y: number }>;
-  hitFlash: number;
-  hitText: string;
-  hitTextT: number;
-  slap: number;
-  score: number;
-  roundScore: number;
-}
-
-export function OrcaSlap() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const areaRef = useRef<HTMLDivElement | null>(null);
-  const flakes = useRef<Flake[]>([]);
-  const st = useRef<State>({
-    phase: 'aim',
-    aimT: 0,
-    orcaRise: 0.55,
-    orcaX: 0,
-    orcaY: 0,
-    penguin: { x: 0, y: 0, vx: 0, vy: 0 },
-    ghost: [],
-    hitFlash: 0,
-    hitText: '',
-    hitTextT: 0,
-    slap: 1,
-    score: 0,
-    roundScore: 0,
-  });
-  const [best, setBest] = useState(() => loadBest('orca'));
-  const bestRef = useRef(best);
-  bestRef.current = best;
-
-  const act = useRef<() => void>(() => undefined);
-  act.current = () => {
-    const s = st.current;
+export function OrcaSlap({ level, onFinish }: GameProps) {
+  const config = CONFIG[level];
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scene = useWinterScenery();
+  const state = useRef<State>(fresh());
+  const [phase, setPhase] = useState<Phase>('aim');
+  const [risk, setRisk] = useState(0);
+  const [status, setStatus] = useState('Совместите метку с буем и зафиксируйте прицел. Затем остановите мощность в выделенной зоне.');
+  const set = (p: Phase) => { state.current.phase = p; state.current.time = 0; setPhase(p); };
+  const action = () => {
+    const s = state.current;
     if (s.phase === 'aim') {
-      // угол по маятнику: -18° .. +58°
-      const theta = ((Math.sin(s.aimT * Math.PI * 1.35) + 1) / 2) * (76 * Math.PI) / 180 - (18 * Math.PI) / 180;
-      const p = s.penguin;
-      p.x = s.orcaX;
-      p.y = s.orcaY - 96;
-      p.vx = Math.cos(theta) * V0;
-      p.vy = -Math.sin(theta) * V0;
-      s.ghost = [];
-      s.phase = 'fly';
+      s.power = 0;
+      set('power');
+      setStatus('Прицел зафиксирован. Теперь нажмите в зоне мощности; красный режим сложнее, зато даёт больше очков.');
+    } else if (s.phase === 'power') {
+      const ideal = risk ? 0.73 : 0.59;
+      const window = config.window * (risk ? 0.67 : 1);
+      const error = Math.hypot((s.aim - s.target) / window, (s.power - ideal) / (risk ? 0.175 : 0.25));
+      const points = error <= 0.39 ? 100 : error <= 0.71 ? 65 : error <= 1 ? 35 : 0;
+      s.combo = points ? s.combo + 1 : 0;
+      s.hit = points ? Math.round(points * (risk ? 1.38 : 1)) + Math.min(24, (s.combo - 1) * 8) : 0;
+      s.safe = points;
+      set('flight');
+      setStatus('Бросок в полёте.');
     } else if (s.phase === 'between') {
-      nextSlap();
-    } else if (s.phase === 'over') {
-      s.phase = 'aim';
-      s.aimT = 0;
-      s.slap = 1;
-      s.score = 0;
-      s.roundScore = 0;
-      s.ghost = [];
+      s.throwN++;
+      set('aim');
+      setStatus('Бросок ' + s.throwN + ' из 5. Выберите режим и совместите метку с буем.');
+    } else if (s.phase === 'done') {
+      state.current = fresh();
+      set('aim');
+      setStatus('Новый раунд. Совместите метку с буем.');
     }
   };
 
-  const nextSlap = () => {
-    const s = st.current;
-    s.slap += 1;
-    s.aimT = 0;
-    s.ghost = [];
-    s.phase = s.slap > SLAPS ? 'over' : 'aim';
-    if (s.phase === 'over') {
-      if (s.score > bestRef.current) {
-        setBest(s.score);
-        saveBest('orca', s.score);
-        bestRef.current = s.score;
-      }
-    }
-  };
-
-  useEffect(() => bindAction(areaRef, () => act.current()), []);
-
-  useGameLoop(canvasRef, ({ ctx, w, h }, dt) => {
-    const s = st.current;
-    if (flakes.current.length === 0) flakes.current = makeSnow(64, w, h);
-
-    /* Геометрия сцены */
-    const waterY = h - 84;
-    const orcaX = w * 0.32;
-    const orcaY = waterY + 6;
-    s.orcaX = orcaX;
-    s.orcaY = orcaY;
-    const targetX = w * 0.78;
-    const targetY = h * 0.3;
-    const targetR = 46;
-
-    /* ---------- Логика ---------- */
+  useGameLoop(canvas, (frame, dt) => {
+    const { ctx, w, h } = frame, s = state.current;
+    s.time += dt;
     if (s.phase === 'aim') {
-      s.aimT += dt;
-      // касатка дышит в лунке
-      s.orcaRise = 0.5 + Math.sin(s.aimT * 2.4) * 0.12;
-    }
-
-    if (s.phase === 'fly') {
-      // три подшага — чтобы пингвин не «проскакивал» сквозь мишень
-      const steps = 3;
-      for (let i = 0; i < steps; i++) {
-        const p = s.penguin;
-        const sdt = dt / steps;
-        p.vy += G * sdt;
-        p.x += p.vx * sdt;
-        p.y += p.vy * sdt;
-        if (i === 0) {
-          s.ghost.push({ x: p.x, y: p.y });
-          if (s.ghost.length > 120) s.ghost.shift();
-        }
-        // попадание в мишень
-        const dx = p.x - targetX;
-        const dy = p.y - targetY;
-        const dist = Math.hypot(dx, dy);
-        if (dist < targetR) {
-          s.hitFlash = 0.6;
-          const ring = dist < targetR * 0.33 ? 100 : dist < targetR * 0.66 ? 50 : 25;
-          s.score += ring;
-          s.roundScore += ring;
-          s.hitText = `+${ring}`;
-          s.hitTextT = 1.1;
-          s.phase = 'between';
-          break;
-        }
-        if (p.y > waterY - 10 || p.x > w + 60 || p.x < -60) {
-          s.hitText = 'мимо';
-          s.hitTextT = 1.1;
-          s.phase = 'between';
-          break;
-        }
+      s.aim = 0.15 + (1 - Math.cos(s.time * 2.85 * config.rate)) * 0.35;
+      s.target = 0.52 + Math.sin(s.time * config.rate * 1.34 + s.throwN * 0.74) * (0.08 + level * 0.058);
+    } else if (s.phase === 'power') {
+      s.power = 1 - Math.abs((s.time * (risk ? 1.5 : 1.03)) % 2 - 1);
+    } else if (s.phase === 'flight' && s.time >= 0.88) {
+      s.score += s.hit;
+      const info = s.hit ? (s.safe === 100 ? 'В центр!' : 'Попадание.') + ' +' + s.hit + ' очк. Серия: ' + s.combo + '.' : 'Мимо. Уточните прицел и мощность.';
+      if (s.throwN === SHOTS) {
+        const medal = levelMedal(s.score, config.bronze, config.silver, config.gold);
+        const detail = 'За 5 бросков: ' + s.score + ' очк.';
+        set('done'); setStatus(info + ' ' + detail);
+        onFinish({ medal, score: s.score, detail });
+      } else {
+        set('between'); setStatus(info + ' Счёт: ' + s.score + '.');
       }
     }
 
-    if (s.phase === 'between') {
-      s.orcaRise = Math.max(0.3, s.orcaRise - dt * 0.8);
-    } else {
-      // касатка слегка «дышит» всегда
-      s.orcaRise += ((s.phase === 'aim' ? 0.5 + Math.sin(s.aimT * 2.4) * 0.12 : s.orcaRise) - s.orcaRise) * 0.1;
-    }
-
-    s.hitFlash = Math.max(0, s.hitFlash - dt);
-    s.hitTextT = Math.max(0, s.hitTextT - dt);
-
-    /* ---------- Отрисовка ---------- */
-    drawWinterSky(ctx, w, h);
-    // льдины на заднем плане
-    ctx.fillStyle = WINTER.ice;
-    ctx.beginPath();
-    ctx.ellipse(w * 0.12, waterY + 8, 130, 26, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(w * 0.9, waterY + 10, 110, 22, 0, Math.PI, 0);
-    ctx.fill();
-
-    // море
-    ctx.fillStyle = WINTER.iceShadow;
-    ctx.fillRect(0, waterY, w, h - waterY);
-    ctx.strokeStyle = WINTER.ink;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, waterY);
-    ctx.lineTo(w, waterY);
-    ctx.stroke();
-
-    drawTarget(ctx, targetX, targetY, targetR, s.hitFlash);
-
-    // касатка
-    drawOrca(ctx, orcaX, orcaY, 1.15, Math.max(0.2, s.orcaRise));
-    // лунка
-    ctx.fillStyle = WINTER.sky;
-    ctx.strokeStyle = WINTER.ink;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(orcaX, waterY + 2, 58, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // призрак траектории
-    ctx.fillStyle = WINTER.ink;
-    for (let i = 0; i < s.ghost.length; i += 4) {
-      const g = s.ghost[i];
-      ctx.globalAlpha = 0.12 + (i / s.ghost.length) * 0.2;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // пингвин
-    if (s.phase === 'aim' || s.phase === 'over' || s.phase === 'between') {
-      if (s.phase === 'aim' || s.phase === 'over') {
-        drawPenguin(ctx, orcaX, orcaY - Math.max(0.2, s.orcaRise) * 86 - 12, 13);
-      }
-    } else {
-      const p = s.penguin;
-      drawPenguin(ctx, p.x, p.y, 13, Math.max(-0.6, Math.min(0.9, Math.atan2(p.vy, p.vx) * 0.5)));
-    }
-
-    // маятник прицела
-    if (s.phase === 'aim') {
-      const theta = ((Math.sin(s.aimT * Math.PI * 1.35) + 1) / 2) * (76 * Math.PI) / 180 - (18 * Math.PI) / 180;
-      const px = orcaX;
-      const py = orcaY - Math.max(0.2, s.orcaRise) * 86 - 12;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(-theta);
-      ctx.strokeStyle = WINTER.red;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(150, 0);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    scene(frame, dt);
+    const water = h * 0.78;
+    ctx.fillStyle = WINTER.ice; ctx.fillRect(0, water, w, h - water);
+    ctx.strokeStyle = WINTER.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, water); ctx.lineTo(w, water); ctx.stroke();
+    drawOrca(ctx, w * 0.21, water, w < 380 ? 0.7 : 0.95, 0.53);
+    const centerY = h * 0.33, r = clamp(w * (risk ? 0.058 : 0.076), 17, 41);
+    ctx.strokeStyle = WINTER.ink; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(w * 0.12, centerY); ctx.lineTo(w * 0.88, centerY); ctx.stroke(); ctx.setLineDash([]);
+    drawTarget(ctx, w * s.target, centerY, r, s.phase === 'between' && s.hit ? Math.max(0, 0.65 - s.time) : 0);
+    if (s.phase === 'aim' || s.phase === 'power') {
       ctx.fillStyle = WINTER.red;
-      ctx.beginPath();
-      ctx.arc(150, 0, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      ctx.fillRect(s.aim * w - 2, centerY - r - 12, 4, r * 2 + 24);
+      hudText(ctx, s.phase === 'aim' ? 'ПРИЦЕЛ' : 'ЗАФИКСИРОВАНО', s.aim * w, centerY + r + 28, { size: 10, align: 'center', color: WINTER.ink });
     }
-
-    // падающий снег
-    drawSnow(ctx, flakes.current, dt, w, h);
-
-    /* ---------- HUD ---------- */
-    hudText(ctx, `БРОСОК ${Math.min(s.slap, SLAPS)}/${SLAPS}`, 16, 26, { size: 12, color: WINTER.inkSoft });
-    hudText(ctx, `СЧЁТ ${s.score}`, w - 16, 26, { size: 12, color: WINTER.inkSoft, align: 'right' });
-    hudText(ctx, `РЕКОРД ${bestRef.current}`, 16, 46, { size: 11, color: WINTER.grey });
-
-    if (s.hitTextT > 0 && s.hitText) {
-      ctx.globalAlpha = Math.min(1, s.hitTextT * 2);
-      hudText(ctx, s.hitText, targetX, targetY - targetR - 18, {
-        size: 22,
-        align: 'center',
-        color: s.hitText === 'мимо' ? WINTER.grey : WINTER.red,
-        weight: '700',
-      });
-      ctx.globalAlpha = 1;
+    if (s.phase === 'flight') {
+      const t = clamp(s.time / 0.88), px = w * (0.21 + (s.aim - 0.21) * t);
+      const py = water - 31 + (centerY - water + 31) * t - Math.sin(Math.PI * t) * 38 + (s.hit ? 0 : t * 38);
+      drawPenguin(ctx, px, py, w < 410 ? 12 : 16, t - 0.5);
     }
-
-    if (s.phase === 'aim') {
-      hudText(ctx, 'Ловите красный луч на мишени — клик', w / 2, h - 24, {
-        size: 13,
-        align: 'center',
-        color: WINTER.inkSoft,
-      });
-    }
-    if (s.phase === 'over') {
-      const isBest = s.score >= bestRef.current && s.score > 0;
-      hudText(ctx, isBest ? 'НОВЫЙ РЕКОРД!' : `Раунд: ${s.score} очков`, w / 2, h - 52, {
-        size: 15,
-        align: 'center',
-        color: isBest ? WINTER.red : WINTER.ink,
-        weight: '700',
-      });
-      hudText(ctx, 'Клик или пробел — новый раунд', w / 2, h - 24, {
-        size: 13,
-        align: 'center',
-        color: WINTER.inkSoft,
-      });
-    }
+    hudText(ctx, 'БРОСОК ' + s.throwN + '/5', 16, 25, { size: 12, color: WINTER.ink });
+    hudText(ctx, 'СЧЁТ ' + s.score, w - 16, 25, { size: 12, color: WINTER.ink, align: 'right' });
+    if (s.phase === 'power') drawMeter(frame, s.power, risk ? 0.73 : 0.59, risk ? 0.175 : 0.25, risk ? 'РИСК ×1,38' : 'ТОЧНЫЙ БРОСОК');
   });
 
-  return (
-    <div className="game-stage" ref={areaRef} tabIndex={0} role="button" aria-label="Удар касатки: пробел или Enter — действие">
-      <canvas ref={canvasRef} />
-    </div>
-  );
+  return <WinterStage title="Полярный тир: пробел или Enter — действие" status={status} canvasRef={canvas} action={action} actionEnabled={phase !== 'flight'}
+    buttonLabel={phase === 'aim' ? 'Зафиксировать' : phase === 'power' ? 'Бросить' : phase === 'between' ? 'Следующий бросок' : 'Новый раунд'}
+    controls={<Choice label="Сложность броска" items={['Точный', 'Риск ×1,38']} value={risk} onChange={setRisk} disabled={phase !== 'aim'} />} />;
 }
+

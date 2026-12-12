@@ -21,7 +21,7 @@ async function signIn(page, name) {
 }
 try {
   await waitForServer();
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, ...(process.env.PAIT_CHROMIUM ? { executablePath: process.env.PAIT_CHROMIUM } : {}) });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   const errors = [];
@@ -37,6 +37,12 @@ try {
     assert.equal((await page.locator('.lesson-title').textContent()).trim(), titles[i].trim());
     assert.equal(await page.getByText('Демонстрация временно недоступна.', { exact: true }).count(), 0);
     assert.ok((await page.locator('.agent-prompt').textContent()).trim().length > 20);
+    assert.ok(await page.getByRole('heading', { name: 'Где применить', exact: true }).isVisible());
+    assert.ok(await page.getByRole('heading', { name: 'Что сделать', exact: true }).isVisible());
+    assert.ok(await page.getByRole('heading', { name: 'План работы', exact: true }).isVisible());
+    assert.ok(await page.getByRole('heading', { name: 'Пример запроса для Figma Agents', exact: true }).isVisible());
+    assert.ok(await page.locator('.task-steps li').count() >= 4);
+    assert.ok(await page.getByRole('button', { name: 'Показать подсказку', exact: true }).isVisible());
     const replay = page.getByRole('button', { name: 'Повторить с начала' });
     if (await replay.count() === 1 && await replay.isEnabled()) await replay.click();
     if (i === 0) {
@@ -58,6 +64,16 @@ try {
   await page.locator('.winter-button').click();
   const cards = page.locator('.winter-card');
   assert.equal(await cards.count(), 3);
+  assert.ok(await page.locator('.winter-modal').evaluate(dialog => dialog.contains(document.activeElement)));
+  for (const asset of await page.locator('.winter-asset').all()) {
+    await asset.evaluate(img => img.decode());
+    assert.ok(await asset.evaluate(img => img.naturalWidth > 0));
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('.winter-modal').evaluate(dialog => dialog.contains(document.activeElement)));
+  }
+
   for (let i = 0; i < 3; i++) {
     await cards.nth(i).click();
     const stage = page.locator('.game-stage');
@@ -71,6 +87,27 @@ try {
   }
   await page.keyboard.press('Escape');
   await page.locator('.winter-overlay').waitFor({ state: 'hidden' });
+  assert.ok(await page.locator('.winter-button').evaluate(button => document.activeElement === button));
+  await page.clock.install();
+  await page.locator('.winter-button').click();
+  await page.locator('[data-winter-game="penguin"]').click();
+  const levels = page.locator('.winter-level');
+  assert.equal(await levels.count(), 3);
+  assert.ok(await levels.nth(1).isDisabled(), 'Level 2 must start locked');
+  await page.getByRole('button', { name: 'Зарядить', exact: true }).press('Enter');
+  await page.clock.runFor(1080);
+  await page.getByRole('button', { name: 'Пуск', exact: true }).press('Enter');
+  await page.clock.runFor(1850);
+  const result = page.locator('.winter-run-result');
+  assert.ok(Number(await result.getAttribute('data-medal')) > 0, 'An accurately timed run awards a medal');
+  assert.ok(await levels.nth(1).isEnabled(), 'A medal unlocks the next level');
+  await page.reload();
+  await page.locator('.program').waitFor();
+  await page.locator('.winter-button').click();
+  await page.locator('.winter-season').getByText('1 / 9', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.winter-overlay').waitFor({ state: 'hidden' });
+
   await page.setViewportSize({ width: 390, height: 844 });
   await rows.first().click();
   await page.locator('.lesson-title').waitFor();

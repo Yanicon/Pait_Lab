@@ -8,7 +8,7 @@
    выдвижную шторку.
    ============================================================ */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { ALL_LESSONS, getLesson } from '../data/course';
@@ -86,6 +86,8 @@ export function Studio() {
   const [nickname, setNickname] = useState('');
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
 
   const lesson = openLessonId ? getLesson(openLessonId) : undefined;
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
@@ -120,14 +122,25 @@ export function Studio() {
     };
   }, [menuOpen]);
 
-  // Закрывать мобильную шторку по Escape
-  useEffect(() => {
+  // Native modal focus handling keeps the rest of the page out of Tab order.
+  useLayoutEffect(() => {
     if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false);
+    const dialog = drawerRef.current;
+    const trigger = drawerTriggerRef.current;
+    if (!dialog) return;
+    const prevOverflow = document.body.style.overflowY;
+    document.body.style.overflowY = 'hidden';
+    dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>('.outline-close')?.focus({ preventScroll: true });
+    const desktop = window.matchMedia('(min-width: 1025px)');
+    const onResize = () => { if (desktop.matches) setDrawerOpen(false); };
+    desktop.addEventListener('change', onResize);
+    return () => {
+      desktop.removeEventListener('change', onResize);
+      if (dialog.open) dialog.close();
+      document.body.style.overflowY = prevOverflow;
+      trigger?.focus({ preventScroll: true });
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
   }, [drawerOpen]);
 
   // При смене никнейма шторку и меню закрываем
@@ -179,7 +192,7 @@ export function Studio() {
               type="button"
               className="winter-button"
               onClick={() => setGamesOpen(true)}
-              whileTap={hoverPress}
+              whileTap={reduceMotion ? undefined : hoverPress}
               transition={springSoft}
               aria-label="Снежный фест — три зимние мини-игры"
             >
@@ -205,7 +218,7 @@ export function Studio() {
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
-                whileTap={hoverPress}
+                whileTap={reduceMotion ? undefined : hoverPress}
                 transition={springSoft}
               >
                 <span className="avatar" aria-hidden="true">{initialsOf(user?.name ?? '')}</span>
@@ -253,6 +266,21 @@ export function Studio() {
             </div>
           </div>
         </div>
+        {lesson && (
+          <div className="mobile-course-bar">
+            <button
+              ref={drawerTriggerRef}
+              type="button"
+              className="drawer-fab"
+              aria-haspopup="dialog"
+              aria-expanded={drawerOpen}
+              aria-controls={drawerOpen ? 'mobile-course-dialog' : undefined}
+              onClick={() => setDrawerOpen(true)}
+            >
+              <span aria-hidden="true">☰</span> Содержание курса
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Основное содержимое: программа или урок */}
@@ -261,12 +289,11 @@ export function Studio() {
           {lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">
               {/* ЛЕВОЕ меню программы: колонка слева, контент — справа */}
-              <div className={`lesson-aside${drawerOpen ? ' is-open' : ''}`}>
-                <OutlineMenu activeId={lesson.id} onOpen={openLesson} onClose={drawerOpen ? () => setDrawerOpen(false) : undefined} />
+              <div className="lesson-aside lesson-aside-desktop">
+                <OutlineMenu activeId={lesson.id} onOpen={openLesson} />
               </div>
 
               <LessonView key={lesson.id} lesson={lesson} onOpenLesson={openLesson} onBack={backToCourse} />
-              {drawerOpen && <div className="drawer-overlay" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
             </motion.div>
           ) : (
             <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit">
@@ -276,16 +303,26 @@ export function Studio() {
         </AnimatePresence>
       </main>
 
-      {/* Кнопка шторки на мобильном (только внутри урока) */}
-      {lesson && (
-        <button
-          type="button"
-          className="drawer-fab"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Открыть программу курса"
+      {lesson && drawerOpen && (
+        <dialog
+          ref={drawerRef}
+          id="mobile-course-dialog"
+          className="lesson-aside drawer-dialog is-open"
+          aria-label="Содержание курса"
+          onCancel={(event) => {
+            event.preventDefault();
+            setDrawerOpen(false);
+          }}
+          onClick={(event) => {
+            if (event.target !== event.currentTarget) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+              setDrawerOpen(false);
+            }
+          }}
         >
-          ☰ Программа
-        </button>
+          <OutlineMenu activeId={lesson.id} onOpen={openLesson} onClose={() => setDrawerOpen(false)} />
+        </dialog>
       )}
 
       <footer className="footer">

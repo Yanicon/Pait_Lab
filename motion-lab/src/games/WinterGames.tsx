@@ -1,233 +1,199 @@
-/* ============================================================
-   PAIT Lab — Зимние игры. Оверлей-хаб с тремя мини-играми
-   в духе Yeti Sports, переосмысленными в фирменном минимализме:
-   плоские фигуры, чернила и снег, один красный акцент.
-   Управление: клик / пробел; Esc — назад или выход.
-   ============================================================ */
-
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { loadBest } from './engine';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useAuth } from '../auth/AuthContext';
 import { PenguinThrow } from './PenguinThrow';
 import { OrcaSlap } from './OrcaSlap';
 import { SealBounce } from './SealBounce';
+import { GAME_IDS, LEVELS, MEDALS, isUnlocked, loadWinter, medalCount, saveRun, type GameId, type RunResult } from './winterProgress';
 
-type GameId = 'penguin' | 'orca' | 'seal';
-
-/* ---------- Мини-заставки игр (SVG) ---------- */
-
-function PenguinArt() {
-  return (
-    <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#dceaff" />
-      <path d="M0 58 Q30 46 60 56 T120 52 V72 H0 Z" fill="#fffdfa" />
-      <path d="M20 58 L26 30 L32 58 Z" fill="#df397b" />
-      <ellipse cx="78" cy="46" rx="11" ry="13" fill="#22234f" />
-      <ellipse cx="78" cy="50" rx="6.5" ry="7.5" fill="#fffdfa" /><path d="M68 40 Q68 27 78 27 Q88 27 88 40Z" fill="#df397b"/><circle cx="78" cy="25" r="3" fill="#ffe29a"/><path d="M68 48H88V52H68Z M84 51H88V60H84Z" fill="#39c9b3"/>
-      <path d="M80 42 L90 44.5 L80 47 Z" fill="#df397b" />
-      <circle cx="75.5" cy="41.5" r="1.8" fill="#fffdfa" />
-      <circle cx="80.5" cy="41.5" r="1.8" fill="#fffdfa" />
-      <path d="M14 12 L20 4 L26 12" stroke="#22234f" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function OrcaArt() {
-  return (
-    <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#dceaff" />
-      <rect y="52" width="120" height="20" fill="#80b7e5" />
-      <path d="M38 58 Q36 24 60 18 Q84 24 82 58 Z" fill="#22234f" />
-      <path d="M56 20 Q58 8 50 6 Q58 10 60 20 Z" fill="#22234f" />
-      <ellipse cx="70" cy="36" rx="7" ry="5" fill="#fffdfa" transform="rotate(-18 70 36)" />
-      <circle cx="47" cy="30" r="1.8" fill="#fffdfa" />
-      <circle cx="92" cy="28" r="14" fill="#fffdfa" stroke="#22234f" strokeWidth="2" />
-      <circle cx="92" cy="28" r="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="2" />
-      <circle cx="92" cy="28" r="3.5" fill="#df397b" stroke="#22234f" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function SealArt() {
-  return (
-    <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#dceaff" />
-      <rect x="0" y="20" width="52" height="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="1.5" />
-      <rect x="68" y="34" width="52" height="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="1.5" />
-      <circle cx="52" cy="16" r="10" fill="#7665c9" />
-      <circle cx="56" cy="14" r="6" fill="#d2c8ff" />
-      <circle cx="58" cy="13" r="1.4" fill="#22234f" />
-      <path d="M56 60 Q64 34 76 24" stroke="#df397b" strokeWidth="2.5" fill="none" strokeDasharray="4 4" strokeLinecap="round" />
-      <ellipse cx="60" cy="62" rx="11" ry="8" fill="#22234f" />
-      <ellipse cx="60" cy="64" rx="6.5" ry="4.5" fill="#fffdfa" />
-    </svg>
-  );
-}
-
-function SnowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
-        <path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5l-15.6 11" />
-        <path d="M12 5.5l2.5-2M12 5.5L9.5 3.5M12 18.5l2.5 2M12 18.5l-2.5 2" />
-      </g>
-    </svg>
-  );
-}
-
-/* ---------- Каталог игр ---------- */
-
-interface GameDef {
-  id: GameId;
-  name: string;
-  origin: string;
-  note: string;
-  bestKey: string;
-  fmt: (v: number) => string;
-  art: React.ReactNode;
-}
-
-const GAMES: GameDef[] = [
-  {
-    id: 'penguin',
-    name: 'Penguin Dash',
-    origin: 'по мотивам Yeti Sports · Pingu Throw',
-    note: 'Йети замахивается — клик запускает замах, второй клик бьёт. Пингвин летит и катится по снегу: дальность в метрах.',
-    bestKey: 'penguin',
-    fmt: (v) => `${v.toFixed(1)} м`,
-    art: <PenguinArt />,
+const GAMES = {
+  penguin: {
+    name: 'Доставка подарков', genre: 'ДАЛЬНОСТЬ / ТАЙМИНГ',
+    note: 'Выберите дугу и мощность. Один воздушный тормоз поможет доставить груз точно к флажку.',
+    Component: PenguinThrow,
   },
-  {
-    id: 'orca',
-    name: 'Orca Splash',
-    origin: 'по мотивам Yeti Sports · Orca Slap',
-    note: 'Красный луч курсирует к мишени-медведю: клик в нужный момент — и касатка выбивает пингвина. 5 бросков за раунд.',
-    bestKey: 'orca',
-    fmt: (v) => `${v} очк.`,
-    art: <OrcaArt />,
+  orca: {
+    name: 'Полярный тир', genre: 'ПРИЦЕЛ / СЕРИЯ',
+    note: 'Зафиксируйте прицел, поймайте мощность и соберите серию. Риск даёт больше, но требует точности.',
+    Component: OrcaSlap,
   },
-  {
-    id: 'seal',
-    name: 'Seal Bounce',
-    origin: 'по мотивам Yeti Sports · Seal Bounce',
-    note: 'Поймайте шкалу мощности и подбросьте тюленя через ледяные ярусы: каждый тюлень на карнизе подхватывает выше.',
-    bestKey: 'seal',
-    fmt: (v) => `${v.toFixed(1)} м`,
-    art: <SealArt />,
+  seal: {
+    name: 'Ледяная башня', genre: 'МАРШРУТ / РИТМ',
+    note: 'Выбирайте дорожку для следующего яруса и прыгайте в такт. Страховки ограничены.',
+    Component: SealBounce,
   },
-];
+};
 
-interface Props {
-  open: boolean;
-  onClose: () => void;
-}
+const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
-export function WinterGames({ open, onClose }: Props) {
+export function WinterGames({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user } = useAuth();
+  const profile = user?.id ?? 'guest';
+  const reduce = useReducedMotion();
   const [game, setGame] = useState<GameId | null>(null);
-  const [bestTick, setBestTick] = useState(0); // обновление рекордов на карточках
+  const [level, setLevel] = useState(0);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [progress, setProgress] = useState(() => loadWinter(profile));
+  const modal = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const previous = useRef<GameId | null>(null);
+  const wasOpen = useRef(false);
+  const route = useRef({ game, onClose });
+  route.current = { game, onClose };
 
-  // Esc: из игры — в хаб, из хаба — закрыть оверлей
   useEffect(() => {
     if (!open) return;
+    setProgress(loadWinter(profile));
+  }, [open, profile]);
+
+  useEffect(() => {
+    if (!open) {
+      if (wasOpen.current) trigger.current?.focus({ preventScroll: true });
+      wasOpen.current = false;
+      setGame(null); setLevel(0); setResult(null);
+      return;
+    }
+    wasOpen.current = true;
+    const launcher = document.activeElement?.closest<HTMLElement>('.winter-button');
+    trigger.current = launcher ?? document.querySelector<HTMLElement>('.winter-button');
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (game) setGame(null);
-        else onClose();
+        e.preventDefault();
+        if (route.current.game) { setGame(null); setResult(null); }
+        else route.current.onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !modal.current) return;
+      const controls = [...modal.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(node => node.getClientRects().length > 0);
+      if (!controls.length) { e.preventDefault(); title.current?.focus(); return; }
+      const first = controls[0], last = controls[controls.length - 1];
+      const active = document.activeElement;
+      if (!active || !controls.includes(active as HTMLElement) || (e.shiftKey ? active === first : active === last)) {
+        e.preventDefault(); (e.shiftKey ? last : first).focus({ preventScroll: true });
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, game, onClose]);
-
-  // при закрытии сбрасываем выбранную игру
-  useEffect(() => {
-    if (!open) setGame(null);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [open]);
 
-  const current = GAMES.find((g) => g.id === game) ?? null;
+  useEffect(() => {
+    if (!open) return;
+    if (game) title.current?.focus({ preventScroll: true });
+    else if (previous.current) {
+      const card = modal.current?.querySelector<HTMLElement>('[data-winter-game="' + previous.current + '"]');
+      (card ?? title.current)?.focus({ preventScroll: true });
+      previous.current = null;
+    } else title.current?.focus({ preventScroll: true });
+  }, [open, game]);
+
+  const current = game ? GAMES[game] : null;
+  const completedRoutes = medalCount(progress);
+  const goldRoutes = GAME_IDS.reduce((sum, id) => sum + progress[id].filter(r => r.medal === 3).length, 0);
+  const choose = (next: GameId) => {
+    previous.current = next;
+    setGame(next); setResult(null);
+    const first = progress[next].findIndex((r, i) => r.medal === 0 && isUnlocked(progress, next, i));
+    setLevel(first < 0 ? 0 : first);
+  };
+  const changeLevel = (i: number) => {
+    if (!game || !isUnlocked(progress, game, i) || i === level) return;
+    setResult(null); setLevel(i);
+  };
+  const finish = (r: RunResult) => {
+    if (!game) return;
+    setResult(r);
+    setProgress(saveRun(profile, game, level, r));
+  };
 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          className="winter-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-        >
-          <motion.div
-            className="winter-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Зимние игры PAIT Lab"
-            initial={{ opacity: 0, y: 26, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.985 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-          >
+        <motion.div className="winter-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: reduce ? 0 : 0.16 }}>
+          <motion.div ref={modal} className="winter-modal" role="dialog" aria-modal="true" aria-label="Зимние игры PAIT Lab"
+            initial={reduce ? { opacity: 1 } : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }} exit={reduce ? { opacity: 1 } : { opacity: 0, y: 10 }}
+            transition={{ duration: reduce ? 0 : 0.18 }}>
             <header className="winter-head">
               <div className="winter-head-title">
-                <span className="winter-badge">
-                  <SnowIcon />
-                </span>
+                <span className="winter-badge" aria-hidden="true">✳</span>
                 <div>
                   <span className="winter-kicker">PAIT LAB / WINTER FEST ’27</span>
-                  <h2 className="winter-title">
-                    {current ? current.name : 'Снежный фест'}
-                  </h2>
+                  <h2 className="winter-title" ref={title} tabIndex={-1}>{current?.name ?? 'Зимняя экспедиция'}</h2>
                 </div>
               </div>
-              <button
-                type="button"
-                className="winter-close"
-                onClick={() => (game ? setGame(null) : onClose())}
-                aria-label={game ? 'Вернуться к списку игр' : 'Закрыть зимние игры'}
-              >
-                {game ? '← Игры' : '✕'}
-              </button>
+              <button type="button" className="winter-close" onClick={() => game ? setGame(null) : onClose()}
+                aria-label={game ? 'Вернуться к списку игр' : 'Закрыть зимние игры'}>{game ? '← Игры' : '✕'}</button>
             </header>
 
-            {current ? (
-              <div className="winter-game">
-                <div className="winter-game-meta">
-                  <span className="winter-origin">{current.origin}</span>
-                  <span className="winter-best">
-                    Рекорд: {current.fmt(loadBest(current.bestKey))}
-                  </span>
+            <div className="winter-scroll">
+              {current && game ? (
+                <div className="winter-game">
+                  <div className="winter-game-meta">
+                    <span className="winter-origin">{current.genre}</span>
+                    <span className="winter-best">Личный зачёт: {progress[game][level].best}</span>
+                  </div>
+                  <div className="winter-levels" role="group" aria-label="Маршруты игры">
+                    {LEVELS[game].map((item, i) => {
+                      const lock = !isUnlocked(progress, game, i);
+                      const rec = progress[game][i];
+                      return <button type="button" className="winter-level" key={item.name} aria-pressed={i === level}
+                        disabled={lock} onClick={() => changeLevel(i)}>
+                        <strong>{i + 1}. {item.name}</strong>
+                        <span>{lock ? 'Нужна медаль предыдущего уровня' : MEDALS[rec.medal]}</span>
+                      </button>;
+                    })}
+                  </div>
+                  <div className="winter-run-goals">
+                    <strong>{LEVELS[game][level].goal}</strong>
+                    <span>{LEVELS[game][level].gold}</span>
+                  </div>
+                  <current.Component key={game + ':' + level} level={level} onFinish={finish} />
+                  {result && (
+                    <div className="winter-run-result" data-medal={result.medal} aria-label="Итог последней попытки">
+                      <div><strong>{MEDALS[result.medal]}</strong><p>{result.detail}</p></div>
+                      {result.medal > 0 && level < LEVELS[game].length - 1 &&
+                        <button type="button" className="winter-control is-primary" onClick={() => changeLevel(level + 1)}>Следующий уровень →</button>}
+                    </div>
+                  )}
+                  <p className="winter-hint">Управляйте кнопками или нажимайте пробел / Enter на поле. Esc вернёт к играм. Прогресс хранится на этом устройстве.</p>
                 </div>
-                <GameView id={current.id} />
-                <p className="winter-hint">
-                  Клик по полю или Tab → пробел / Enter · Esc — назад · локальные рекорды
-                </p>
-              </div>
-            ) : (
-              <div className="winter-grid" key={bestTick}>
-                {GAMES.map((g, i) => (
-                  <motion.button
-                    key={g.id}
-                    type="button"
-                    className="winter-card"
-                    onClick={() => {
-                      setGame(g.id);
-                      setBestTick((v) => v + 1);
-                    }}
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.05 + i * 0.06, duration: 0.28 }}
-                  >
-                    <span className="winter-card-art" data-game={g.id}><span className="winter-card-index">0{i + 1} / WINTER CLUB</span>{g.art}</span>
-                    <span className="winter-card-name">{g.name}</span>
-                    <span className="winter-card-origin">{g.origin}</span>
-                    <span className="winter-card-note">{g.note}</span>
-                    <span className="winter-card-best">
-                      Рекорд: {g.fmt(loadBest(g.bestKey))}
-                      <span className="winter-card-play">Играть ↗</span>
-                    </span>
-                  </motion.button>
-                ))}
-              </div>
-            )}
+              ) : (
+                <>
+                  <div className="winter-season">
+                    <div><strong>{goldRoutes === 9 ? 'Золотая экспедиция завершена' : completedRoutes === 9 ? 'Экспедиция завершена' : 'Сезонный зачёт'}</strong>
+                      <p>{goldRoutes === 9 ? 'Все девять маршрутов пройдены на золото.' : completedRoutes === 9 ? 'Все маршруты пройдены. Попробуйте улучшить медали до золотых.' : 'Возьмите медаль на каждом из девяти маршрутов. Любая медаль открывает следующий уровень игры.'}</p>
+                    </div>
+                    <span aria-label={completedRoutes + ' из 9 маршрутов пройдено'}>{completedRoutes} / 9</span>
+                  </div>
+                  <div className="winter-grid">
+                    {GAME_IDS.map((id, index) => {
+                      const g = GAMES[id], completed = progress[id].filter(r => r.medal > 0).length;
+                      return <button key={id} type="button" className="winter-card" data-winter-game={id} onClick={() => choose(id)}>
+                        <span className="winter-card-art" data-game={id}>
+                          <span className="winter-card-index" aria-hidden="true">0{index + 1} / WINTER LAB</span>
+                          <img alt="" className="winter-asset" src={import.meta.env.BASE_URL + 'winter/' + id + '.svg'} />
+                        </span>
+                        <span className="winter-card-name">{g.name}</span>
+                        <span className="winter-card-origin">{g.genre}</span>
+                        <span className="winter-card-note">{g.note}</span>
+                        <span className="winter-card-best">
+                          <span>{completed} / 3 маршрута</span>
+                          <span className="winter-card-play">{completed ? 'Продолжить ↗' : 'Играть ↗'}</span>
+                        </span>
+                      </button>;
+                    })}
+                  </div>
+                  <div className="winter-credits"><a href={import.meta.env.BASE_URL + 'winter/ASSETS.md'} target="_blank" rel="noopener noreferrer">Источники иллюстраций</a></div>
+                </>
+              )}
+            </div>
           </motion.div>
         </motion.div>
       )}
@@ -235,8 +201,3 @@ export function WinterGames({ open, onClose }: Props) {
   );
 }
 
-function GameView({ id }: { id: GameId }) {
-  if (id === 'penguin') return <PenguinThrow />;
-  if (id === 'orca') return <OrcaSlap />;
-  return <SealBounce />;
-}

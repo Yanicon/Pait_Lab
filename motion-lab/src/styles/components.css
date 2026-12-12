@@ -52,7 +52,7 @@
   background: var(--rule);
   color: #fff;
 }
-.btn-primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 
 /* Вторичная: белая с чернильной рамкой */
 .btn-secondary {
@@ -195,7 +195,7 @@
 }
 
 .badge-neutral { background: var(--bg-alt); color: var(--text-secondary); }
-.badge-accent { background: var(--accent); color: #fff; }
+.badge-accent { background: var(--accent-strong); color: #fff; }
 .badge-success { background: var(--success-soft); color: #0a6b3a; border-color: rgba(10, 138, 74, 0.4); }
 .badge-warning { background: var(--warning-soft); color: var(--warning); border-color: rgba(138, 77, 0, 0.35); }
 .badge-error { background: var(--error-soft); color: var(--error); border-color: rgba(211, 32, 0, 0.4); }
@@ -608,7 +608,7 @@
   transition: transform var(--t-fast) var(--ease-standard), background var(--t-fast);
 }
 
-.play-btn:hover { background: var(--accent); border-color: var(--accent); transform: translateY(-1px); }
+.play-btn:hover { background: var(--accent-strong); border-color: var(--accent-strong); transform: translateY(-1px); }
 .play-btn:active { transform: scale(0.96); }
 
 /* Скраббер таймлайна: квадратный бегунок */
