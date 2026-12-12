@@ -30,6 +30,10 @@ jobs:
           cache-dependency-path: motion-lab/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/smoke.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: motion-lab/dist
