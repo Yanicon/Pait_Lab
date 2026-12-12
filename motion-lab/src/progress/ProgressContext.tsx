@@ -44,23 +44,26 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   // Защита от гонки: пока загруженный прогресс не готов, записи запрещены,
   // чтобы markVisited при монтировании страницы не перезаписал localStorage пустотой
-  const readyRef = useRef(false);
+  const loadedUser = useRef<string | null>(null);
+  const progressRef = useRef<UserProgress>(emptyProgress());
 
   // Загрузка прогресса пользователя (при входе и перезагрузке)
   useEffect(() => {
     if (!user) {
-      readyRef.current = false;
-      setProgress(emptyProgress());
+      loadedUser.current = null;
+      progressRef.current = emptyProgress();
+      setProgress(progressRef.current);
       setReady(false);
       return;
     }
-    readyRef.current = false;
+    loadedUser.current = null;
     setReady(false);
     let alive = true;
     progressAdapter.load(user.id).then((p) => {
       if (alive) {
+        progressRef.current = p;
+        loadedUser.current = user.id;
         setProgress(p);
-        readyRef.current = true;
         setReady(true);
       }
     });
@@ -70,9 +73,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const persist = useCallback(
-    (next: UserProgress) => {
-      // Пока прогресс не загружен, не пишем — иначе затрём сохранённые данные
-      if (!user || !readyRef.current) return;
+    (update: (previous: UserProgress) => UserProgress) => {
+      if (!user || loadedUser.current !== user.id) return;
+      const next = update(progressRef.current);
+      if (next === progressRef.current) return;
+      progressRef.current = next;
       setProgress(next);
       void progressAdapter.save(user.id, next);
     },
@@ -81,46 +86,44 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const setLessonCompleted = useCallback(
     (lessonId: string, completed: boolean) => {
-      persist({
-        ...progress,
-        completedLessons: { ...progress.completedLessons, [lessonId]: completed },
+      persist(previous => ({
+        ...previous,
+        completedLessons: { ...previous.completedLessons, [lessonId]: completed },
         lastLessonId: lessonId,
-      });
+      }));
     },
-    [progress, persist]
+    [persist]
   );
 
   const markVisited = useCallback(
     (lessonId: string) => {
-      if (progress.lastLessonId === lessonId) return;
-      persist({ ...progress, lastLessonId: lessonId });
+      persist(previous => previous.lastLessonId === lessonId ? previous : { ...previous, lastLessonId: lessonId });
     },
-    [progress, persist]
+    [persist]
   );
 
   const setTaskDone = useCallback(
     (lessonId: string, done: boolean) => {
-      persist({
-        ...progress,
+      persist(previous => ({
+        ...previous,
         tasks: {
-          ...progress.tasks,
+          ...previous.tasks,
           [lessonId]: { done, completedAt: done ? Date.now() : undefined },
         },
-      });
+      }));
     },
-    [progress, persist]
+    [persist]
   );
 
   const resetProgress = useCallback(() => {
-    const fresh = emptyProgress();
-    persist(fresh);
-    if (user) void progressAdapter.clear(user.id);
-    setProgress(fresh);
+    if (!user || loadedUser.current !== user.id) return;
+    persist(() => emptyProgress());
+    void progressAdapter.clear(user.id);
   }, [persist, user]);
 
   const value = useMemo(
-    () => ({ progress, ready, setLessonCompleted, markVisited, setTaskDone, resetProgress }),
-    [progress, ready, setLessonCompleted, markVisited, setTaskDone, resetProgress]
+    () => ({ progress: loadedUser.current === user?.id ? progress : emptyProgress(), ready: ready && loadedUser.current === user?.id, setLessonCompleted, markVisited, setTaskDone, resetProgress }),
+    [progress, ready, user?.id, setLessonCompleted, markVisited, setTaskDone, resetProgress]
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
