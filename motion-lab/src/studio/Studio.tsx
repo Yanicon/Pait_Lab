@@ -181,7 +181,7 @@ export function Studio() {
               onClick={() => setGamesOpen(true)}
               whileTap={hoverPress}
               transition={springSoft}
-              aria-label="Зимние игры — три мини-игры в стиле Yeti Sports"
+              aria-label="Снежный фест — три зимние мини-игры"
             >
               <svg
                 className="winter-button-flake"
