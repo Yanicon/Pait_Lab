@@ -3,7 +3,8 @@
    игровой цикл на requestAnimationFrame и хранение рекордов.
    ============================================================ */
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+import { storage } from '../storage';
 
 export interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -20,6 +21,8 @@ export function useGameLoop(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   draw: (frame: Frame, dt: number) => void,
 ): void {
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -53,7 +56,7 @@ export function useGameLoop(
       last = now;
       if (w > 0 && h > 0) {
         ctx.clearRect(0, 0, w, h);
-        draw({ ctx, w, h }, dt);
+        drawRef.current({ ctx, w, h }, dt);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -72,7 +75,7 @@ export function useGameLoop(
 
 export function loadBest(key: string): number {
   try {
-    const raw = localStorage.getItem(`pait-winter-${key}`);
+    const raw = storage.getItem(`pait-winter-${key}`);
     const n = raw ? Number(raw) : 0;
     return Number.isFinite(n) ? n : 0;
   } catch {
@@ -82,7 +85,7 @@ export function loadBest(key: string): number {
 
 export function saveBest(key: string, value: number): void {
   try {
-    localStorage.setItem(`pait-winter-${key}`, String(Math.round(value * 10) / 10));
+    storage.setItem(`pait-winter-${key}`, String(Math.round(value * 10) / 10));
   } catch {
     /* приватный режим — рекорды просто не сохраняются */
   }
@@ -97,18 +100,19 @@ export function bindAction(
   if (!el) return () => undefined;
   const pointer = (e: Event) => {
     e.preventDefault();
+    el.focus({ preventScroll: true });
     onAction();
   };
   const key = (e: KeyboardEvent) => {
-    if (e.code === 'Space' || e.code === 'Enter') {
+    if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) {
       e.preventDefault();
       onAction();
     }
   };
   el.addEventListener('pointerdown', pointer);
-  window.addEventListener('keydown', key);
+  el.addEventListener('keydown', key);
   return () => {
     el.removeEventListener('pointerdown', pointer);
-    window.removeEventListener('keydown', key);
+    el.removeEventListener('keydown', key);
   };
 }
