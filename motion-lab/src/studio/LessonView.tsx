@@ -78,11 +78,12 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Буфер обмена недоступен — запрос остаётся выделенным текстом на экране
+      toast('Не удалось скопировать. Выделите текст запроса и скопируйте вручную.', 'error');
     }
   };
 
   const handleComplete = () => {
+    if (!ready || advanceTimer.current !== null) return;
     setLessonCompleted(lesson.id, true);
     toast('Урок завершён — меню программы заполнилось', 'success');
     if (next) {
@@ -296,7 +297,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
             Отменить завершение
           </Button>
         ) : (
-          <Button onClick={handleComplete}>Да, завершить урок</Button>
+          <Button disabled={!ready} onClick={handleComplete}>Да, завершить урок</Button>
         )}
       </motion.section>
 
