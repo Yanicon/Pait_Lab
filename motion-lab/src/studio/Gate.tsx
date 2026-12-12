@@ -5,7 +5,7 @@
    с страницы уроков.
    ============================================================ */
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { validateNickname, authAdapter } from '../auth/adapters/localAuth';
@@ -20,6 +20,8 @@ export function Gate() {
   const [error, setError] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -33,7 +35,13 @@ export function Gate() {
     setError(null);
     setEntering(true);
     // Короткая пауза — визуальное подтверждение входа (spring-галочка)
-    window.setTimeout(() => signIn(nickname), 480);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      try { signIn(nickname); } catch (err) {
+        setError(err instanceof Error ? err.message : 'Не удалось войти');
+        setEntering(false);
+      }
+    }, reduceMotion ? 0 : 480);
   };
 
   const item = reduceMotion ? fadeScale : fadeUp;
