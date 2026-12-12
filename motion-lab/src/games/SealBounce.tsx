@@ -12,6 +12,7 @@ import {
   drawPenguin,
   drawSealHead,
   drawSnow,
+  drawWinterSky,
   hudText,
   makeSnow,
 } from './art';
@@ -169,8 +170,7 @@ export function SealBounce() {
     }
 
     /* ---------- Отрисовка ---------- */
-    ctx.fillStyle = WINTER.sky;
-    ctx.fillRect(0, 0, w, h);
+    drawWinterSky(ctx, w, h);
 
     // мировая система: сдвиг по камере (camY ≥ 0 — поднялись выше старта)
     ctx.save();
@@ -225,11 +225,11 @@ export function SealBounce() {
     if (s.phase === 'fly') {
       const b = s.ball;
       // силуэт тюленя-шара
-      ctx.fillStyle = '#5d6a72';
+      ctx.fillStyle = '#7665c9';
       ctx.beginPath();
       ctx.arc(ballX(b.x), b.y, BALL_R, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#8fa3ad';
+      ctx.fillStyle = '#d2c8ff';
       ctx.beginPath();
       ctx.arc(ballX(b.x), b.y - 4, BALL_R * 0.6, 0, Math.PI * 2);
       ctx.fill();
