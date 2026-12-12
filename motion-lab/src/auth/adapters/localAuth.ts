@@ -13,6 +13,7 @@
    ============================================================ */
 
 import type { AppUser } from '../../types/course';
+import { storage } from '../../storage';
 
 /* ---------- Ключи localStorage ---------- */
 
@@ -67,7 +68,7 @@ function readUser(raw: string | null): AppUser | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as AppUser;
-    if (!parsed?.id || !parsed?.name) return null;
+    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.name !== 'string' || validateNickname(parsed.name) || parsed.id !== slugify(parsed.name)) return null;
     return { id: parsed.id, name: parsed.name, createdAt: parsed.createdAt ?? Date.now() };
   } catch {
     return null;
@@ -78,7 +79,7 @@ class LocalAuthAdapter implements AuthAdapter {
   readonly mode = 'demo-local' as const;
 
   getSession(): AppUser | null {
-    return readUser(localStorage.getItem(LS_SESSION));
+    return readUser(storage.getItem(LS_SESSION));
   }
 
   signIn(nickname: string): AppUser {
@@ -91,8 +92,8 @@ class LocalAuthAdapter implements AuthAdapter {
       return existing;
     }
     const user: AppUser = { id: slugify(name), name, createdAt: Date.now() };
-    localStorage.setItem(LS_SESSION, JSON.stringify(user));
-    localStorage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
+    storage.setItem(LS_SESSION, JSON.stringify(user));
+    storage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
     return user;
   }
 
@@ -103,19 +104,20 @@ class LocalAuthAdapter implements AuthAdapter {
     if (error) throw new Error(error);
     const name = nickname.trim().replace(/\s+/g, ' ');
     const user: AppUser = { id: slugify(name), name, createdAt: current.createdAt };
-    localStorage.setItem(LS_SESSION, JSON.stringify(user));
-    localStorage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
+    storage.setItem(LS_SESSION, JSON.stringify(user));
+    storage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
     return user;
   }
 
   signOut(): void {
-    localStorage.removeItem(LS_SESSION);
+    storage.removeItem(LS_SESSION);
   }
 
   lastNickname(): string {
     try {
-      const raw = localStorage.getItem(LS_LAST_NICKNAME);
-      return raw ? (JSON.parse(raw) as string) : '';
+      const raw = storage.getItem(LS_LAST_NICKNAME);
+      const value: unknown = raw ? JSON.parse(raw) : '';
+      return typeof value === 'string' ? value : '';
     } catch {
       return '';
     }
