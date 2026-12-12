@@ -42,7 +42,7 @@ try {
     if (i === 0) {
       await page.getByRole('button', { name: 'Да, завершить урок', exact: true }).click();
       await page.waitForFunction(() => {
-        const raw = localStorage.getItem('motionlab.progress.v1.smoke-tester');
+        const raw = localStorage.getItem('pait-lab-next:motionlab.progress.v1.smoke-tester');
         return raw && JSON.parse(raw).completedLessons['basics-1'] === true;
       });
       // Auto-advance can replace the lesson; wait until it has finished.
