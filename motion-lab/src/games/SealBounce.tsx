@@ -307,7 +307,7 @@ export function SealBounce() {
   });
 
   return (
-    <div className="game-stage" ref={areaRef}>
+    <div className="game-stage" ref={areaRef} tabIndex={0} role="button" aria-label="Тюлень-батут: пробел или Enter — действие">
       <canvas ref={canvasRef} />
     </div>
   );
