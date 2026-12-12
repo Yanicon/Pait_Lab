@@ -6,6 +6,7 @@
    чтобы позже заменить его на Supabase без изменения UI.
    ============================================================ */
 
+import { storage } from '../../storage';
 import { LS_PROGRESS_PREFIX } from '../../auth/adapters/localAuth';
 import { emptyProgress, type AppUser, type UserProgress } from '../../types/course';
 
@@ -24,10 +25,27 @@ class LocalProgressAdapter implements ProgressAdapter {
     const cached = this.cache.get(userId);
     if (cached) return cached;
     try {
-      const raw = localStorage.getItem(LS_PROGRESS_PREFIX + userId);
+      const raw = storage.getItem(LS_PROGRESS_PREFIX + userId);
       if (!raw) return emptyProgress();
-      const parsed = JSON.parse(raw) as UserProgress;
-      const merged: UserProgress = { ...emptyProgress(), ...parsed };
+      const parsed: unknown = JSON.parse(raw);
+      const merged = emptyProgress();
+      if (!parsed || typeof parsed !== 'object') return merged;
+      const obj = parsed as Record<string, unknown>;
+      const validId = (id: string) => /^(basics|curves|buttons|icons|blocks|transitions)-[1-5]$/.test(id);
+      if (obj.completedLessons && typeof obj.completedLessons === 'object' && !Array.isArray(obj.completedLessons)) {
+        for (const [id, value] of Object.entries(obj.completedLessons)) {
+          if (validId(id) && typeof value === 'boolean') merged.completedLessons[id] = value;
+        }
+      }
+      if (obj.tasks && typeof obj.tasks === 'object' && !Array.isArray(obj.tasks)) {
+        for (const [id, value] of Object.entries(obj.tasks)) {
+          if (!validId(id) || !value || typeof value !== 'object') continue;
+          const task = value as Record<string, unknown>;
+          if (typeof task.done === 'boolean') merged.tasks[id] = { done: task.done, completedAt: typeof task.completedAt === 'number' && Number.isFinite(task.completedAt) ? task.completedAt : undefined };
+        }
+      }
+      if (typeof obj.lastLessonId === 'string' && validId(obj.lastLessonId)) merged.lastLessonId = obj.lastLessonId;
+      if (typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt)) merged.updatedAt = obj.updatedAt;
       this.cache.set(userId, merged);
       return merged;
     } catch {
@@ -38,12 +56,12 @@ class LocalProgressAdapter implements ProgressAdapter {
   async save(userId: string, progress: UserProgress): Promise<void> {
     const stamped: UserProgress = { ...progress, updatedAt: Date.now() };
     this.cache.set(userId, stamped);
-    localStorage.setItem(LS_PROGRESS_PREFIX + userId, JSON.stringify(stamped));
+    storage.setItem(LS_PROGRESS_PREFIX + userId, JSON.stringify(stamped));
   }
 
   async clear(userId: string): Promise<void> {
     this.cache.delete(userId);
-    localStorage.removeItem(LS_PROGRESS_PREFIX + userId);
+    storage.removeItem(LS_PROGRESS_PREFIX + userId);
   }
 }
 
