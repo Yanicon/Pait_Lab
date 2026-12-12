@@ -7,19 +7,34 @@
 
 /* Палитра зимних игр — согласована с токенами сайта */
 export const WINTER = {
-  sky: '#e9f1f6',       // ледяное небо
-  skyDark: '#dfe9ef',   // небо у горизонта
-  snow: '#ffffff',      // снег
-  ice: '#cfe0ea',       // далёкие холмы
-  iceShadow: '#b9cedd', // ледяные тени
-  ink: '#0a0a0a',       // чернила — контуры и персонажи
-  inkSoft: '#3d3d38',
-  red: '#ff3b00',       // фирменный акцент (клюв, мишень, HUD)
-  white: '#ffffff',
-  grey: '#66665e',
+  sky: '#dceaff',       // ледяное небо
+  skyDark: '#b9ccff',   // небо у горизонта
+  snow: '#fffdfa',      // снег
+  ice: '#a8e7e1',       // далёкие холмы
+  iceShadow: '#80b7e5', // ледяные тени
+  ink: '#22234f',       // чернила — контуры и персонажи
+  inkSoft: '#45416d',
+  red: '#bd164f',       // фирменный акцент (клюв, мишень, HUD)
+  white: '#fffdfa',
+  grey: '#626080',
 } as const;
 
 export type Ctx = CanvasRenderingContext2D;
+
+export function drawWinterSky(ctx: Ctx, w: number, h: number): void {
+  ctx.save();
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#b7c8ff'); sky.addColorStop(.58, '#e9ddff'); sky.addColorStop(1, '#f9f6ff');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.arc(w * .77, h * .19, Math.min(42,w*.08), 0, Math.PI*2); ctx.fill();
+  for (let i=0;i<13;i++) {
+    const x = ((i*137+29)%997)/997*w, y = ((i*53+17)%233)/233*h*.55;
+    ctx.fillStyle = i%3===0 ? '#ffffff' : '#f7f3ff';
+    ctx.fillRect(x-1,y-5,2,10); ctx.fillRect(x-5,y-1,10,2);
+  }
+  ctx.restore();
+}
+
 
 /** Скруглённый прямоугольник (для снеговиков и шапок) */
 export function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
@@ -110,6 +125,13 @@ export function drawPenguin(ctx: Ctx, x: number, y: number, r: number, angle = 0
   ctx.lineTo(-r * 0.18, r * 0.18);
   ctx.closePath();
   ctx.fill();
+  // Festive mint scarf and raspberry beanie.
+  ctx.fillStyle = '#39c9b3';
+  roundRect(ctx,-r*.73,r*.15,r*1.46,r*.28,r*.12);ctx.fill();
+  roundRect(ctx,r*.27,r*.28,r*.33,r*.65,r*.11);ctx.fill();
+  ctx.fillStyle = '#df397b';ctx.beginPath();ctx.ellipse(0,-r*.87,r*.69,r*.43,0,Math.PI,Math.PI*2);ctx.fill();
+  roundRect(ctx,-r*.72,-r*.96,r*1.44,r*.20,r*.09);ctx.fill();
+  ctx.fillStyle='#ffe29a';ctx.beginPath();ctx.arc(0,-r*1.29,r*.17,0,Math.PI*2);ctx.fill();
   // лапки
   ctx.strokeStyle = WINTER.red;
   ctx.lineWidth = r * 0.16;
@@ -152,6 +174,9 @@ export function drawYeti(ctx: Ctx, x: number, y: number, s: number, arm: number)
   ctx.beginPath();
   ctx.arc(0, -78, 9, 0.25, Math.PI - 0.25);
   ctx.stroke();
+  ctx.fillStyle='#7565d8';roundRect(ctx,-26,-62,52,13,6);ctx.fill();
+  roundRect(ctx,9,-55,13,35,5);ctx.fill();
+  ctx.fillStyle='#f9a4c4';ctx.beginPath();ctx.arc(-17,-79,5,0,Math.PI*2);ctx.arc(17,-79,5,0,Math.PI*2);ctx.fill();
   // лапа с дубинкой
   ctx.save();
   ctx.translate(26, -22);
@@ -177,12 +202,12 @@ export function drawSealHead(ctx: Ctx, x: number, y: number, r: number, flip = f
   ctx.save();
   ctx.translate(x, y);
   if (flip) ctx.scale(-1, 1);
-  ctx.fillStyle = '#5d6a72';
+  ctx.fillStyle = '#7665c9';
   ctx.beginPath();
   ctx.ellipse(0, 0, r, r * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
   // морда светлее
-  ctx.fillStyle = '#8fa3ad';
+  ctx.fillStyle = '#d2c8ff';
   ctx.beginPath();
   ctx.ellipse(r * 0.34, -r * 0.1, r * 0.52, r * 0.44, 0, 0, Math.PI * 2);
   ctx.fill();
