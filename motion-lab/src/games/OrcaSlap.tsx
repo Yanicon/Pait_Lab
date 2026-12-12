@@ -13,6 +13,7 @@ import {
   drawOrca,
   drawPenguin,
   drawSnow,
+  drawWinterSky,
   drawTarget,
   hudText,
   makeSnow,
@@ -179,8 +180,7 @@ export function OrcaSlap() {
     s.hitTextT = Math.max(0, s.hitTextT - dt);
 
     /* ---------- Отрисовка ---------- */
-    ctx.fillStyle = WINTER.sky;
-    ctx.fillRect(0, 0, w, h);
+    drawWinterSky(ctx, w, h);
     // льдины на заднем плане
     ctx.fillStyle = WINTER.ice;
     ctx.beginPath();
