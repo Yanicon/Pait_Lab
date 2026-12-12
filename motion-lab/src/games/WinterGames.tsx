@@ -19,15 +19,15 @@ type GameId = 'penguin' | 'orca' | 'seal';
 function PenguinArt() {
   return (
     <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#e9f1f6" />
-      <path d="M0 58 Q30 46 60 56 T120 52 V72 H0 Z" fill="#ffffff" />
-      <path d="M20 58 L26 30 L32 58 Z" fill="#ff3b00" />
-      <ellipse cx="78" cy="46" rx="11" ry="13" fill="#0a0a0a" />
-      <ellipse cx="78" cy="50" rx="6.5" ry="7.5" fill="#ffffff" />
-      <path d="M80 42 L90 44.5 L80 47 Z" fill="#ff3b00" />
-      <circle cx="75.5" cy="41.5" r="1.8" fill="#ffffff" />
-      <circle cx="80.5" cy="41.5" r="1.8" fill="#ffffff" />
-      <path d="M14 12 L20 4 L26 12" stroke="#0a0a0a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <rect width="120" height="72" fill="#dceaff" />
+      <path d="M0 58 Q30 46 60 56 T120 52 V72 H0 Z" fill="#fffdfa" />
+      <path d="M20 58 L26 30 L32 58 Z" fill="#df397b" />
+      <ellipse cx="78" cy="46" rx="11" ry="13" fill="#22234f" />
+      <ellipse cx="78" cy="50" rx="6.5" ry="7.5" fill="#fffdfa" /><path d="M68 40 Q68 27 78 27 Q88 27 88 40Z" fill="#df397b"/><circle cx="78" cy="25" r="3" fill="#ffe29a"/><path d="M68 48H88V52H68Z M84 51H88V60H84Z" fill="#39c9b3"/>
+      <path d="M80 42 L90 44.5 L80 47 Z" fill="#df397b" />
+      <circle cx="75.5" cy="41.5" r="1.8" fill="#fffdfa" />
+      <circle cx="80.5" cy="41.5" r="1.8" fill="#fffdfa" />
+      <path d="M14 12 L20 4 L26 12" stroke="#22234f" strokeWidth="2.5" fill="none" strokeLinecap="round" />
     </svg>
   );
 }
@@ -35,15 +35,15 @@ function PenguinArt() {
 function OrcaArt() {
   return (
     <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#e9f1f6" />
-      <rect y="52" width="120" height="20" fill="#b9cedd" />
-      <path d="M38 58 Q36 24 60 18 Q84 24 82 58 Z" fill="#0a0a0a" />
-      <path d="M56 20 Q58 8 50 6 Q58 10 60 20 Z" fill="#0a0a0a" />
-      <ellipse cx="70" cy="36" rx="7" ry="5" fill="#ffffff" transform="rotate(-18 70 36)" />
-      <circle cx="47" cy="30" r="1.8" fill="#ffffff" />
-      <circle cx="92" cy="28" r="14" fill="#ffffff" stroke="#0a0a0a" strokeWidth="2" />
-      <circle cx="92" cy="28" r="8" fill="#cfe0ea" stroke="#0a0a0a" strokeWidth="2" />
-      <circle cx="92" cy="28" r="3.5" fill="#ff3b00" stroke="#0a0a0a" strokeWidth="1.5" />
+      <rect width="120" height="72" fill="#dceaff" />
+      <rect y="52" width="120" height="20" fill="#80b7e5" />
+      <path d="M38 58 Q36 24 60 18 Q84 24 82 58 Z" fill="#22234f" />
+      <path d="M56 20 Q58 8 50 6 Q58 10 60 20 Z" fill="#22234f" />
+      <ellipse cx="70" cy="36" rx="7" ry="5" fill="#fffdfa" transform="rotate(-18 70 36)" />
+      <circle cx="47" cy="30" r="1.8" fill="#fffdfa" />
+      <circle cx="92" cy="28" r="14" fill="#fffdfa" stroke="#22234f" strokeWidth="2" />
+      <circle cx="92" cy="28" r="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="2" />
+      <circle cx="92" cy="28" r="3.5" fill="#df397b" stroke="#22234f" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -51,15 +51,15 @@ function OrcaArt() {
 function SealArt() {
   return (
     <svg viewBox="0 0 120 72" aria-hidden="true">
-      <rect width="120" height="72" fill="#e9f1f6" />
-      <rect x="0" y="20" width="52" height="8" fill="#cfe0ea" stroke="#0a0a0a" strokeWidth="1.5" />
-      <rect x="68" y="34" width="52" height="8" fill="#cfe0ea" stroke="#0a0a0a" strokeWidth="1.5" />
-      <circle cx="52" cy="16" r="10" fill="#5d6a72" />
-      <circle cx="56" cy="14" r="6" fill="#8fa3ad" />
-      <circle cx="58" cy="13" r="1.4" fill="#0a0a0a" />
-      <path d="M56 60 Q64 34 76 24" stroke="#ff3b00" strokeWidth="2.5" fill="none" strokeDasharray="4 4" strokeLinecap="round" />
-      <ellipse cx="60" cy="62" rx="11" ry="8" fill="#0a0a0a" />
-      <ellipse cx="60" cy="64" rx="6.5" ry="4.5" fill="#ffffff" />
+      <rect width="120" height="72" fill="#dceaff" />
+      <rect x="0" y="20" width="52" height="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="1.5" />
+      <rect x="68" y="34" width="52" height="8" fill="#a8e7e1" stroke="#22234f" strokeWidth="1.5" />
+      <circle cx="52" cy="16" r="10" fill="#7665c9" />
+      <circle cx="56" cy="14" r="6" fill="#d2c8ff" />
+      <circle cx="58" cy="13" r="1.4" fill="#22234f" />
+      <path d="M56 60 Q64 34 76 24" stroke="#df397b" strokeWidth="2.5" fill="none" strokeDasharray="4 4" strokeLinecap="round" />
+      <ellipse cx="60" cy="62" rx="11" ry="8" fill="#22234f" />
+      <ellipse cx="60" cy="64" rx="6.5" ry="4.5" fill="#fffdfa" />
     </svg>
   );
 }
@@ -90,7 +90,7 @@ interface GameDef {
 const GAMES: GameDef[] = [
   {
     id: 'penguin',
-    name: 'Бросок пингвина',
+    name: 'Penguin Dash',
     origin: 'по мотивам Yeti Sports · Pingu Throw',
     note: 'Йети замахивается — клик запускает замах, второй клик бьёт. Пингвин летит и катится по снегу: дальность в метрах.',
     bestKey: 'penguin',
@@ -99,7 +99,7 @@ const GAMES: GameDef[] = [
   },
   {
     id: 'orca',
-    name: 'Удар касатки',
+    name: 'Orca Splash',
     origin: 'по мотивам Yeti Sports · Orca Slap',
     note: 'Красный луч курсирует к мишени-медведю: клик в нужный момент — и касатка выбивает пингвина. 5 бросков за раунд.',
     bestKey: 'orca',
@@ -108,7 +108,7 @@ const GAMES: GameDef[] = [
   },
   {
     id: 'seal',
-    name: 'Тюлень-батут',
+    name: 'Seal Bounce',
     origin: 'по мотивам Yeti Sports · Seal Bounce',
     note: 'Поймайте шкалу мощности и подбросьте тюленя через ледяные ярусы: каждый тюлень на карнизе подхватывает выше.',
     bestKey: 'seal',
@@ -172,9 +172,9 @@ export function WinterGames({ open, onClose }: Props) {
                   <SnowIcon />
                 </span>
                 <div>
-                  <span className="winter-kicker">PAIT Lab · новогодний выпуск</span>
+                  <span className="winter-kicker">PAIT LAB / WINTER FEST ’27</span>
                   <h2 className="winter-title">
-                    {current ? current.name : 'Зимние игры'}
+                    {current ? current.name : 'Снежный фест'}
                   </h2>
                 </div>
               </div>
@@ -198,7 +198,7 @@ export function WinterGames({ open, onClose }: Props) {
                 </div>
                 <GameView id={current.id} />
                 <p className="winter-hint">
-                  Клик или пробел — действие · Esc — назад · рекорды хранятся в этом браузере
+                  Клик по полю или Tab → пробел / Enter · Esc — назад · локальные рекорды
                 </p>
               </div>
             ) : (
@@ -216,13 +216,13 @@ export function WinterGames({ open, onClose }: Props) {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.05 + i * 0.06, duration: 0.28 }}
                   >
-                    <span className="winter-card-art">{g.art}</span>
+                    <span className="winter-card-art" data-game={g.id}><span className="winter-card-index">0{i + 1} / WINTER CLUB</span>{g.art}</span>
                     <span className="winter-card-name">{g.name}</span>
                     <span className="winter-card-origin">{g.origin}</span>
                     <span className="winter-card-note">{g.note}</span>
                     <span className="winter-card-best">
                       Рекорд: {g.fmt(loadBest(g.bestKey))}
-                      <span className="winter-card-play">Играть →</span>
+                      <span className="winter-card-play">Играть ↗</span>
                     </span>
                   </motion.button>
                 ))}
