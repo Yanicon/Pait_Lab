@@ -300,7 +300,7 @@ export function OrcaSlap() {
   });
 
   return (
-    <div className="game-stage" ref={areaRef}>
+    <div className="game-stage" ref={areaRef} tabIndex={0} role="button" aria-label="Удар касатки: пробел или Enter — действие">
       <canvas ref={canvasRef} />
     </div>
   );
