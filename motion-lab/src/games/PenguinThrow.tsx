@@ -273,7 +273,7 @@ export function PenguinThrow() {
   });
 
   return (
-    <div className="game-stage" ref={areaRef}>
+    <div className="game-stage" ref={areaRef} tabIndex={0} role="button" aria-label="Бросок пингвина: пробел или Enter — действие">
       <canvas ref={canvasRef} />
     </div>
   );
