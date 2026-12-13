@@ -1,0 +1,84 @@
+from playwright.sync_api import sync_playwright,expect
+import os
+from pathlib import Path
+from functools import partial
+from tempfile import TemporaryDirectory
+from threading import Thread
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+root=Path(__file__).resolve().parents[3]
+tmp=TemporaryDirectory()
+(Path(tmp.name)/'Pait_Lab').symlink_to(root/'dist',target_is_directory=True)
+class Handler(SimpleHTTPRequestHandler):
+ def log_message(self,*a): pass
+srv=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=tmp.name))
+Thread(target=srv.serve_forever,daemon=True).start()
+pws=sync_playwright().start()
+b=pws.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox','--disable-gpu'])
+p=b.new_page(viewport={'width':1440,'height':900},reduced_motion='reduce')
+p.clock.install()
+errors=[]
+p.on('pageerror',lambda e: errors.append(str(e)))
+p.goto(f'http://127.0.0.1:{srv.server_port}/Pait_Lab/#/games/color-sense')
+p.locator('.gate-form input').fill('Color Sense QA')
+p.locator('.gate-form button[type=submit]').click()
+game=p.locator('.x-csense')
+game.wait_for()
+def fit(w,h):
+ p.set_viewport_size({'width':w,'height':h})
+ p.evaluate("() => new Promise(requestAnimationFrame).then(() => new Promise(requestAnimationFrame))")
+ data=game.evaluate("""g=>{const r=g.getBoundingClientRect(), q=g.querySelectorAll('button,.x-csense-hud,.x-csense-footer');return {
+ scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],
+ result:[window.innerWidth,window.innerHeight],
+ overflow:[...q].filter(x=>{const a=x.getBoundingClientRect();return a.left<r.left-.5||a.right>r.right+.5||a.top<r.top-.5||a.bottom>r.bottom+.5}).map(x=>x.textContent),
+ renders:g.querySelector('canvas').getContext('2d').getImageData(7,7,1,1).data[3]
+ }}""")
+ assert data['result']==data['scroll'] and not data['overflow'] and data['renders']==255,(w,h,data)
+ return w
+dims=[(1440,900),(390,844),(320,568),(740,390),(568,320)]
+for w,h in dims: fit(w,h)
+p.get_by_role('button',name='Начать игру').press('Enter')
+grid=game.locator('.x-csense-board')
+expect(grid).to_have_attribute('data-size','2')
+expect(p.locator('.x-csense-tile:focus')).to_have_attribute('aria-label','Плитка 1')
+p.keyboard.press('ArrowDown');expect(p.locator('.x-csense-tile:focus')).to_have_attribute('aria-label','Плитка 3')
+for w,h in dims: fit(w,h)
+def odd_index():
+ cs=p.locator('.x-csense-tile').evaluate_all('(xs)=>xs.map(x=>x.style.backgroundColor)')
+ return next(i for i,v in enumerate(cs) if cs.count(v)==1)
+timer=game.locator('.x-csense-timer dd')
+def seconds():return int(timer.inner_text().split()[0])
+i=odd_index()
+before=seconds()
+p.locator('.x-csense-tile').nth((i+1)%4).click()
+after=seconds()
+assert 3<=before-after<=4,(before,after)
+expect(grid).to_have_attribute('data-size','2')
+p.clock.run_for(250)
+p.get_by_role('button',name='Меню').click()
+frozen=seconds()
+p.clock.run_for(15000)
+assert game.locator('.x-csense-card').count()==0
+assert seconds()==frozen
+p.get_by_role('button',name='Закрыть окно').click()
+for size in range(2,8):
+ p.locator('.x-csense-tile').nth(odd_index()).click()
+ p.clock.run_for(260)
+ expect(grid).to_have_attribute('data-size',str(size+1))
+for w,h in dims:
+ fit(w,h)
+ if w in (390,1440,568) and os.environ.get('SENSE_SCREEN_DIR'): p.screenshot(path=str(Path(os.environ['SENSE_SCREEN_DIR'])/f'color-sense-{w}.png'))
+p.clock.fast_forward(60000)
+expect(game.get_by_role('heading',name='Время вышло')).to_be_visible()
+expect(game.locator('[data-test=sense-result-score]')).to_have_text('6')
+assert p.evaluate("""() => Object.keys(localStorage).filter(k=>k.includes('winter-town/score-v1/')).map(k=>JSON.parse(localStorage[k]).sense)[0]""")['recent']=={'score':6,'maxGrid':8,'wrong':1}
+p.reload()
+expect(game.get_by_text('рекорд',exact=False)).to_contain_text('6')
+p.get_by_role('button',name='Начать игру').click()
+p.clock.fast_forward(15200)
+expect(game.get_by_role('heading',name='Время вышло')).to_be_visible()
+for w,h in dims: fit(w,h)
+p.get_by_role('button',name='Играть ещё').click()
+expect(grid).to_have_attribute('data-size','2')
+assert not errors,errors
+print('Color Sense integrated browser: 5 viewport sizes, canvas renders, keyboard and pointer, 2×2 → 8×8, wrong penalties, paused clock survives 15 seconds, result persisted and restart.')
+b.close()

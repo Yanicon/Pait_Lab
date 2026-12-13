@@ -4,7 +4,6 @@
    Клик по уроку открывает его рядом с меню программы.
    ============================================================ */
 
-import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { ALL_LESSONS, lessonsByTopic } from '../data/course';
@@ -141,25 +140,16 @@ function TopicArtwork({ type, number }: { type: string; number: number }) {
   </div>;
 }
 
-const folded = (value: string) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
 export function CourseView({ onOpenLesson }: CourseViewProps) {
   const { user } = useAuth();
   const { progress } = useProgress();
-  const reduce = useReducedMotion();
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<string | null>(null);
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
   const pct = Math.round((doneTotal / ALL_LESSONS.length) * 100);
   const continueLesson = nextLessonToContinue(ALL_LESSONS, progress);
-  const words = folded(query).split(/\s+/).filter(Boolean);
-  const topics = TOPICS.flatMap((topic, index) => {
-    if (filter && topic.id !== filter) return [];
-    const all = lessonsByTopic(topic.id);
-    const lessons = all.filter(lesson => words.every(word =>
-      folded([topic.title, topic.description, lesson.title, lesson.goal, lesson.index].join(' ')).includes(word)));
-    return lessons.length ? [{ topic, index, lessons, done: all.filter(l => progress.completedLessons[l.id]).length, total: all.length }] : [];
+  const topics = TOPICS.map((topic, index) => {
+    const lessons = lessonsByTopic(topic.id);
+    return { topic, index, lessons, done: lessons.filter(l => progress.completedLessons[l.id]).length, total: lessons.length };
   });
-  const resultCount = topics.reduce((sum, item) => sum + item.lessons.length, 0);
 
   return (
     <div className="course">
@@ -168,7 +158,7 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
           <span>Практикум для дизайнеров</span>
           <span>01 — 06 / 30 уроков</span>
         </div>
-        <h1 className="hero-title">Движение<br />в интерфейсах.</h1>
+        <h1 className="hero-title" id="course-title" tabIndex={-1}>Движение<br />в интерфейсах.</h1>
         <div className="editorial-hero-intro">
           <p className="hero-lead">Изучайте анимацию на живых примерах, повторяйте её в Figma и переносите в свои проекты.</p>
           {continueLesson && <Button size="lg" className="editorial-primary" onClick={() => onOpenLesson(continueLesson.id)}>
@@ -196,20 +186,6 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
             <progress aria-label="Общий прогресс курса" value={pct} max={100} />
           </div>
         </div>
-        <div className="editorial-program-controls">
-          <label className="editorial-search">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-            <span className="visually-hidden">Поиск по урокам</span>
-            <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Найти урок" />
-          </label>
-          <div className="editorial-filters" role="group" aria-label="Фильтр по темам">
-            {[{ id: null, short: 'Все темы' }, ...TOPICS].map(topic => (
-              <button key={topic.id ?? 'all'} type="button" aria-pressed={filter === topic.id}
-                onClick={() => setFilter(topic.id)}>{topic.short}</button>
-            ))}
-          </div>
-        </div>
-        <p className="editorial-results" role="status">{resultCount > 0 ? 'Уроков в подборке: ' + resultCount : 'Ничего не найдено.'}</p>
         <div className="program-list editorial-topic-grid">
           {topics.map(({ topic, index, lessons, done, total }) => (
             <article key={topic.id} className="topic" aria-label={topic.title}>
@@ -228,9 +204,7 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
             </article>
           ))}
         </div>
-        {resultCount === 0 && <Button variant="secondary" onClick={() => {setQuery(''); setFilter(null);}}>Сбросить фильтры</Button>}
       </section>
-      {reduce && <span className="visually-hidden">Декоративное движение отключено.</span>}
     </div>
   );
 }

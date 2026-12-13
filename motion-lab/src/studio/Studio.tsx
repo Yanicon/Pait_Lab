@@ -92,7 +92,7 @@ export function Studio() {
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   const gamesLinkRef = useRef<HTMLAnchorElement>(null);
   const wasInGames = useRef(false);
-  const pendingProgramFocus = useRef<'program' | 'search' | null>(null);
+  const pendingCourseFocus = useRef(false);
   const gamesRoute = useGamesRoute();
   const inGames = gamesRoute !== null;
   useLayoutEffect(() => {
@@ -118,28 +118,16 @@ export function Studio() {
   };
 
   const backToCourse = () => {
+    if (lesson) pendingCourseFocus.current = true;
     setOpenLessonId(null);
     setDrawerOpen(false);
     window.scrollTo({ top: 0 });
   };
 
-  const focusProgram = (target: 'program' | 'search') => {
-    const section = document.getElementById('program');
-    if (!section) return false;
-    section.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'smooth' });
-    (target === 'search' ? section.querySelector<HTMLInputElement>('input[type=search]') : section)?.focus({ preventScroll: true });
-    return true;
-  };
-
-  const jumpToProgram = (target: 'program' | 'search' = 'program') => {
-    if (!lesson && focusProgram(target)) return;
-    pendingProgramFocus.current = target;
-    setOpenLessonId(null);
-    setDrawerOpen(false);
-  };
-
-  const focusPendingProgram = () => {
-    if (pendingProgramFocus.current && focusProgram(pendingProgramFocus.current)) pendingProgramFocus.current = null;
+  const focusReturnedCourse = () => {
+    if (!pendingCourseFocus.current) return;
+    document.getElementById('course-title')?.focus({ preventScroll: true });
+    pendingCourseFocus.current = false;
   };
 
   // Закрывать меню пользователя по клику вне и по Escape
@@ -215,15 +203,6 @@ export function Studio() {
         <div className="topbar-inner">
           <button type="button" className="topbar-logo" onClick={backToCourse} aria-label="PAIT Lab — к странице уроков">
             <BrandLockup />
-          </button>
-
-          <nav className="editorial-top-nav" aria-label="Основная навигация">
-            <button type="button" className="editorial-nav-link" onClick={() => jumpToProgram()}>Программа</button>
-            <a className="editorial-nav-link" href="#inspiration">Вдохновение</a>
-          </nav>
-          <button type="button" className="editorial-search-shortcut" onClick={() => jumpToProgram('search')} aria-label="Открыть поиск по урокам">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-            <span>Поиск по урокам</span>
           </button>
 
           <div className="topbar-side">
@@ -346,7 +325,7 @@ export function Studio() {
               <LessonView key={lesson.id} lesson={lesson} onOpenLesson={openLesson} onBack={backToCourse} />
             </motion.div>
           ) : (
-            <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit" onAnimationComplete={focusPendingProgram}>
+            <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit" onAnimationComplete={focusReturnedCourse}>
               <CourseView onOpenLesson={openLesson} />
             </motion.div>
           )}
@@ -375,11 +354,6 @@ export function Studio() {
         </dialog>
       )}
 
-      {!lesson && <aside className="editorial-dock" aria-label="Быстрые ссылки">
-        <span className="editorial-dock-label">PAIT LAB</span>
-        <button type="button" onClick={() => jumpToProgram()}>Уроки <span aria-hidden="true">↓</span></button>
-        <a href={GAMES_URL}>Новогодняя карта <span aria-hidden="true">↗</span></a>
-      </aside>}
       <footer className="footer" id="inspiration">
         <div className="footer-showcase">
           <div className="footer-showcase-head">

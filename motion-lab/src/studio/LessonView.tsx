@@ -13,7 +13,7 @@ import { useProgress } from '../progress/ProgressContext';
 import { lessonStatus } from '../progress/adapters/localProgress';
 import { Badge, Button, StatusBadge } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
-import { DEMO_REGISTRY, demoTitle } from '../demos/registry';
+import { DEMO_REGISTRY } from '../demos/registry';
 import { fadeUp, staggerChildren } from '../motion/presets';
 
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
@@ -130,14 +130,20 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       </motion.header>
 
       {/* Демонстрация */}
-      <motion.section variants={item} className="editorial-demonstration" aria-label="Интерактивная демонстрация">
-        <div className="editorial-demo-head"><span>01 / Демонстрация</span><strong>{demoTitle(lesson.demoId)}</strong></div>
-        {Demo ? <><Demo /><p className="small muted" style={{ marginBlockStart: "var(--space-3, 12px)" }}><b>Как проверить: </b>{lesson.demoGuide}</p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
+      <motion.section variants={item} className="editorial-demonstration" aria-labelledby="demo-heading">
+        <header className="lesson-section-head">
+          <p className="editorial-kicker">01 / Лаборатория</p>
+          <h2 id="demo-heading">Демонстрация</h2>
+        </header>
+        {Demo ? <><Demo /><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 
       {/* Параметры движения */}
       <motion.section variants={item} className="spec-strip-wrap" aria-label="Параметры движения">
-        <p className="spec-title">Параметры движения</p>
+        <header className="lesson-section-head">
+          <p className="editorial-kicker">02 / Настройки</p>
+          <h2>Параметры движения</h2>
+        </header>
         <div className="spec-strip">
           {lesson.specs.map((s, i) => (
             <div key={i} className="spec-chip">
@@ -150,17 +156,22 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       </motion.section>
 
       {/* Объяснение */}
-      <motion.section variants={item} className="card card-pad-lg explain-block-wrap" aria-label="Объяснение принципа">
-        <ExplainBlock title="Что происходит" paragraphs={lesson.whatHappens} />
-        <div className="explain-divider" />
-        <ExplainBlock title="Почему это работает" paragraphs={lesson.whyItWorks} />
-      </motion.section>
-
-      <motion.section variants={item} className="card card-pad-lg explain-block-wrap" aria-label="Где применить">
-        <div className="explain-block">
-          <h3>Где применить</h3>
-          <p><b>{lesson.useCase.title}.</b> {lesson.useCase.example}</p>
-          <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
+      <motion.section variants={item} className="editorial-explanation" aria-labelledby="explanation-heading">
+        <header className="lesson-section-head">
+          <p className="editorial-kicker">03 / Принцип</p>
+          <h2 id="explanation-heading">Разбор движения</h2>
+        </header>
+        <div className="card card-pad-lg explain-block-wrap">
+          <ExplainBlock title="Что происходит" paragraphs={lesson.whatHappens} />
+          <div className="explain-divider" />
+          <ExplainBlock title="Почему это работает" paragraphs={lesson.whyItWorks} />
+        </div>
+        <div className="card card-pad-lg explain-block-wrap">
+          <div className="explain-block">
+            <h3>Где применить</h3>
+            <p><b>{lesson.useCase.title}.</b> {lesson.useCase.example}</p>
+            <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
+          </div>
         </div>
       </motion.section>
 
@@ -190,6 +201,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
                 {taskProgress?.done ? '✓ Задание выполнено' : 'Практика'}
               </Badge>
             </div>
+            <p className="editorial-kicker">04 / Практика</p>
             <h2>Домашнее задание</h2>
           </div>
           {taskProgress?.done && (
@@ -343,7 +355,6 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
         )}
       </motion.nav>
 
-      <p className="lesson-demo-note micro muted">Демо урока: {demoTitle(lesson.demoId)}</p>
     </motion.article>
   );
 }

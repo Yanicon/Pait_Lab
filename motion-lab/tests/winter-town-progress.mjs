@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+const resolve=s=>fileURLToPath(new URL('../src/christmas/'+s,import.meta.url));
+const {outputFiles}=await build({
+  stdin:{contents:`export * from ${JSON.stringify(resolve('progress.ts'))};export * from ${JSON.stringify(resolve('townProgress.ts'))};`,resolveDir:process.cwd()},
+  bundle:true,format:'esm',write:false
+});
+const data=new Map();
+globalThis.window={localStorage:{getItem:key=>data.get(key)??null,setItem:(key,entry)=>data.set(key,entry),removeItem:key=>data.delete(key)}};
+const {registerPlayer,loadProgress,commitGame,loadTown,storeSense,storeGessr,leaveLetter,townSummary,townLeaderboard}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+registerPlayer('a','Snow Artist');registerPlayer('b','Snow Courier');
+const initial=townSummary(loadTown('a'),loadProgress('a'));
+assert.equal(initial.stars,0);
+const first=storeSense('a',{score:1,wrong:2,maxGrid:3});
+assert.equal(townSummary(first,loadProgress('a')).stars,1);
+assert.deepEqual(townLeaderboard('sense').map(x=>[x.name,x.score]),[['Snow Artist',1]]);
+const after=storeSense('a',{score:0,wrong:5,maxGrid:2});
+assert.equal(after.sense.best,1);
+assert.equal(after.sense.recent.wrong,5);
+assert.equal(loadTown('b').sense.best,0);
+storeSense('a',{score:30,wrong:0,maxGrid:8});
+const perfect=Array.from({length:15},()=>({target:'#990022',guess:'#990022',deltaE:0,score:1000}));
+storeGessr('a',{score:-10,rounds:perfect});
+assert.equal(loadTown('a').gessr.best,15000);
+storeGessr('a',{score:110000,rounds:[]});
+assert.equal(loadTown('a').gessr.attempts,1);
+const incomplete=perfect.map((round,i)=>i===14?{...round,guess:null}:round);
+storeGessr('b',{score:16000,rounds:incomplete});
+assert.equal(loadTown('b').gessr.recent.rounds[14].score,0);
+assert.equal(loadTown('b').gessr.best,14000);
+assert.equal(townLeaderboard('all')[0].profileId,'a');
+assert.equal(leaveLetter('a',2).mail,2);
+assert.equal(loadTown('b').mail,null);
+commitGame('a','santa',{runId:'historical',marks:[{stage:0,stars:3,score:50}]});
+assert.equal(townSummary(loadTown('a'),loadProgress('a')).archive,3);
+assert.equal(townSummary(loadTown('a'),loadProgress('a')).stars,90);
+const marks=Array.from({length:10},(_,stage)=>({stage,stars:3,score:5000}));
+commitGame('a','airlines',{runId:'airlines-perfect',marks,bestDistance:5000,coins:40});
+const final=townSummary(loadTown('a'),loadProgress('a'));
+assert.deepEqual(final,{sense:45,gessr:45,airlines:30,archive:3,stars:120,perfect:true});
+assert.equal(townLeaderboard('airlines')[0].score,5000);
+assert.equal(loadProgress('a').coins,40);
+console.log('Town progress: recomputed scores, timeout, profile isolation, personal best, awards cap, leaderboard, preserved flight and retired-game archive.');

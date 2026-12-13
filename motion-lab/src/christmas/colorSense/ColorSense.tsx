@@ -1,0 +1,158 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { createChristmasAudio } from '../audio';
+import { answer, begin, colorAt, LIMITS, moveGrid, type Board, type ColorSenseResult, type Run } from './engine';
+import Workshop from './Workshop';
+import './colorSense.css';
+
+export type ColorSenseProps = {
+  best: number; onFinish: (result: ColorSenseResult) => void; reducedMotion?: boolean;
+  lowGraphics?: boolean; sound?: boolean; paused?: boolean;
+};
+type Feedback = { index: number; correct: boolean; until: number };
+const now = () => performance.now();
+
+export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
+  const [board, setBoard] = useState<Board | null>(null);
+  const [result, setResult] = useState<ColorSenseResult | null>(null);
+  const [time, setTime] = useState(LIMITS.start as number), [tally, setTally] = useState(0);
+  const [status, setStatus] = useState(''), [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [focused, setFocused] = useState(0), [hidden, setHidden] = useState(document.hidden);
+  const [displayBest, setDisplayBest] = useState(best);
+  const active = useRef<Run | null>(null), feedbackRef = useRef<Feedback | null>(null);
+  const frozen = useRef<number | null>(null), controls = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null);
+  const restartFocus = useRef(false), returnFocus = useRef(false);
+  const onFinishRef = useRef(onFinish), audio = useRef<ReturnType<typeof createChristmasAudio> | null>(null);
+  useEffect(() => { onFinishRef.current = onFinish; }, [onFinish]);
+  useEffect(() => { setDisplayBest(b => Math.max(b, best)); }, [best]);
+  useEffect(() => {
+    const changed = () => setHidden(document.hidden);
+    document.addEventListener('visibilitychange', changed);
+    return () => { document.removeEventListener('visibilitychange', changed); audio.current?.close(); };
+  }, []);
+  const hold = paused || hidden;
+  const running = board !== null && result === null;
+  useLayoutEffect(() => {
+    const t = now();
+    if (hold) { frozen.current = t; return; }
+    if (frozen.current !== null) {
+      const elapsed = t - frozen.current;
+      if (active.current) active.current = { ...active.current, deadline: active.current.deadline + elapsed };
+      if (feedbackRef.current) feedbackRef.current = { ...feedbackRef.current, until: feedbackRef.current.until + elapsed };
+      frozen.current = null;
+    }
+  }, [hold]);
+  useEffect(() => { audio.current?.settings(sound, false, hold); }, [sound, hold]);
+  useLayoutEffect(() => {
+    if (result) title.current?.focus({ preventScroll: true });
+    else if (board && (returnFocus.current || restartFocus.current)) {
+      controls.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+      returnFocus.current = restartFocus.current = false;
+    }
+  }, [board, result]);
+
+  function finish(r: Run) {
+    if (active.current === null) return;
+    active.current = null;
+    feedbackRef.current = null;
+    const final = { score:r.score, maxGrid:r.maxGrid, wrong:r.wrong };
+    setResult(final); setTime(0); setFeedback(null); setDisplayBest(b => Math.max(b, final.score));
+    if (sound && final.score > 0) audio.current?.play('reward');
+    onFinishRef.current(final);
+  }
+
+  useEffect(() => {
+    if (!running || hold) return;
+    const id = window.setInterval(() => {
+      const r = active.current, t = now();
+      if (!r) return;
+      if (t >= r.deadline) { finish(r); return; }
+      setTime(r.deadline - t);
+      if (feedbackRef.current && t >= feedbackRef.current.until) {
+        const f = feedbackRef.current;
+        feedbackRef.current = null;
+        setFeedback(null);
+        if (f.correct) { setBoard(r.board); setFocused(0); }
+      }
+    }, 40);
+    return () => clearInterval(id);
+  }, [running, hold, sound]);
+
+  function start() {
+    if (hold || active.current) return;
+    if (sound) {
+      audio.current ??= createChristmasAudio();
+      audio.current.settings(sound, false, hold);
+      audio.current.gesture(); audio.current.play('select');
+    }
+    const r = begin(now());
+    active.current = r; feedbackRef.current = null;
+    restartFocus.current = true;
+    setResult(null); setBoard(r.board); setTally(0); setTime(LIMITS.start);
+    setFocused(0); setFeedback(null); setStatus('');
+  }
+
+  function pick(index: number) {
+    const r = active.current;
+    if (!r || hold || feedbackRef.current) return;
+    const t = now(), next = answer(r, index, t);
+    if (!next) { if (t >= r.deadline) finish(r); return; }
+    const { run, correct } = next;
+    active.current = run;
+    if (sound) audio.current?.play(correct ? 'confirm' : 'error');
+    setTime(run.deadline - t); setTally(run.score);
+    setStatus(correct ? 'Верно. Плюс 5 секунд.' : 'Мимо. Минус 3 секунды.');
+    if (t >= run.deadline) { finish(run); return; }
+    const f = { index, correct, until: t + (reducedMotion ? 100 : 180) };
+    returnFocus.current = correct && !!controls.current?.contains(document.activeElement);
+    feedbackRef.current = f; setFeedback(f);
+  }
+
+  function keys(e: KeyboardEvent<HTMLButtonElement>, n: number, size: number) {
+    if (!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    const target = moveGrid(n, size, e.key);
+    setFocused(target);
+    controls.current?.querySelectorAll('button')[target]?.focus({ preventScroll: true });
+  }
+  const whole = Math.max(0, Math.ceil(time / 1000));
+  const subtitle = board ? 'МАСТЕРСКАЯ ЦВЕТА' : 'ЗИМНИЙ ГОРОД · МАСТЕРСКАЯ ЦВЕТА';
+  const recentBest = Math.max(displayBest,tally);
+  const maxLevel = LIMITS.maxGrid - 1;
+  return <section className="x-csense" data-active={running} data-motion={!reducedMotion} aria-label="COLOR SENSE">
+    <Workshop still={reducedMotion} low={lowGraphics} paused={hold} />
+    <div className="x-csense-vignette" aria-hidden="true" />
+    {!running ? <div className="x-csense-card">
+      <p className="x-csense-mono">{result ? 'СМЕНА ЗАВЕРШЕНА' : subtitle}</p>
+      <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? 'Время вышло' : 'COLOR SENSE'}</h2>
+      {result ? <>
+        <dl className="x-csense-results"><div><dt>Верно</dt><dd data-test="sense-result-score">{result.score}</dd></div><div><dt>Сетка</dt><dd>{result.maxGrid}×{result.maxGrid}</dd></div><div><dt>Промахи</dt><dd>{result.wrong}</dd></div></dl>
+        <p>Точность <strong>{result.score + result.wrong ? Math.round(100 * result.score / (result.score + result.wrong)) : 0}%</strong> · рекорд <strong>{recentBest}</strong></p>
+      </> : <>
+        <p>Найдите единственную плитку другого оттенка. С каждым точным ответом сетка растёт, а цвета сближаются.</p>
+        <div className="x-csense-rules"><span>15 с на старте</span><span>+5 с за точный</span><span>−3 с за промах</span></div>
+        <p className="x-csense-hint">Касание или стрелки + Enter · рекорд <strong>{displayBest}</strong></p>
+      </>}
+      <button className="x-csense-cta" disabled={hold} type="button" onClick={start}>{result ? 'Играть ещё' : 'Начать игру'} <span aria-hidden="true">→</span></button>
+    </div> : <>
+      <header className="x-csense-hud">
+        <h2>COLOR SENSE</h2>
+        <dl className="x-csense-scores">
+          <div className="x-csense-timer" data-hot={whole <= 5}><dt>Время</dt><dd role="timer" aria-label="Осталось секунд">{whole}<small> с</small></dd></div>
+          <div><dt>Уровень</dt><dd>{Math.min(maxLevel,board.size-1)}</dd></div>
+          <div><dt>Верно</dt><dd>{tally}</dd></div>
+          <div><dt>Рекорд</dt><dd>{recentBest}</dd></div>
+        </dl>
+      </header>
+      <div className="x-csense-play">
+        <div className="x-csense-board" ref={controls} style={{'--grid':board.size} as CSSProperties} role="group" aria-label={'Цветовая сетка ' + board.size + ' на ' + board.size} data-size={board.size}>
+          {Array.from({ length:board.size ** 2 }, (_,i) => <button key={i} type="button" className="x-csense-tile"
+            style={{ backgroundColor:colorAt(board,i) }} aria-label={'Плитка ' + (i + 1)}
+            tabIndex={i === focused ? 0 : -1} aria-disabled={hold || !!feedback}
+            data-verdict={feedback?.index === i ? (feedback.correct ? 'right' : 'wrong') : undefined}
+            onFocus={() => setFocused(i)} onClick={() => pick(i)} onKeyDown={e => keys(e,i,board.size)}>{feedback?.index === i ? <span aria-hidden="true">{feedback.correct ? '✓' : '×'}</span> : null}</button>)}
+        </div>
+      </div>
+      <p className="x-csense-footer"><span>{board.size} × {board.size} · найдите другой оттенок</span><span role="status">{hold ? 'Пауза' : feedback ? (feedback.correct ? '+5 с · точно' : '−3 с · промах') : status}</span></p>
+    </>}
+  </section>;
+}

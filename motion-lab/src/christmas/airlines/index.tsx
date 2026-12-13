@@ -253,7 +253,7 @@ export default function Airlines(props:ChristmasGameProps) {
       <canvas className="ai-volume" aria-hidden="true" ref={volumeCanvas}/>
     </div>
     {!panel&&<header className="ai-head">
-      <div className="ai-label"><span>06 / ЛЁТНОЕ ПОЛЕ</span><strong>Figma<br className="ai-small-break"/> Airlines</strong></div>
+      <div className="ai-label"><span>{s.endless?'БЕСКОНЕЧНЫЙ РЕЖИМ':'КАМПАНИЯ'}</span><strong>Рейс {String(version).padStart(2,'0')}</strong></div>
       <nav className="ai-tools" aria-label="Лётное меню">
         <GameButton aria-label="Открыть ангар" disabled={!between} onClick={()=>togglePanel('hangar')}>Ангар</GameButton>
         <GameButton aria-label="Открыть миссии" onClick={()=>togglePanel('missions',Math.max(0,next<0?9:next))}>Миссии</GameButton>
@@ -269,13 +269,12 @@ export default function Airlines(props:ChristmasGameProps) {
       <div className="ai-hud-track"><span>{s.endless?'БЕСКОНЕЧНЫЙ РЕЖИМ':biomeAt(r?.x??0).name.toUpperCase()}</span><strong>{s.endless?n(p.endlessDistance)+' м · рекорд':(r?.release?'В РЕЛИЗЕ':'ДО PRODUCTION: '+n(Math.max(0,5000-(r?.x??0)))+' м')}</strong></div>
     </div>}
     {!panel&&s.phase!=='pause'&&<div className="ai-cues">
-      <span className="ai-zone">{s.endless?'БЕСКОНЕЧНЫЙ РЕЙС':biomeAt(r?.x??0).name}</span>
       {r?.shield ? <span className="ai-shield">Щит · {Math.ceil(r.shield)} с</span>:null}
       {r?.release&&s.phase==='finished'?<span className="ai-shield ai-finish">PRODUCTION · RELEASE</span>:null}
     </div>}
     {!panel&&s.phase==='pause'&&<section className="ai-pause-overlay" aria-label="Пауза">
-      <p className="ai-eyebrow">ПОЛЁТ ПРИОСТАНОВЛЕН</p><h2>Пауза</h2>
-      <GameButton primary onClick={toggle}>Продолжить</GameButton><GameButton onClick={()=>reset(s.endless)}>Прервать без награды</GameButton>
+      <div className="ai-pause-card"><p className="ai-eyebrow">ПОЛЁТ ПРИОСТАНОВЛЕН</p><h2>Пауза</h2>
+        <div className="ai-actions"><GameButton primary onClick={toggle}>Продолжить</GameButton><GameButton onClick={()=>reset(s.endless)}>Прервать без награды</GameButton></div></div>
     </section>}
     {!panel&&s.phase!=='pause'&&<footer className="ai-controls" data-flight={compact}>
       <div className="ai-aim">

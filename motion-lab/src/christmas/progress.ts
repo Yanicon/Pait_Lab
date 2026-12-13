@@ -319,6 +319,10 @@ export function buyUpgrade(profile: string, game: GameId, id: string, expectedLe
 }
 
 const profileIndex = () => parse(storage.getItem(PROFILE_INDEX));
+export const registeredPlayers = () => Object.entries(profileIndex()).flatMap(([profileId, label]) => {
+  const name = cleanName(label);
+  return name ? [{ profileId, name }] : [];
+});
 export function registerPlayer(profile: string, name: string) {
   const label = cleanName(name);
   if (!label || !profile || profile === 'guest' || profile.length > 128) return;

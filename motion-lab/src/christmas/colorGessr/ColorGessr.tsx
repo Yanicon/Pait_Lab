@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { createChristmasAudio } from '../audio'
+import Observatory from './Observatory'
+import { hexToHsv, hsvToHex, judge, normalizeHex, palette, ROUND_COUNT, ROUND_MS, type ColorRound, type HSV } from './color'
+import './gessr.css'
+
+type Props = {
+  best:number
+  onFinish:(result:{score:number; rounds:ColorRound[]})=>void
+  reducedMotion?:boolean
+  lowGraphics?:boolean
+  sound?:boolean
+  paused?:boolean
+}
+type Phase='ready'|'pick'|'compare'|'summary'
+const fmt = (n:number) => new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n)
+const START_COLOR:HSV=[0,0,50]
+const clamp=(v:number)=>Math.min(100,Math.max(0,v))
+
+function Samples({round}:{round:ColorRound}) {
+  return <div className="cg-samples">
+    {[[round.target,'Загаданный цвет'],[round.guess,'Ваш ответ']].map(([color,label]) =>
+      <div key={label} className="cg-sample">
+        <span className="cg-patch" style={color ? {background:color} : undefined}/>
+        <span className="cg-sample-label">{label}<b>{color ?? 'Пропуск'}</b></span>
+      </div>
+    )}
+  </div>
+}
+
+export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphics=false,sound=true,paused=false}:Props) {
+  const [phase,setPhase]=useState<Phase>('ready')
+  const [targets,setTargets]=useState<string[]>([])
+  const [rounds,setRounds]=useState<ColorRound[]>([])
+  const [hsv,setHSV]=useState<HSV>(START_COLOR)
+  const [hex,setHex]=useState<string|null>(null)
+  const [activePanel,setActivePanel]=useState<'palette'|'sliders'>('palette')
+  const [ms,setMS]=useState(ROUND_MS)
+  const [history,setHistory]=useState(0)
+  const [hidden,setHidden]=useState(document.hidden)
+  const isPaused=paused||hidden
+  const clock=useRef(ROUND_MS)
+  const locked=useRef(false)
+  const soundboard=useRef<ReturnType<typeof createChristmasAudio> | null>(null)
+  const heading=useRef<HTMLHeadingElement|null>(null)
+  const pick=useRef<HTMLButtonElement|null>(null)
+  const cb=useRef(onFinish)
+  cb.current=onFinish
+  const resultRound=rounds.at(-1)
+  const target=targets[rounds.length]
+  const score=rounds.reduce((sum,r)=>sum+r.score,0)
+  const guess=hsvToHex(hsv)
+  const normalized=hex===null?guess:normalizeHex(hex)
+  const selected=normalized ?? guess
+  const isInvalid=normalized===null
+  useEffect(()=>{
+    const update=()=>setHidden(document.hidden)
+    document.addEventListener('visibilitychange',update)
+    return ()=>document.removeEventListener('visibilitychange',update)
+  },[])
+  useEffect(()=>()=>soundboard.current?.close(),[])
+  useEffect(()=>soundboard.current?.settings(sound,false,isPaused),[sound,isPaused])
+  useEffect(()=>{
+    if(phase==='pick') pick.current?.focus({preventScroll:true})
+    if(phase==='compare'||phase==='summary') heading.current?.focus({preventScroll:true})
+  },[phase])
+  function play(cue:'confirm'|'error'|'final') {if(sound) soundboard.current?.play(cue)}
+  function resetPicker() {
+    locked.current=false;clock.current=ROUND_MS;setMS(ROUND_MS);setHex(null);setHSV(START_COLOR);setActivePanel('palette')
+  }
+  function start() {
+    if(sound){soundboard.current ??=createChristmasAudio();soundboard.current.settings(sound,false,false);soundboard.current.gesture();play('confirm')}
+    setRounds([]);setHistory(0);setTargets(palette());resetPicker();setPhase('pick')
+  }
+  function finishRound(guessValue:string|null) {
+    if(!target||locked.current||phase!=='pick') return
+    locked.current=true
+    const round=judge(target,guessValue)
+    play(guessValue?'confirm':'error')
+    const updated=[...rounds,round]
+    if(updated.length===ROUND_COUNT)cb.current({score:score+round.score,rounds:updated})
+    setRounds(updated);setPhase('compare')
+  }
+  function advance() {
+    if(phase!=='compare') return
+    if(rounds.length>=ROUND_COUNT){setPhase('summary');play('final');return}
+    resetPicker();setPhase('pick')
+  }
+  const finishRef=useRef(finishRound);finishRef.current=finishRound
+  const advanceRef=useRef(advance);advanceRef.current=advance
+  useEffect(()=>{
+    if(phase!=='pick'||isPaused)return
+    const until=performance.now()+clock.current
+    const interval=window.setInterval(()=>{
+      clock.current=Math.max(0,until-performance.now())
+      setMS(clock.current)
+      if(!clock.current){window.clearInterval(interval);finishRef.current(null)}
+    },80)
+    return ()=>{clock.current=Math.max(0,until-performance.now());window.clearInterval(interval)}
+  },[phase,rounds.length,isPaused])
+  useEffect(()=>{
+    if(phase!=='compare'||resultRound?.guess||isPaused)return
+    const timer=window.setTimeout(()=>advanceRef.current(),4200)
+    return ()=>window.clearTimeout(timer)
+  },[phase,resultRound,isPaused])
+  function setColor(next:HSV){setHSV(next);setHex(null)}
+  function fieldPointer(e:PointerEvent<HTMLButtonElement>){
+    const bounds=e.currentTarget.getBoundingClientRect()
+    setColor([hsv[0],clamp(100*(e.clientX-bounds.left)/bounds.width),clamp(100*(1-(e.clientY-bounds.top)/bounds.height))])
+  }
+  function fieldKeys(e:KeyboardEvent<HTMLButtonElement>){
+    const step=e.shiftKey?10:1
+    const d:Record<string,[number,number]>={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}
+    if(!d[e.key])return
+    e.preventDefault();setColor([hsv[0],clamp(hsv[1]+d[e.key][0]),clamp(hsv[2]+d[e.key][1])])
+  }
+  return <section className="cg-root" aria-label="COLOR GESSR" data-phase={phase}>
+    <Observatory still={reducedMotion||lowGraphics||isPaused}/>
+    <div className="cg-vignette" aria-hidden="true"/>
+    <div className="cg-head">
+      <div><p className="cg-kicker">ЗИМНЯЯ ОБСЕРВАТОРИЯ · 03</p><h1>COLOR GESSR</h1></div>
+      {(phase==='pick'||phase==='compare')&&<div className="cg-counter">
+        <span>Раунд <b>{Math.min(ROUND_COUNT,rounds.length+(phase==='pick'?1:0))} / {ROUND_COUNT}</b></span>
+        <span className={ms<=10000&&phase==='pick'?'cg-urgent':''}>Время <b>{String(Math.ceil(ms/1000)).padStart(2,'0')} с</b></span>
+        <span>Очки <b>{fmt(score)}</b></span>
+      </div>}
+    </div>
+
+    {phase==='pick'&&<div className="cg-target">
+      <span>Образец обсерватории</span><div className="cg-target-color" style={{background:target}} role="img" aria-label="Загаданный цвет"/>
+    </div>}
+
+    <div className={'cg-dock'+(phase==='pick'?' cg-dock-pick':'')} aria-label="Пульт обсерватории">
+      {phase==='ready'&&<>
+        <p className="cg-kicker">ПОЛЕВАЯ КАЛИБРОВКА</p><h2>Поймай цвет на глаз</h2>
+        <p>Повтори образец с помощью палитры. На каждый из 15 раундов даётся минута.</p>
+        <div className="cg-footer"><span>Рекорд <b>{fmt(best)} / 15 000</b></span><button className="cg-primary" onClick={start}>Начать наблюдение</button></div>
+      </>}
+      {phase==='pick'&&<>
+        <div className="cg-pick-head">
+          <div className="cg-switch" role="group" aria-label="Способ подбора">
+            <button type="button" ref={pick} aria-pressed={activePanel==='palette'} onClick={()=>setActivePanel('palette')}>Палитра</button>
+            <button type="button" aria-pressed={activePanel==='sliders'} onClick={()=>setActivePanel('sliders')}>Ползунки</button>
+          </div>
+          <div className="cg-guess" style={{background:selected}} role="img" aria-label={'Предпросмотр ответа '+selected}/>
+        </div>
+        <div className="cg-pick-body">
+          {activePanel==='palette'? <button type="button" className="cg-color-field" style={{'--cg-hue':hsv[0]} as CSSProperties}
+            aria-label={`Насыщенность ${Math.round(hsv[1])} процентов, яркость ${Math.round(hsv[2])} процентов. Меняйте стрелками.`}
+            onKeyDown={fieldKeys} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);fieldPointer(e)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))fieldPointer(e)}}>
+              <span className="cg-thumb" style={{left:hsv[1]+'%',top:100-hsv[2]+'%'}}/>
+            </button>:<div className="cg-sliders">
+              <label>Насыщенность <input aria-label="Насыщенность" type="range" min="0" max="100" step="0.1" value={hsv[1]} onChange={e=>setColor([hsv[0],Number(e.target.value),hsv[2]])}/><output>{Math.round(hsv[1])}%</output></label>
+              <label>Яркость <input aria-label="Яркость" type="range" min="0" max="100" step="0.1" value={hsv[2]} onChange={e=>setColor([hsv[0],hsv[1],Number(e.target.value)])}/><output>{Math.round(hsv[2])}%</output></label>
+            </div>}
+          <label className="cg-hue">Тон <input aria-label="Цветовой тон" type="range" min="0" max="359.9" step="0.1" value={hsv[0]} onChange={e=>setColor([Number(e.target.value),hsv[1],hsv[2]])}/><output>{Math.round(hsv[0])}°</output></label>
+        </div>
+        <form className="cg-footer" onSubmit={e=>{e.preventDefault();if(!isPaused&&normalized)finishRound(normalized)}}>
+          <label className="cg-hex">HEX <input aria-label="HEX" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={isInvalid} title="Введите 3 или 6 шестнадцатеричных цифр" value={hex??guess} onChange={e=>{const code=e.target.value;setHex(code);const v=normalizeHex(code);if(v)setHSV(hexToHsv(v))}}/></label>
+          <button type="submit" className="cg-primary" disabled={isInvalid||isPaused}>Подтвердить</button>
+        </form>
+      </>}
+      {phase==='compare'&&resultRound&&<>
+        <h2 tabIndex={-1} ref={heading}>{resultRound.guess?'Сверка образцов':'Время вышло'}</h2>
+        <Samples round={resultRound}/>
+        <div className="cg-footer"><span className="cg-scoreline"><b>+{fmt(resultRound.score)}</b> очков{resultRound.deltaE!==null&&<> · <abbr title="Перцептивное различие CIEDE2000">ΔE</abbr> {fmt(resultRound.deltaE)}</>}</span>
+          <button className="cg-primary" onClick={advance}>{rounds.length===ROUND_COUNT?'Итоги':'Далее →'}</button>
+        </div>
+      </>}
+      {phase==='summary'&&<>
+        <h2 tabIndex={-1} ref={heading}>{fmt(score)} <small>/ 15 000</small></h2>
+        <p className="cg-stats">Точность <b>{fmt(score/150)}%</b> · Среднее <b>{fmt(score/ROUND_COUNT)}</b><br/>Лучший <b>{fmt(Math.max(...rounds.map(r=>r.score)))}</b> · Худший <b>{fmt(Math.min(...rounds.map(r=>r.score)))}</b></p>
+        <nav className="cg-history" aria-label="История раундов">
+          <button aria-label="Предыдущий раунд" disabled={history===0} onClick={()=>setHistory(i=>i-1)}>←</button>
+          <span aria-live="polite">Раунд {history+1} / {ROUND_COUNT} · {fmt(rounds[history].score)} очков</span>
+          <button aria-label="Следующий раунд" disabled={history+1>=ROUND_COUNT} onClick={()=>setHistory(i=>i+1)}>→</button>
+        </nav>
+        <Samples round={rounds[history]}/>
+        <div className="cg-footer"><span>Рекорд <b>{fmt(Math.max(best,score))}</b></span><button className="cg-primary" onClick={start}>Играть снова</button></div>
+      </>}
+    </div>
+  </section>
+}

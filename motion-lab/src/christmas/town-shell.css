@@ -1,0 +1,66 @@
+/* Shared editorial UI. The lighting/material palette of each scene is independent. */
+.x-christmas.x-immersive.x-town {
+  --x-ink: #171714; --x-paper: #f7f7f1; --x-white: #fdfdf9;
+  --x-line: #d6d6cc; --x-ui: #171714; --x-mint: #e6f4a8;
+  --town-muted: #56564d; --town-focus: #474570; --town-well: #edede6;
+  --town-card: 12px; --town-control: 8px; --town-inner: 6px;
+  --x-chrome: clamp(52px, 8vh, 64px);
+  height:auto;
+  background: var(--x-paper);
+}
+.x-town :is(.x-button, .x-imm-star) {border-radius:var(--town-control)}
+.x-town :is(.x-panel,.town-overlay) {border-radius:var(--town-card)}
+.x-town :is(.x-stat,.x-awards article) {border-radius:var(--town-inner)}
+.x-town .x-button {background:var(--x-white);border:1px solid var(--x-line);color:var(--x-ink)}
+.x-town .x-button:not(:disabled):hover {background:var(--town-well);color:var(--x-ink)}
+.x-town .x-button:disabled {background:var(--town-well);color:var(--town-muted);opacity:.65}
+.x-town .x-button[aria-pressed=true]:not(:disabled),
+.x-town .x-button.x-primary:not(:disabled) {background:var(--x-mint);color:var(--x-ink);border-color:#b7c77d}
+.x-town :focus-visible {outline-color:var(--town-focus)}
+.x-town .x-imm-top {background:var(--x-paper);border-color:var(--x-line);backdrop-filter:none}
+.x-town .x-imm-route small {color:var(--town-muted)}
+.x-town .x-imm-route h1 {letter-spacing:-.043em;font-weight:770}
+.x-town .x-imm-top .x-menu-toggle {background:var(--x-ink);color:var(--x-white);border-color:var(--x-ink)}
+.x-town .x-imm-top .x-menu-toggle:hover {background:#41423d;color:var(--x-white)}
+.x-town .x-imm-star {background:var(--x-white);border-color:var(--x-line);font-variant-numeric:tabular-nums}
+.x-town .x-game-load {margin:0;height:100%;display:grid;place-items:center;color:var(--town-muted)}
+.x-town .x-game-wrap>.x-panel {width:min(440px,calc(100% - 24px));margin:18px auto}
+.x-town .town-overlay {
+  border:1px solid var(--x-line);background:var(--x-white);color:var(--x-ink);
+  overflow:auto!important;overscroll-behavior:contain;
+}
+.x-town .town-overlay .x-settings {gap:4px}
+.x-town .town-overlay select {border-radius:var(--town-control);border:1px solid var(--x-line);background:var(--x-white);color:var(--x-ink)}
+.x-town .town-overlay .x-awards article {background:var(--x-paper);border:1px solid var(--x-line)}
+.x-town .town-overlay .x-awards article[data-earned=true] {background:var(--x-mint);border-color:#b7c77d}
+.x-town .town-overlay :is(.x-small,.x-imm-menu-info span) {color:var(--town-muted)}
+.x-town .town-menu-progress {display:grid;gap:12px;padding-top:12px}
+.town-menu-progress .x-meter progress {accent-color:#537246}
+.x-town .town-stars-toast {background:var(--x-mint);border:1px solid #b7c77d;color:var(--x-ink);border-radius:var(--town-control);padding:10px 12px;font-weight:750;pointer-events:none}
+.town-house {height:100%;position:relative;overflow:clip;display:grid;place-items:center;isolation:isolate;background:#463f41}
+.town-house-bg {position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 30% 25%,#8d5848,transparent 65%),#292327}
+.town-house-bg canvas {width:100%;height:100%;display:block}
+.town-house-layout {max-width:780px;width:calc(100% - 24px);display:grid;grid-template-columns: minmax(0,.95fr) minmax(270px,1fr);align-items:center;gap:clamp(6px,3vw,30px)}
+.town-house-illustration img {display:block;width:100%;max-height: min(58dvh,460px);object-fit:contain;filter:drop-shadow(0 10px 24px #25121858)}
+.town-house-card {background:var(--x-white);border:1px solid var(--x-line);border-radius:var(--town-card);padding:clamp(10px,2.1vw,25px);box-shadow:0 12px 30px #1e140d40}
+.town-house-card .x-kicker {color:var(--town-muted)}
+.town-house-card h2 {margin:0;font:780 clamp(1.42rem,5vw,2.65rem)/1.07 var(--font);letter-spacing:-.05em}
+.town-house-card p:not(.x-kicker) {font-size:clamp(.75rem,2.3vw,.89rem);line-height:1.28;margin:8px 0}
+.town-letters {display:grid;gap:5px}
+.town-house-card .town-letters .x-button {min-height:38px;justify-content:flex-start;text-align:left}
+.town-house-card .town-letter-reply {color:var(--town-muted);background:var(--town-well);border-radius:var(--town-inner);min-height:2.6lh;padding:7px 8px;margin-bottom:0}
+@media (max-width:585px) and (orientation:portrait) {
+  .town-house-layout {grid-template-columns:1fr;max-width:365px}
+  .town-house-illustration img {height:clamp(48px,23dvh,175px)}
+}
+@media (max-height:440px) and (orientation:landscape) {
+  .x-christmas.x-immersive.x-town {--x-chrome:42px}
+  .town-house-layout {width:calc(100% - 18px);max-width:620px;grid-template-columns:minmax(0,.65fr) minmax(220px,1fr)}
+  .town-house-card .town-letters .x-button {min-height:29px;padding-block:3px}
+  .town-house-card .town-letter-reply {min-height:0}
+  .town-house-card .x-kicker {margin-bottom:3px}
+  .x-town .town-menu-progress {gap:7px}
+}
+
+html:has(.x-town), body:has(.x-town), #root:has(.x-town) {height:100dvh;min-height:0;overflow:hidden}
+.game-host:has(.x-town) {height:0;min-height:0}
