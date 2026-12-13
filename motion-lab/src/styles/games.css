@@ -154,3 +154,60 @@
   .winter-page .game-stage { height: clamp(260px,48dvh,430px); }
 }
 .studio-main-games { max-width: 1540px; padding-block-start: var(--sp-5); }
+
+/* Release map / four stops on a single winter route. */
+.release-page { max-width: 1280px; margin-inline: auto; }
+.release-hero { padding: clamp(20px,4vw,48px); background: var(--surface) url("/winter/snowfield.svg") 100% 38% / max(480px, 52%) auto no-repeat; }
+.release-hero::after { display: none; }
+.release-hero .winter-head-title { max-width: min(94%,650px); background: var(--surface); padding: 14px; outline: 1px solid var(--rule); align-items: flex-start; }
+.release-hero .winter-title { margin-block: 4px 8px; font-size: clamp(1.7rem,4vw,3.8rem); max-width: none; }
+.release-hero p { color: var(--text-secondary); font-size: var(--fs-small); }
+.release-overview { display: grid; grid-template-columns: minmax(0,1fr) repeat(2,auto); gap: var(--sp-3); padding: var(--sp-4); background: var(--surface); border: 1px solid var(--rule); border-top: 0; align-items: center; }
+.release-overview p { margin-block-start: 4px; max-width: 62ch; }
+.release-review-stat { min-width: 88px; border: 1px solid var(--rule); display: grid; gap: 3px; padding: 7px 12px; }
+.release-review-stat span { font-size: var(--fs-micro); color: var(--text-tertiary); }
+.release-review-stat strong { font: 700 1.1rem var(--font-mono); }
+.release-overview progress { height: 8px; width: 100%; grid-column: 1/-1; accent-color: var(--accent-strong); }
+.release-map { list-style: none; padding: 26px max(16px,5%) 36px; margin: 0; position: relative; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 32px 48px; isolation: isolate; }
+.release-map::before { content: ""; z-index: -1; position: absolute; top: 42px; bottom: 60px; left: 50%; border-left: 2px dashed var(--accent-strong); opacity: .7; }
+.release-stop { position: relative; min-width: 0; }
+.release-stop:nth-child(2n) { transform: translateY(28px); }
+.release-stop::after { content: ""; position: absolute; top: 28px; left: calc(100% - 1px); width: 24px; border-top: 2px dashed var(--accent-strong); z-index: -1; }
+.release-stop:nth-child(2n)::after { left: auto; right: calc(100% - 1px); }
+.release-stop-number { position: absolute; top: 13px; z-index: 3; right: -15px; background: var(--accent); color: var(--text); border: 2px solid var(--rule); padding: 5px 8px; font: 800 .85rem var(--font-mono); }
+.release-stop:nth-child(2n) .release-stop-number { right: auto; left: -15px; }
+.release-card-art { height: clamp(138px,18vw,208px); }
+.release-card-art[data-stage="1"]::after { background-image: url("/winter/fir.svg"); }
+.release-card-art[data-stage="2"]::after { background-image: url("/winter/flake.svg"); }
+.release-card-art[data-stage="3"]::after { background-image: url("/winter/gift.svg"); }
+.release-card-art[data-stage="4"]::after { background-image: url("/winter/flake.svg"); }
+.release-card-art[data-stage="4"] { background-position: 70% 75%; }
+.release-shop { border: 1.5px solid var(--rule); background: var(--surface); padding: clamp(14px,3vw,30px); margin-block: var(--sp-5); }
+.release-shop h2 { margin: 6px 0 10px; }
+.release-upgrades { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+.release-upgrade { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--rule); background: var(--bg); }
+.release-upgrade-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.release-upgrade-head h3 { font: 700 1rem var(--font); }
+.release-upgrade-head span { font: 600 .78rem var(--font-mono); }
+.release-upgrade p { color: var(--text-secondary); font-size: var(--fs-small); }
+.release-upgrade .winter-control { width: 100%; margin-top: auto; }
+.release-control-key { margin-top: var(--sp-4); border-top: 1px solid var(--hairline); padding-block-start: var(--sp-3); }
+.release-control-key h3 { font-size: .9rem; }
+.release-control-key p { font-size: var(--fs-small); margin-block: 6px; }
+.release-control-key kbd { border: 1px solid var(--rule); padding: 0 4px; background: var(--bg); }
+@media (max-width: 640px) {
+  .release-map { grid-template-columns: minmax(0,1fr); gap: 15px; padding: var(--sp-4) 0 var(--sp-4) 20px; }
+  .release-map::before { left: 8px; bottom: 16px; }
+  .release-stop:nth-child(2n) { transform: none; }
+  .release-stop::after,.release-stop:nth-child(2n)::after { right: auto; left: -13px; width: 14px; }
+  .release-stop-number,.release-stop:nth-child(2n) .release-stop-number { right: auto; left: -14px; z-index: 3; }
+  .release-card-art { height: 126px; }
+  .release-card-art .winter-card-index { left: 30px; }
+  .release-overview { grid-template-columns: repeat(2,minmax(0,1fr)); padding: var(--sp-3); }
+  .release-overview > div:first-child,.release-overview progress { grid-column: 1/-1; }
+  .release-upgrades { grid-template-columns: 1fr; }
+  .release-hero .winter-head-title { max-width: 100%; padding: 10px; }
+}
+.release-stop:nth-child(2n) .winter-card-index { left: 30px; }
+.release-page[data-screen="game"] .release-hero { padding: clamp(10px,1.9vw,24px); }
+.release-page[data-screen="game"] .release-hero .winter-title { font-size: clamp(1.45rem,3vw,2.7rem); }

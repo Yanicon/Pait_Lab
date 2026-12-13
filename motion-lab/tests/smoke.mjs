@@ -65,7 +65,7 @@ try {
   const catalog = page.locator('.winter-page[data-screen="catalog"]');
   await catalog.waitFor();
   const cards = catalog.locator('.winter-card');
-  assert.equal(await cards.count(), 3);
+  assert.equal(await cards.count(), 4);
   assert.match(page.url(), /#\/games$/);
   assert.equal(await page.locator('dialog[open], [role="dialog"]:visible').count(), 0);
   assert.ok(await catalog.locator('h1').evaluate(heading => heading === document.activeElement));
@@ -73,45 +73,65 @@ try {
     await asset.evaluate(img => img.decode());
     assert.ok(await asset.evaluate(img => img.naturalWidth > 0));
   }
-  for (let i = 0; i < 3; i++) {
+  for (const [i, slug] of ['santa-startup', 'ux-express', 'design-factory', 'release-rush'].entries()) {
     await cards.nth(i).click();
     const stage = page.locator('.game-stage');
     await stage.waitFor();
-    assert.match(page.url(), /#\/games\/(penguin|orca|seal)$/);
+    assert.ok(page.url().endsWith('#/games/' + slug));
     assert.ok(await stage.locator('canvas').evaluate(canvas => canvas.width > 0 && canvas.height > 0));
     await stage.press('Space');
+    assert.ok(await page.getByRole('button', { name: 'Удар', exact: true }).isVisible());
     if (i === 0) {
       await page.goBack();
       await catalog.waitFor();
       await page.goForward();
       await stage.waitFor();
     }
-    await page.getByRole('link', { name: 'К играм' }).click();
+    await page.getByRole('link', { name: 'К карте', exact: false }).first().click();
     await catalog.waitFor();
-    console.log('Game page smoke:', i + 1);
+    console.log('Game page smoke:', slug);
   }
   await page.getByRole('link', { name: 'К курсу' }).click();
   await page.locator('.program').waitFor();
   assert.ok(await page.locator('.winter-button').evaluate(link => document.activeElement === link));
   await page.clock.install();
   await page.getByRole('link', { name: 'Зимние игры' }).click();
-  await page.locator('[data-winter-game="penguin"]').click();
+  await page.locator('[data-winter-game="santa-startup"]').click();
   const levels = page.locator('.winter-level');
   assert.equal(await levels.count(), 3);
   assert.ok(await levels.nth(1).isDisabled(), 'Level 2 must start locked');
-  await page.getByRole('button', { name: 'Зарядить', exact: true }).press('Enter');
-  await page.clock.runFor(1080);
-  await page.getByRole('button', { name: 'Пуск', exact: true }).press('Enter');
-  await page.clock.runFor(1850);
+  await page.getByRole('button', { name: 'Замах', exact: true }).press('Enter');
+  await page.clock.runFor(610);
+  await page.getByRole('button', { name: 'Удар', exact: true }).press('Enter');
+  await page.clock.runFor(840);
+  await page.locator('.game-stage').press('Space');
+  assert.match(await page.locator('.winter-run-status').textContent(), /осталось 2/);
+  await page.clock.runFor(5400);
   const result = page.locator('.winter-run-result');
-  assert.ok(Number(await result.getAttribute('data-medal')) > 0, 'An accurately timed run awards a medal');
-  assert.ok(await levels.nth(1).isEnabled(), 'A medal unlocks the next level');
+  await result.waitFor();
+  assert.equal(await result.getAttribute('data-released'), 'true', 'A precise launch and timed hop reach development');
+  assert.ok(await levels.nth(1).isEnabled(), 'Release unlocks the next track');
   await page.reload();
   await page.locator('.winter-page[data-screen="game"]').waitFor();
-  assert.match(page.url(), /#\/games\/penguin$/);
+  assert.match(page.url(), /#\/games\/santa-startup$/);
   assert.ok(await levels.nth(1).isEnabled(), 'Reload preserves unlocked routes');
-  await page.getByRole('link', { name: 'К играм' }).click();
-  await page.locator('.winter-season').getByText('1 / 9', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'К карте' }).click();
+  await page.getByRole('progressbar', { name: 'Общий прогресс экспедиции' }).waitFor();
+  assert.equal(await page.getByRole('progressbar').getAttribute('value'), '1');
+  const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('pait-lab-next:pait-release-map-v1/smoke-tester')));
+  assert.ok(persisted?.coins >= 5, 'The first release pays coins');
+  if (persisted.coins < 8) {
+    // Test the independent shop transaction without relying on a particular
+    // number of coins caught while hovering close to the course objects.
+    await page.evaluate(state => {
+      state.coins = 10;
+      localStorage.setItem('pait-lab-next:pait-release-map-v1/smoke-tester', JSON.stringify(state));
+    }, persisted);
+    await page.reload();
+    await catalog.waitFor();
+  }
+  await page.getByRole('button', { name: 'Сила удара: улучшить за 8 монет' }).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pait-lab-next:pait-release-map-v1/smoke-tester'))?.upgrades.power), 1);
   await page.getByRole('link', { name: 'К курсу' }).click();
   await page.locator('.program').waitFor();
 

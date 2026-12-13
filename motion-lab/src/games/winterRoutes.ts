@@ -1,17 +1,18 @@
 import { useSyncExternalStore } from 'react';
-import { GAME_IDS, type GameId } from './winterProgress';
+import { RELEASE_WORLDS } from './releaseWorlds';
+import type { WorldId } from './releaseTypes';
 
 export const GAMES_URL = '#/games';
 export const COURSE_URL = '#';
-export type GamesRoute = { screen: 'catalog' } | { screen: 'game'; game: GameId };
+export type GamesRoute = { screen: 'catalog' } | { screen: 'game'; game: WorldId };
 
-export const gameURL = (game: GameId) => `${GAMES_URL}/${game}`;
+export const gameURL = (game: WorldId) => `${GAMES_URL}/${game}`;
 
 export function parseGamesRoute(hash: string): GamesRoute | null {
   const clean = hash.replace(/\/+$/, '');
   if (clean === GAMES_URL) return { screen: 'catalog' };
-  const id = GAME_IDS.find(game => gameURL(game) === clean);
-  if (id) return { screen: 'game', game: id };
+  const world = RELEASE_WORLDS.find(({ id }) => gameURL(id) === clean);
+  if (world) return { screen: 'game', game: world.id };
   return clean.startsWith(GAMES_URL + '/') ? { screen: 'catalog' } : null;
 }
 
