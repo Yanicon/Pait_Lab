@@ -221,3 +221,10 @@
 .df-inkproof .df-printed[data-part="2"] { color: white; background: var(--df-ink); }
 .df-inkproof .df-printed[data-part="3"] { background: var(--df-snow); border-color: #185a4c; }
 .df-stamp { position: absolute; top: 3px; right: 9px; font: 800 .8rem/1 var(--font-mono, monospace); color: #185a4c; transform: rotate(-7deg); }
+.df-board { scroll-margin-block-start: calc(var(--topbar-h, 62px) + 10px); }
+@media (max-width: 630px) {
+  .df-game[data-running="true"] .df-hero { display: none; }
+  .df-game .df-dashboard { position: sticky; inset-block-start: var(--topbar-h, 62px); z-index: 3; }
+  .df-options button { overflow-wrap: anywhere; align-items: center; }
+  .df-options button kbd, .df-actions button kbd { display: none; }
+}

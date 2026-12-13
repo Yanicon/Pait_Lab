@@ -191,7 +191,7 @@ export default function DesignFactory({ onReward, progress, coins, profileId }: 
   };
 
   return (
-    <section className="df-game" aria-label="Design Factory">
+    <section className="df-game" aria-label="Design Factory" data-running={full}>
       <header className="df-hero">
         <div>
           <div className="df-index"><span>❄</span> ЗИМНЯЯ СМЕНА · СБОРОЧНАЯ ЛИНИЯ</div>
