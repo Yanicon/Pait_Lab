@@ -61,35 +61,40 @@ try {
   await page.reload();
   await page.locator('.program').waitFor();
   assert.ok(await rows.first().evaluate(el => el.classList.contains('is-done')));
-  await page.locator('.winter-button').click();
-  const cards = page.locator('.winter-card');
+  await page.getByRole('link', { name: 'Зимние игры' }).click();
+  const catalog = page.locator('.winter-page[data-screen="catalog"]');
+  await catalog.waitFor();
+  const cards = catalog.locator('.winter-card');
   assert.equal(await cards.count(), 3);
-  assert.ok(await page.locator('.winter-modal').evaluate(dialog => dialog.contains(document.activeElement)));
+  assert.match(page.url(), /#\/games$/);
+  assert.equal(await page.locator('dialog[open], [role="dialog"]:visible').count(), 0);
+  assert.ok(await catalog.locator('h1').evaluate(heading => heading === document.activeElement));
   for (const asset of await page.locator('.winter-asset').all()) {
     await asset.evaluate(img => img.decode());
     assert.ok(await asset.evaluate(img => img.naturalWidth > 0));
   }
-  for (let i = 0; i < 4; i++) {
-    await page.keyboard.press('Tab');
-    assert.ok(await page.locator('.winter-modal').evaluate(dialog => dialog.contains(document.activeElement)));
-  }
-
   for (let i = 0; i < 3; i++) {
     await cards.nth(i).click();
     const stage = page.locator('.game-stage');
     await stage.waitFor();
+    assert.match(page.url(), /#\/games\/(penguin|orca|seal)$/);
     assert.ok(await stage.locator('canvas').evaluate(canvas => canvas.width > 0 && canvas.height > 0));
-    await stage.click();
     await stage.press('Space');
-    await page.keyboard.press('Escape');
-    await cards.first().waitFor();
-    console.log('Game smoke:', i + 1);
+    if (i === 0) {
+      await page.goBack();
+      await catalog.waitFor();
+      await page.goForward();
+      await stage.waitFor();
+    }
+    await page.getByRole('link', { name: 'К играм' }).click();
+    await catalog.waitFor();
+    console.log('Game page smoke:', i + 1);
   }
-  await page.keyboard.press('Escape');
-  await page.locator('.winter-overlay').waitFor({ state: 'hidden' });
-  assert.ok(await page.locator('.winter-button').evaluate(button => document.activeElement === button));
+  await page.getByRole('link', { name: 'К курсу' }).click();
+  await page.locator('.program').waitFor();
+  assert.ok(await page.locator('.winter-button').evaluate(link => document.activeElement === link));
   await page.clock.install();
-  await page.locator('.winter-button').click();
+  await page.getByRole('link', { name: 'Зимние игры' }).click();
   await page.locator('[data-winter-game="penguin"]').click();
   const levels = page.locator('.winter-level');
   assert.equal(await levels.count(), 3);
@@ -102,11 +107,13 @@ try {
   assert.ok(Number(await result.getAttribute('data-medal')) > 0, 'An accurately timed run awards a medal');
   assert.ok(await levels.nth(1).isEnabled(), 'A medal unlocks the next level');
   await page.reload();
-  await page.locator('.program').waitFor();
-  await page.locator('.winter-button').click();
+  await page.locator('.winter-page[data-screen="game"]').waitFor();
+  assert.match(page.url(), /#\/games\/penguin$/);
+  assert.ok(await levels.nth(1).isEnabled(), 'Reload preserves unlocked routes');
+  await page.getByRole('link', { name: 'К играм' }).click();
   await page.locator('.winter-season').getByText('1 / 9', { exact: true }).waitFor();
-  await page.keyboard.press('Escape');
-  await page.locator('.winter-overlay').waitFor({ state: 'hidden' });
+  await page.getByRole('link', { name: 'К курсу' }).click();
+  await page.locator('.program').waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await rows.first().click();

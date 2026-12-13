@@ -17,6 +17,7 @@ import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { BrandLockup } from './Brand';
 import { WinterGames } from '../games/WinterGames';
+import { COURSE_URL, GAMES_URL, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
@@ -88,6 +89,20 @@ export function Studio() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
+  const gamesLinkRef = useRef<HTMLAnchorElement>(null);
+  const wasInGames = useRef(false);
+  const gamesRoute = useGamesRoute();
+  const inGames = gamesRoute !== null;
+  useLayoutEffect(() => {
+    if (inGames) {
+      setMenuOpen(false);
+      setDrawerOpen(false);
+    } else if (wasInGames.current) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      gamesLinkRef.current?.focus({ preventScroll: true });
+    }
+    wasInGames.current = inGames;
+  }, [inGames]);
 
   const lesson = openLessonId ? getLesson(openLessonId) : undefined;
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
@@ -102,6 +117,7 @@ export function Studio() {
   const backToCourse = () => {
     setOpenLessonId(null);
     setDrawerOpen(false);
+    if (inGames) window.location.hash = COURSE_URL;
     window.scrollTo({ top: 0 });
   };
 
@@ -150,9 +166,6 @@ export function Studio() {
     setNicknameError(null);
   }, [renameOpen, user?.name]);
 
-  // Зимние игры
-  const [gamesOpen, setGamesOpen] = useState(false);
-
   const submitRename = () => {
     try {
       rename(nickname);
@@ -188,14 +201,9 @@ export function Studio() {
             </span>
 
             {/* Зимние игры — новогодняя кнопка рядом с профилем */}
-            <motion.button
-              type="button"
-              className="winter-button"
-              onClick={() => setGamesOpen(true)}
-              whileTap={reduceMotion ? undefined : hoverPress}
-              transition={springSoft}
-              aria-label="Снежный фест — три зимние мини-игры"
-            >
+            <a ref={gamesLinkRef} className="winter-button" href={GAMES_URL}
+              aria-label="Зимние игры" aria-current={inGames ? 'page' : undefined}>
+
               <svg
                 className="winter-button-flake"
                 viewBox="0 0 24 24"
@@ -209,7 +217,7 @@ export function Studio() {
                 </g>
               </svg>
               <span>Зимние игры</span>
-            </motion.button>
+            </a>
 
             <div className="user-zone" ref={userMenuRef}>
               <motion.button
@@ -266,7 +274,7 @@ export function Studio() {
             </div>
           </div>
         </div>
-        {lesson && (
+        {lesson && !inGames && (
           <div className="mobile-course-bar">
             <button
               ref={drawerTriggerRef}
@@ -284,7 +292,8 @@ export function Studio() {
       </header>
 
       {/* Основное содержимое: программа или урок */}
-      <main className="studio-main">
+      <main className={inGames ? 'studio-main studio-main-games' : 'studio-main'}>
+        {gamesRoute ? <WinterGames route={gamesRoute} /> : (
         <AnimatePresence mode="wait" initial={false}>
           {lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">
@@ -301,9 +310,10 @@ export function Studio() {
             </motion.div>
           )}
         </AnimatePresence>
+        )}
       </main>
 
-      {lesson && drawerOpen && (
+      {lesson && !inGames && drawerOpen && (
         <dialog
           ref={drawerRef}
           id="mobile-course-dialog"
@@ -365,9 +375,6 @@ export function Studio() {
           <span>6 тем · 30 уроков · прогресс хранится в вашем браузере</span>
         </div>
       </footer>
-
-      {/* Зимние игры */}
-      <WinterGames open={gamesOpen} onClose={() => setGamesOpen(false)} />
 
       {/* Смена никнейма */}
       <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Сменить никнейм">
