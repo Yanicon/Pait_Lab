@@ -1,5 +1,5 @@
-import { useId, useMemo, type CSSProperties } from 'react';
-import { christmasArt, GameArt } from '../kit';
+import { useId, useMemo, useRef, useState, useLayoutEffect, type CSSProperties } from 'react';
+import { christmasArt, GameArt, GameButton } from '../kit';
 import { PERSONAS, ROLE_LABEL, STATIONS, labelStation, type Graph, type Persona, type Role, type Simulation, type Station } from './engine';
 
 const W=1000,H=500;
@@ -16,6 +16,18 @@ export function Railway({graph,run,t,selected,onStation,editing,origin,motion,qu
   graph:Graph;run:Simulation|undefined;t:number;selected:string;onStation:(id:string)=>void;
   editing:boolean;origin:string;motion:boolean;quality:'auto'|'low'|'high';buildPulse:number;onDropStation:(from:string,to:string)=>void;
 }) {
+  const view=useRef<HTMLDivElement>(null);
+  const pointers=useRef(new Map<number,{x:number;y:number}>());
+  const [size,setSize]=useState({w:320,h:240}),[zoom,setZoom]=useState(1),[pan,setPan]=useState({x:0,y:0});
+  useLayoutEffect(()=>{
+    const el=view.current;if(!el)return;
+    const listen=()=>setSize({w:el.clientWidth,h:el.clientHeight});
+    listen();const ro=new ResizeObserver(listen);ro.observe(el);return ()=>ro.disconnect();
+  },[]);
+  const fit=Math.min(Math.max(100,size.w-14)/W,Math.max(100,size.h-43)/H);
+  const scale=fit*zoom, spriteScale=Math.min(2.4,Math.max(.7,.74/scale));
+  const bound=(x:number,y:number,z=zoom)=>({x:Math.min(size.w/2+W*fit*z*.34,Math.max(-size.w/2-W*fit*z*.34,x)),y:Math.min(size.h/2+H*fit*z*.30,Math.max(-size.h/2-H*fit*z*.30,y))});
+  const zoomBy=(step:number)=>setZoom(z=>Math.max(1,Math.min(3,z+step)));
   const markerId=useId().replaceAll(':','');
   const nodes=useMemo(()=>new Map(graph.nodes.map(n=>[n.id,n])),[graph.nodes]);
   const queues:Record<string,{id:number;persona:Persona}[]>=Object.create(null);
@@ -23,17 +35,21 @@ export function Railway({graph,run,t,selected,onStation,editing,origin,motion,qu
   const maxTraffic=quality==='low'?10:quality==='high'?32:22;
   const moving=run?.travel.filter(r=>r.start<=t&&t<r.end).sort((a,b)=>a.id-b.id).slice(0,maxTraffic)??[];
   const arrivals=run?.events.filter(e=>e.kind==='delivered'&&t>=e.t&&t-e.t<1.8).slice(-4)??[];
-  return <div className="eux-rail-scroll" tabIndex={0} role="region" aria-label="Сеть Северной железной дороги. На телефоне карту можно прокручивать.">
-    <div className="eux-railway" data-motion={motion?'full':'low'} data-quality={quality} data-wide={graph.nodes.length>6}>
-      <GameArt name="ux-railway" className="eux-land" eager/>
+  return <div className="eux-rail-viewport" ref={view} tabIndex={0} role="region" aria-label="Сеть Северной железной дороги. Стрелки перемещают карту, плюс и минус приближают."
+    onKeyDown={e=>{if(e.target!==e.currentTarget)return; const moves:Record<string,[number,number]>={ArrowLeft:[45,0],ArrowRight:[-45,0],ArrowUp:[0,40],ArrowDown:[0,-40]};if(moves[e.key]){e.preventDefault();const [x,y]=moves[e.key];setPan(p=>bound(p.x+x,p.y+y));}else if(e.key==='+'||e.key==='-'||e.key==='='){e.preventDefault();zoomBy(e.key==='-'?-.35:.35);}}}
+    onPointerDown={e=>{if((e.target as Element).closest('button'))return; e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});}}
+    onPointerMove={e=>{const before=pointers.current.get(e.pointerId);if(!before)return; const other=[...pointers.current].find(([id])=>id!==e.pointerId)?.[1];const next={x:e.clientX,y:e.clientY};pointers.current.set(e.pointerId,next);
+      if(other){const a=Math.hypot(before.x-other.x,before.y-other.y),b=Math.hypot(next.x-other.x,next.y-other.y);if(a>12) setZoom(z=>Math.max(1,Math.min(3,z*b/a)));}
+      else setPan(p=>bound(p.x+next.x-before.x,p.y+next.y-before.y));}}
+    onLostPointerCapture={e=>pointers.current.delete(e.pointerId)} onPointerUp={e=>pointers.current.delete(e.pointerId)} onPointerCancel={e=>pointers.current.delete(e.pointerId)}>
+    <div className="eux-railway" data-motion={motion?'full':'low'} data-quality={quality}
+      style={{transform:`translate(-50%,-50%) translate(${pan.x}px,${pan.y}px) scale(${scale})`,'--eux-sprite':spriteScale} as CSSProperties}>
       <svg className="eux-rails" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
         <defs>
           <marker id={markerId} markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
             <path d="M0,0 L6,3 L0,6" fill="none" stroke="#243832" strokeWidth="1.4"/>
           </marker>
         </defs>
-        <rect x="14" y="12" width="256" height="27" fill="#263b47" fillOpacity=".90"/>
-        <text x="23" y="30" fill="#fffdf5" fontSize="12" fontFamily="monospace" letterSpacing="2">СЕВЕРНАЯ ЖЕЛЕЗНАЯ ДОРОГА</text>
         {graph.edges.map((e,i)=>{
           const a=nodes.get(e.from),b=nodes.get(e.to);if(!a||!b)return null;
           const sameDirection=graph.edges.slice(0,i).filter(r=>r.from===e.from&&r.to===e.to).length;
@@ -77,6 +93,13 @@ export function Railway({graph,run,t,selected,onStation,editing,origin,motion,qu
         const passengers=queues[n.id]??[], colors=STATIONS[n.kinds[0]], lit=run?.events.some(e=>e.node===n.id&&e.kind==='delivered'&&e.t<=t&&t-e.t<3);
         return <div key={n.id} className="eux-stop" style={{left:n.x+'%',top:n.y+'%','--eux-dye':colors.dye} as CSSProperties} data-selected={selected===n.id} data-built={buildPulse>0&&selected===n.id?(buildPulse%2?'odd':'even'):undefined} data-queue={passengers.length>3} data-lit={lit}>
           <button type="button" aria-label={`Станция ${labelStation(n)}`} aria-pressed={selected===n.id} onClick={()=>onStation(n.id)} data-origin={origin===n.id}
+            onFocus={e=>{
+              if(!e.currentTarget.matches(':focus-visible')||!view.current)return;
+              const a=e.currentTarget.getBoundingClientRect(),b=view.current.getBoundingClientRect();
+              if(a.left<b.left+5||a.right>b.right-5||a.top<b.top+5||a.bottom>b.bottom-5){
+                setPan(p=>bound(p.x+(b.left+b.right-a.left-a.right)/2,p.y+(b.top+b.bottom-a.top-a.bottom)/2));
+              }
+            }}
             draggable={editing} onDragStart={e=>{
               if (!editing) {e.preventDefault();return;}
               e.dataTransfer.effectAllowed='link';
@@ -96,6 +119,11 @@ export function Railway({graph,run,t,selected,onStation,editing,origin,motion,qu
           {!editing&&passengers.length>0&&<span className="eux-passengers" aria-hidden="true">{passengers.slice(0,5).map(a=><GameArt key={a.id} name={PERSON_ART[a.persona]} alt={PERSONAS[a.persona].label}/>)}</span>}
         </div>;
       })}
+    </div>
+    <div className="eux-camera" aria-label="Масштаб карты">
+      <GameButton aria-label="Уменьшить карту" disabled={zoom<=1} onClick={()=>zoomBy(-.35)}>−</GameButton>
+      <GameButton aria-label="Показать всю карту" onClick={()=>{setZoom(1);setPan({x:0,y:0});}}>⌖</GameButton>
+      <GameButton aria-label="Увеличить карту" disabled={zoom>=3} onClick={()=>zoomBy(.35)}>+</GameButton>
     </div>
   </div>;
 }

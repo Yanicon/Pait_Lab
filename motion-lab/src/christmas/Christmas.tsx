@@ -7,9 +7,11 @@ import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, localLeaderboard, r
 import { christmasArt, GameArt, GameButton, GameDialog, Meter, Panel } from './kit';
 import { World } from './World';
 import { createChristmasAudio } from './audio';
+import Scene3D from './scene3d';
 import type { ChristmasGameProps, ChristmasProgress, GameCommit, GameId, Settings, SoundCue } from './contract';
 import './kit.css';
 import './world.css';
+import './immersive.css';
 
 const modules = import.meta.glob<{ default:ComponentType<ChristmasGameProps> }>('./*/index.tsx');
 const loadGame = (id:GameId) => {
@@ -40,30 +42,39 @@ function SettingsPanel({settings,change,reduced}:{settings:Settings;change:(patc
     <p className="x-small">Движение, необходимое для игры, сохраняется. {reduced?'Системное ограничение движения включено. ':''}Звук запускается после взаимодействия.</p>
   </div>;
 }
+function Pager({page,count,onPage}:{page:number;count:number;onPage:(next:number)=>void}) {
+  if(count<=1)return null;
+  return <div className="x-imm-pages"><GameButton aria-label="Предыдущая страница" disabled={page===0} onClick={()=>onPage(page-1)}>←</GameButton>
+    <output aria-live="polite">{page+1} / {count}</output><GameButton aria-label="Следующая страница" disabled={page===count-1} onClick={()=>onPage(page+1)}>→</GameButton></div>;
+}
 function Ratings({profile}:{profile:string}) {
   const [tab,setTab]=useState<GameId|'all'>('all');
+  const [page,setPage]=useState(0);
   const list=localLeaderboard(tab);
+  const limit=4, max=Math.ceil(list.length/limit);
   return <><p className="x-small">Результаты профилей в этом браузере. Серверного рейтинга нет.</p>
     <div className="x-ranking-tabs" role="group" aria-label="Категории рейтинга">
-      <GameButton aria-pressed={tab==='all'} onClick={()=>setTab('all')}>Общий</GameButton>
-      {LOCATIONS.map(x=><GameButton key={x.id} aria-pressed={tab===x.id} onClick={()=>setTab(x.id)}>{x.id==='airlines'?'Figma Airlines':x.title}</GameButton>)}
+      <GameButton aria-pressed={tab==='all'} onClick={()=>{setTab('all');setPage(0);}}>Общий</GameButton>
+      {LOCATIONS.map(x=><GameButton key={x.id} aria-pressed={tab===x.id} onClick={()=>{setTab(x.id);setPage(0);}}>{x.id==='airlines'?'Airlines':x.title}</GameButton>)}
     </div>
-    {!list.length?<p>Пока нет завершённых попыток.</p>:<ol className="x-ranking">{list.map(row=><li value={row.rank} key={row.profileId}>
+    {!list.length?<p>Пока нет завершённых попыток.</p>:<ol className="x-ranking">{list.slice(page*limit,(page+1)*limit).map(row=><li value={row.rank} key={row.profileId}>
       <b>{row.name}</b>{row.profileId===profile?' (ты)':''} · {tab==='all'?row.stars+' звёзд · '+row.xp+' XP':russianNumber.format(row.score)}
-      {row.mode?(row.mode==='endless'?' м · бесконечный режим':' м · кампания'):' '}
+      {row.mode?(row.mode==='endless'?' м · бесконечный':' м · кампания'):' '}
     </li>)}</ol>}
+    <Pager page={page} count={max} onPage={setPage}/>
   </>;
 }
 function Awards({progress}:{progress:ChristmasProgress}) {
+  const [page,setPage]=useState(0),limit=4;
   return <><p>{Object.keys(progress.achievements).length} / {ACHIEVEMENTS.length} · 50 XP за каждое</p>
-  <div className="x-awards">{ACHIEVEMENTS.map((item,i)=>{
+  <div className="x-awards">{ACHIEVEMENTS.slice(page*limit,(page+1)*limit).map((item,i)=>{
     const date=progress.achievements[item.id], hidden=item.hidden&&!date;
-    return <article key={item.id} data-earned={Boolean(date)}><img className="x-award-icon" src={christmasArt('badge-'+i)} alt="" loading="lazy"
+    return <article key={item.id} data-award={item.id} data-earned={Boolean(date)}><img className="x-award-icon" src={christmasArt('badge-'+(page*limit+i))} alt="" decoding="async"
         onError={e=>{e.currentTarget.hidden=true;}}/><b>{hidden?'Секретное достижение':item.name}</b>
       <p>{hidden?'Условие откроется после получения.':item.condition}</p>
       {date?<time dateTime={date}>{dateFmt.format(new Date(date))}</time>:<p>Не получено</p>}
     </article>;
-  })}</div></>;
+  })}</div><Pager page={page} count={Math.ceil(ACHIEVEMENTS.length/limit)} onPage={setPage}/></>;
 }
 const escape = (x:string)=>x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
 function diploma(name:string) {
@@ -80,7 +91,7 @@ function Finale({summary,name}:{summary:ReturnType<typeof summarize>;name:string
     {summary.perfect&&<GameButton primary onClick={()=>diploma(name)}>Скачать золотой диплом</GameButton>}
   </section>;
 }
-type Overlay='settings'|'ratings'|'awards'|'help'|'final'|'progress'|null;
+type Overlay='menu'|'settings'|'ratings'|'awards'|'help'|'final'|'progress'|null;
 function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:GamesRoute}) {
   const [progress,setProgress]=useState(()=>loadProgress(profile));
   const [, touchDraft]=useState(0);
@@ -108,7 +119,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   useEffect(()=>()=>audio.current?.close(),[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,progress.settings.music,hidden||(overlay!==null&&overlay!=='settings'));},[progress.settings.sound,progress.settings.music,hidden,overlay]);
   useLayoutEffect(()=>{
-    title.current?.focus({preventScroll:true}); window.scrollTo({top:0,behavior:'instant'});
+    setOverlay(null); title.current?.focus({preventScroll:true}); window.scrollTo({top:0,behavior:'instant'});
     if (game){setSelected(game); if(window.location.hash==='#/games/release-rush') history.replaceState(null,'',gameURL(game));}
   },[game]);
   const sound=useCallback((cue:SoundCue)=>audio.current?.play(cue),[]);
@@ -129,39 +140,39 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   },[game,profile,sync,sound]);
   const change=(patch:Partial<Settings>)=>sync(storeSettings(profile,patch));
   const preload=(id:GameId)=>{void loadGame(id).catch(()=>undefined);};
-  const titles={settings:'Настройки',ratings:'Рейтинг',awards:'Достижения',help:'Как играть',final:'Рождественский финал',progress:'Мой прогресс'};
+  const titles={menu:'Игровое меню',settings:'Настройки',ratings:'Рейтинг',awards:'Достижения',help:'Как играть',final:'Рождественский финал',progress:'Мой прогресс'};
   const Game=game?gameViews[game]:null;
-  return <section className="x-christmas" data-game={game} data-motion={motion?'full':'low'} data-quality={low?'low':'high'} data-inactive={paused}
+  return <section className="x-christmas x-immersive" data-game={game} data-motion={motion?'full':'low'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={()=>audio.current?.gesture()} onKeyDownCapture={()=>audio.current?.gesture()} aria-labelledby="x-page-title">
-    <nav className="x-world-tools" aria-label="Навигация Christmas Release">
-      <a className="x-button" href={game?GAMES_URL:COURSE_URL}>{game?'← К карте':'← PAIT Lab'}</a>
-      <GameButton onClick={()=>setOverlay('settings')}>Настройки</GameButton>
-      <GameButton onClick={()=>setOverlay('ratings')}>Рейтинг</GameButton>
-    </nav>
-    <header className="x-world-top" data-game={Boolean(game)}><div>
-      <p className="x-kicker">{scene?scene.site:'PAIT LAB / CHRISTMAS RELEASE'}</p>
-      <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?scene.title:'Christmas Release'}</h1>
-      <p>{scene?scene.copy:'Четыре игры, от первой гипотезы до новогоднего релиза.'}</p>
-    </div></header>
-    <div className="x-world-profile" aria-label="Общий игровой прогресс">
-      <div className="x-stat"><small>Профиль</small><strong>{name}</strong></div>
-      <div className="x-stat"><small>Уровень {summary.level}</small><strong>{summary.title}</strong></div>
-      <div className="x-stat"><small>Опыт</small><strong>{summary.xp} XP</strong></div>
-      <div className="x-stat"><small>Звёзды мира</small><strong>{summary.stars} / 120</strong></div>
+    <header className="x-imm-top">
+      <a className="x-button x-imm-back" href={game?GAMES_URL:COURSE_URL} aria-label={game?'← К карте':'← PAIT Lab'}>← <span>{game?'К карте':'PAIT Lab'}</span></a>
+      <div className="x-imm-route"><small>{game?scene?.site:'PAIT LAB / GAME WORLD'}</small>
+        <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?scene.title:'Christmas Release'}</h1></div>
+      <nav className="x-imm-top-actions" aria-label="Игровая навигация">
+        <span className="x-imm-star" aria-label={summary.stars+' из 120 звёзд'}>★ {summary.stars}<span>/120</span></span>
+        <GameButton className="x-menu-toggle" onClick={()=>{sound('select');setOverlay('menu');}}>Меню</GameButton>
+      </nav>
+    </header>
+    <div className="x-imm-arena" data-mode={game?'game':'map'}>
+      {game!=='airlines'&&game!=='factory'&&<div className="x-imm-scene" aria-hidden="true"><Scene3D key={game??'map'} location={game??'map'} motion={motion} quality={low?'low':progress.settings.quality}/></div>}
+      {Game&&game?<div className="x-game-wrap" key={game}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим игровую площадку…</p>}>
+        <Game profileId={profile} progress={progress} settings={{...progress.settings,motion,quality:low?'low':progress.settings.quality}}
+          draft={current.current.drafts[game]} saveDraft={saveDraft} commit={commit} buy={buy} sound={sound} paused={paused}/>
+      </Suspense></GameError></div>:<World progress={current.current} stage={summary.stage} stars={summary.stars} selected={selected}
+        setSelected={setSelected} preload={preload} sound={sound} motion={motion} quality={low?'low':progress.settings.quality} canFinish={summary.finale} openFinal={()=>{sound('final');setOverlay('final');}}/>}
     </div>
-    {Game&&game?<div className="x-game-wrap" key={game}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим игровую площадку…</p>}>
-      <Game profileId={profile} progress={progress} settings={{...progress.settings,motion,quality:low?'low':progress.settings.quality}}
-        draft={current.current.drafts[game]} saveDraft={saveDraft} commit={commit} buy={buy} sound={sound} paused={paused}/>
-    </Suspense></GameError></div>:<World progress={current.current} stage={summary.stage} stars={summary.stars} selected={selected}
-      setSelected={setSelected} preload={preload} sound={sound} canFinish={summary.finale} openFinal={()=>{sound('final');setOverlay('final');}}/>}
-    <nav className="x-world-bottom" aria-label="Прогресс и помощь">
-      <GameButton onClick={()=>setOverlay('progress')}>Мой прогресс</GameButton>
-      <GameButton onClick={()=>setOverlay('awards')}>Достижения · {Object.keys(progress.achievements).length}/24</GameButton>
-      <GameButton onClick={()=>setOverlay('help')}>Помощь</GameButton>
-    </nav>
-    <p className="x-world-message">Прогресс сохраняется для профиля в этом браузере.</p>
     {toast&&<div className="x-award-toast" role="status"><span className="x-kicker">ДОСТИЖЕНИЕ</span><br/><b>{toast}</b></div>}
-    {overlay&&<GameDialog title={titles[overlay]} onClose={()=>setOverlay(null)}>
+    {overlay&&<GameDialog className="x-imm-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}>
+      {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>Уровень {summary.level} · {summary.xp} XP</span></p>
+        <div className="x-imm-menu-grid">
+          <GameButton onClick={()=>setOverlay('settings')}>Настройки</GameButton>
+          <GameButton onClick={()=>setOverlay('progress')}>Мой прогресс</GameButton>
+          <GameButton onClick={()=>setOverlay('awards')}>Достижения · {Object.keys(progress.achievements).length}/24</GameButton>
+          <GameButton onClick={()=>setOverlay('ratings')}>Рейтинг</GameButton>
+          <GameButton onClick={()=>setOverlay('help')}>Помощь</GameButton>
+          {summary.finale&&<GameButton onClick={()=>setOverlay('final')}>{summary.perfect?'Сцена и диплом':'Смотреть финал'}</GameButton>}
+        </div><p className="x-small">Прогресс сохраняется для профиля в этом браузере.</p></>}
+      {overlay!=='menu'&&overlay!=='final'&&<GameButton className="x-imm-menu-back" onClick={()=>setOverlay('menu')}>← Меню</GameButton>}
       {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={reduced} change={change}/>}
       {overlay==='ratings'&&<Ratings profile={profile}/>}
       {overlay==='awards'&&<Awards progress={progress}/>}
@@ -171,7 +182,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         {LOCATIONS.map(loc=><Meter key={loc.id} label={loc.title} value={progress.marks[loc.id].reduce((n,m)=>n+m.stars,0)} max={30}/>)}
         <p>Пройдено этапов: {summary.completed} / 40{summary.nextXP?' · следующий уровень с '+summary.nextXP+' XP':''}.</p>
         <p>Figma Airlines: {progress.coins} мон. · Design Factory: {progress.gears} гаек.</p>
-        {progress.legacy&&<p className="x-small">Предыдущая версия: {progress.legacy.awardedStages} этапов и {progress.legacy.nominalCoins} монет сохранены в архиве. Валюты и оценки разных версий не смешиваются.</p>}
+        {progress.legacy&&<p className="x-small">Предыдущий раздел: {progress.legacy.awardedStages} этапов. Данные в архиве.</p>}
       </div>}
       {overlay==='help'&&<><p>Выбери станцию на карте или кнопкой под ней. У каждой игры свой цикл, а этапы открываются последовательно.</p><p>Каждая новая звезда приносит 20 XP, достижение — 50 XP. Повтор улучшает результат, но не отнимает звёзды. Монеты тратятся только в Figma Airlines, гайки — только на фабрике.</p><p>Браузерный «Назад» возвращает на карту. При выключенных эффектах управление и ход игры сохраняются.</p></>}
     </GameDialog>}

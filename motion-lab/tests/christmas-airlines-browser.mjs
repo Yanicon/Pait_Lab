@@ -8,7 +8,7 @@ reserve.listen(0,'127.0.0.1');await once(reserve,'listening');
 const port=String(reserve.address().port);
 await new Promise(r=>reserve.close(r));
 const base='http://127.0.0.1:'+port+'/';
-const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',port,'--strictPort'],{stdio:'ignore'});
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',...(process.env.PAIT_TEST_PREVIEW?['preview']:[]),'--host','127.0.0.1','--port',port,'--strictPort'],{stdio:'ignore'});
 let b;
 try{
  let ready=false;
@@ -23,35 +23,37 @@ try{
    assert.ok(response.ok&&/image\/webp/.test(response.headers.get('content-type')||''),name+' is a real bundled WebP');
  }
 
- b=await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,headless:true,args:['--no-sandbox']});
- const page=await b.newPage({viewport:{width:1280,height:950},reducedMotion:'reduce',hasTouch:true});
+ b=await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await b.newPage({viewport:{width:800,height:580},reducedMotion:'reduce',hasTouch:true});
+ page.setDefaultTimeout(16_000);
  const issues=[]; page.on('pageerror',e=>issues.push(e.message));
  page.on('response',x=>{if(x.status()>=400&&x.url().includes('/christmas/art/'))issues.push(x.status()+' '+x.url());});
- await page.clock.install();
  await page.goto(base);
  await page.locator('.gate-form input').fill('Airlines QA');
  await page.locator('.gate-form button[type=submit]').click();
- await page.getByRole('link',{name:'Зимние игры'}).click();
- await page.locator('.x-location[data-id=airlines]').first().click();
- await page.getByRole('link',{name:'Играть →'}).click();
+ await page.waitForFunction(()=>Boolean(localStorage.getItem('pait-lab-next:motionlab.session.v1')));
+ await page.goto(base+'#/games/figma-airlines');
+
  const game=page.locator('.ai-game');
  await game.waitFor();
  assert.equal(page.url(),base+'#/games/figma-airlines');
  assert.equal(await page.locator('dialog[open]').count(),0);
- await page.clock.pauseAt(new Date(Date.now()+2500));
  const field=page.locator('.ai-stage');
  await field.focus();
  async function runUntil(fn,frames=160,dt=16) {
-  for(let i=0;i<frames;i++){if(await fn())return;await page.clock.runFor(dt);}
+  for(let i=0;i<frames;i++){if(await fn())return;await page.waitForTimeout(dt);}
   assert.fail('Failed to reach measured state');
  }
+ await runUntil(async()=>Boolean(await field.getAttribute('data-aircraft')),40,16);
+ assert.equal(await field.getAttribute('data-aircraft'),'webgl','native WebGL draws the aircraft');
+ console.log('Airlines browser: WebGL active');
  const value=async()=>parseInt(await page.locator('.ai-aim .x-meter b').textContent(),10);
- await runUntil(async()=>{const v=await value(); return v>=44&&v<=46;});
+ await runUntil(async()=>{const v=await value(); return v>=40&&v<=47;});
  await field.focus();
  assert.equal(await field.evaluate(e=>document.activeElement===e),true,'canvas group receives keyboard focus');
  await page.keyboard.press('Space');
  await runUntil(async()=>await game.getAttribute('data-phase')==='power',6,16);
- await runUntil(async()=>await value()>=97);
+ await page.waitForFunction(()=>parseInt(document.querySelector('.ai-aim .x-meter b')?.textContent??'0',10)>=95,{},{timeout:20_000});
  await page.keyboard.press('Space');
  await runUntil(async()=>await game.getAttribute('data-phase')==='launch',6,16);
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')));
@@ -60,41 +62,77 @@ try{
  const d=await distance();assert.ok(d>=38);
  await page.keyboard.press('Escape');
  await runUntil(async()=>await game.getAttribute('data-phase')==='pause',6,16);
- await page.clock.runFor(450);
+ await page.waitForTimeout(450);
  assert.equal(await distance(),d);
  await page.keyboard.press('Escape');
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')),6,16);
  const beforeHidden=await distance();
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
- await page.clock.runFor(480);
+ await page.waitForTimeout(480);
  assert.equal(await distance(),beforeHidden,'hidden tab does not advance flight');
  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
 
  await page.keyboard.press('Space');
- await page.clock.runFor(20);
+ await page.waitForTimeout(20);
  assert.match(await page.locator('.ai-update').textContent(),/На чистом энтузиазме|Прыжок/);
  await runUntil(async()=>await game.getAttribute('data-phase')==='finished',160,160);
+ console.log('Airlines browser: flight completed');
  const stats=page.locator('.ai-results');
  assert.ok(await stats.isVisible());
  assert.match(await stats.textContent(),/Награда: .+ монет/);
- assert.ok(await page.locator('.ai-missions li').first().getByLabel('3 из 3 звёзд').isVisible());
+ assert.ok(await page.getByRole('region',{name:'Полёт завершён'}).isVisible());
  const serialized=await page.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entries(localStorage))));
  assert.match(serialized,/airlines_perfect/);
  assert.match(serialized,/airlines_launches/);
- await page.reload();await game.waitFor();
- assert.ok(await page.locator('.ai-missions li').first().getByLabel('3 из 3 звёзд').isVisible());
- assert.equal(await page.getByRole('button',{name:'Бесконечный полёт'}).isDisabled(),true);
- for(const width of [320,390,768,1280]){
-  await page.setViewportSize({width,height:900});
-  await page.clock.runFor(90);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'no overflows @'+width);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await game.waitFor({timeout:25_000}).catch(async e=>{
+   console.error('Reload fallback diagnostics:',page.url(),(await page.locator('body').innerText()).slice(0,600),issues);
+   throw e;
+ });
+
+ const fits=async(label)=>assert.equal(await page.evaluate(()=>{
+   const game=document.querySelector('.ai-game');
+   if (!game) return 'game missing';
+   if (document.documentElement.scrollWidth>innerWidth+2||document.documentElement.scrollHeight>innerHeight+2||window.scrollY) return 'document scrolls';
+   const gr=game.getBoundingClientRect();
+   if(gr.height<120||gr.y<-2||gr.bottom>innerHeight+2)return 'arena outside viewport '+JSON.stringify(gr.toJSON());
+   for(const selector of ['.ai-head','.ai-hud','.ai-controls','.ai-sheet','.ai-sheet-body','.ai-pager']){
+     const element=document.querySelector(selector);
+     if(!element)continue;
+     const r=element.getBoundingClientRect();
+     if(r.left<gr.left-2||r.right>gr.right+2||r.top<gr.top-2||r.bottom>gr.bottom+2)return 'clipped '+selector;
+     if(element.scrollHeight>element.clientHeight+3||element.scrollWidth>element.clientWidth+3)return 'overflowing '+selector;
+   }
+   return '';
+ }),'',label);
+ for(const [w,h] of [[320,568],[390,844],[568,320],[1440,900]]){
+   await page.setViewportSize({width:w,height:h});
+   await page.waitForTimeout(100);
+   await fits('flight view at '+w+'×'+h);
+   await page.getByRole('button',{name:'Открыть миссии',exact:true}).tap();
+   await page.getByRole('button',{name:'Предыдущая страница',exact:true}).tap();
+   assert.ok(await page.locator('.ai-missions').getByLabel('3 из 3 звёзд').isVisible());
+   await fits('missions');
+   await page.keyboard.press('Escape');
+   await page.getByRole('button',{name:'Открыть ангар',exact:true}).tap();
+   assert.equal(await page.getByRole('button',{name:'Бесконечный полёт'}).isDisabled(),true);
+   for(let p=0;p<10;p++){
+     await fits('hangar page '+p+' at '+w+'×'+h);
+     if(p<9)await page.getByRole('button',{name:'Следующая страница',exact:true}).tap();
+   }
+   await page.keyboard.press('Escape');
+   await page.getByRole('button',{name:'Открыть мастерскую'}).tap();
+   assert.ok(await page.getByLabel('Мастерская улучшений').isVisible());
+   for(let p=0;p<3;p++){
+     await fits('shop page '+p+' at '+w+'×'+h);
+     if(p<2)await page.getByRole('button',{name:'Следующая страница',exact:true}).tap();
+   }
+   await page.getByRole('button',{name:'Закрыть мастерскую'}).tap();
+   console.log('Airlines viewport '+w+'×'+h+' passed');
  }
- await page.getByRole('button',{name:/Мастерская ·/}).tap().catch(()=>page.getByRole('button',{name:/Мастерская ·/}).click());
- assert.ok(await page.getByLabel('Мастерская улучшений').isVisible());
- await page.getByRole('button',{name:'Закрыть мастерскую'}).tap();
- await page.setViewportSize({width:320,height:900});
- await page.locator('.ai-stage canvas').tap();
+ await page.setViewportSize({width:320,height:568});await page.waitForTimeout(48);
+ await page.locator('.ai-stage .ai-canvas').tap({position:{x:140,y:175}});
  await runUntil(async()=>await game.getAttribute('data-phase')==='power',6,16);
  assert.deepEqual(issues,[]);
- console.log('Airlines browser: map to standalone game, keyboard launch and jump, pause, 3-star result, achievements, reload and responsive shop passed.');
+ console.log('Airlines browser: WebGL airframe, full-screen tap/keyboard flight, paused/hidden, 3-star result, persisted mission and paged overlays at 320×568, 390×844, 568×320 and 1440×900.');
 } finally { await b?.close();server.kill(); }

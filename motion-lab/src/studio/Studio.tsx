@@ -16,12 +16,12 @@ import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { BrandLockup } from './Brand';
-import { COURSE_URL, GAMES_URL, useGamesRoute } from '../games/winterRoutes';
+import { GAMES_URL, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
+import '../styles/awwwards.css';
 import {
-  fadeScale,
   hoverPress,
   springSoft,
   viewVariants,
@@ -92,12 +92,14 @@ export function Studio() {
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   const gamesLinkRef = useRef<HTMLAnchorElement>(null);
   const wasInGames = useRef(false);
+  const pendingProgramFocus = useRef<'program' | 'search' | null>(null);
   const gamesRoute = useGamesRoute();
   const inGames = gamesRoute !== null;
   useLayoutEffect(() => {
     if (inGames) {
       setMenuOpen(false);
       setDrawerOpen(false);
+      setRenameOpen(false);
     } else if (wasInGames.current) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       gamesLinkRef.current?.focus({ preventScroll: true });
@@ -118,8 +120,26 @@ export function Studio() {
   const backToCourse = () => {
     setOpenLessonId(null);
     setDrawerOpen(false);
-    if (inGames) window.location.hash = COURSE_URL;
     window.scrollTo({ top: 0 });
+  };
+
+  const focusProgram = (target: 'program' | 'search') => {
+    const section = document.getElementById('program');
+    if (!section) return false;
+    section.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'smooth' });
+    (target === 'search' ? section.querySelector<HTMLInputElement>('input[type=search]') : section)?.focus({ preventScroll: true });
+    return true;
+  };
+
+  const jumpToProgram = (target: 'program' | 'search' = 'program') => {
+    if (!lesson && focusProgram(target)) return;
+    pendingProgramFocus.current = target;
+    setOpenLessonId(null);
+    setDrawerOpen(false);
+  };
+
+  const focusPendingProgram = () => {
+    if (pendingProgramFocus.current && focusProgram(pendingProgramFocus.current)) pendingProgramFocus.current = null;
   };
 
   // Закрывать меню пользователя по клику вне и по Escape
@@ -129,7 +149,10 @@ export function Studio() {
       if (!userMenuRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        userMenuRef.current?.querySelector<HTMLButtonElement>('.user-chip')?.focus();
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -177,13 +200,30 @@ export function Studio() {
     }
   };
 
+  if (gamesRoute) {
+    return <main className="game-host" id="main-content">
+      <Suspense fallback={<p className="editorial-game-loading" role="status">Загружаем новогодний мир…</p>}>
+        <WinterGames route={gamesRoute} />
+      </Suspense>
+    </main>;
+  }
+
   return (
-    <div className="studio">
+    <div className="studio editorial-site">
       {/* Фиксированная шапка */}
       <header className="topbar">
         <div className="topbar-inner">
           <button type="button" className="topbar-logo" onClick={backToCourse} aria-label="PAIT Lab — к странице уроков">
             <BrandLockup />
+          </button>
+
+          <nav className="editorial-top-nav" aria-label="Основная навигация">
+            <button type="button" className="editorial-nav-link" onClick={() => jumpToProgram()}>Программа</button>
+            <a className="editorial-nav-link" href="#inspiration">Вдохновение</a>
+          </nav>
+          <button type="button" className="editorial-search-shortcut" onClick={() => jumpToProgram('search')} aria-label="Открыть поиск по урокам">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+            <span>Поиск по урокам</span>
           </button>
 
           <div className="topbar-side">
@@ -203,7 +243,7 @@ export function Studio() {
 
             {/* Зимние игры — новогодняя кнопка рядом с профилем */}
             <a ref={gamesLinkRef} className="winter-button" href={GAMES_URL}
-              aria-label="Зимние игры" aria-current={inGames ? 'page' : undefined}>
+              aria-label="Зимние игры">
 
               <svg
                 className="winter-button-flake"
@@ -225,6 +265,7 @@ export function Studio() {
                 type="button"
                 className="user-chip"
                 onClick={() => setMenuOpen((v) => !v)}
+                aria-label={user?.name ? 'Профиль: ' + user.name : 'Профиль'}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 whileTap={reduceMotion ? undefined : hoverPress}
@@ -275,7 +316,7 @@ export function Studio() {
             </div>
           </div>
         </div>
-        {lesson && !inGames && (
+        {lesson && (
           <div className="mobile-course-bar">
             <button
               ref={drawerTriggerRef}
@@ -293,8 +334,7 @@ export function Studio() {
       </header>
 
       {/* Основное содержимое: программа или урок */}
-      <main className={inGames ? 'studio-main studio-main-games' : 'studio-main'}>
-        {gamesRoute ? <Suspense fallback={<p role="status">Загружаем новогодний мир…</p>}><WinterGames route={gamesRoute} /></Suspense> : (
+      <main className="studio-main" id="main-content">
         <AnimatePresence mode="wait" initial={false}>
           {lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">
@@ -306,15 +346,14 @@ export function Studio() {
               <LessonView key={lesson.id} lesson={lesson} onOpenLesson={openLesson} onBack={backToCourse} />
             </motion.div>
           ) : (
-            <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit">
+            <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit" onAnimationComplete={focusPendingProgram}>
               <CourseView onOpenLesson={openLesson} />
             </motion.div>
           )}
         </AnimatePresence>
-        )}
       </main>
 
-      {lesson && !inGames && drawerOpen && (
+      {lesson && drawerOpen && (
         <dialog
           ref={drawerRef}
           id="mobile-course-dialog"
@@ -336,10 +375,15 @@ export function Studio() {
         </dialog>
       )}
 
-      <footer className="footer">
+      {!lesson && <aside className="editorial-dock" aria-label="Быстрые ссылки">
+        <span className="editorial-dock-label">PAIT LAB</span>
+        <button type="button" onClick={() => jumpToProgram()}>Уроки <span aria-hidden="true">↓</span></button>
+        <a href={GAMES_URL}>Новогодняя карта <span aria-hidden="true">↗</span></a>
+      </aside>}
+      <footer className="footer" id="inspiration">
         <div className="footer-showcase">
           <div className="footer-showcase-head">
-            <span className="footer-showcase-title">Вдохновение · витрины веб-анимации</span>
+            <div><p className="editorial-kicker">02 / Источники</p><h2 className="footer-showcase-title">Где искать вдохновение</h2></div>
             <span className="footer-showcase-note">
               Откроются в новой вкладке — смотрите, как движутся живые сайты
             </span>

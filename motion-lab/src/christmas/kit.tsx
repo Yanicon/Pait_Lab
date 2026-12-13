@@ -16,7 +16,7 @@ export function Stars({ count, max = 3 }: { count: number; max?: number }) {
 export function GameArt({ name, className, alt = '', eager = false }: { name: string; className?: string; alt?: string; eager?: boolean }) {
   return <img draggable={false} src={christmasArt(name)} className={className} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
 }
-export function GameDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function GameDialog({ title, onClose, children, className = '' }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = ref.current; if (!node) return;
@@ -24,7 +24,7 @@ export function GameDialog({ title, onClose, children }: { title: string; onClos
     node.showModal();
     return () => { if (node.open) node.close(); if (active instanceof HTMLElement && active.isConnected) active.focus({ preventScroll: true }); };
   }, []);
-  return <dialog className="x-dialog" ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}><header><h2>{title}</h2><GameButton aria-label="Закрыть окно" onClick={onClose}>Закрыть</GameButton></header>{children}</dialog>;
+  return <dialog className={'x-dialog '+className} ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}><header><h2>{title}</h2><GameButton aria-label="Закрыть окно" onClick={onClose}>Закрыть</GameButton></header>{children}</dialog>;
 }
 export function ResultPanel({ title, stars, children, retry, next }: { title: string; stars: number; children: ReactNode; retry: () => void; next?: () => void }) {
   return <Panel className="x-result" kicker="ИТОГ ПОПЫТКИ" title={title}><Stars count={stars}/>{children}<div className="x-actions"><GameButton primary onClick={next ?? retry}>{next ? 'Следующий этап' : 'Попробовать ещё раз'}</GameButton>{next && <GameButton onClick={retry}>Повторить</GameButton>}<a className="x-button" href={GAMES_URL}>На карту</a></div></Panel>;

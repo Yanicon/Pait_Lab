@@ -53,13 +53,17 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
 
   const [hintOpen, setHintOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const advanceTimer = useRef<number | null>(null);
+  const copiedTimer = useRef<number | null>(null);
 
   const topic = topicOf(lesson.topicId);
   const { prev, next } = useMemo(() => lessonNeighbors(lesson), [lesson]);
   const status = lessonStatus(lesson, progress);
   const taskProgress = progress.tasks[lesson.id];
   const Demo = DEMO_REGISTRY[lesson.demoId];
+
+  useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [lesson.id]);
 
   // Фиксируем визит (после загрузки прогресса) и сбрасываем локальные раскрытия
   useEffect(() => {
@@ -68,6 +72,8 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
     setCopied(false);
     return () => {
       if (advanceTimer.current) window.clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, ready]);
@@ -76,7 +82,8 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
     try {
       await navigator.clipboard.writeText(lesson.task.agentsPrompt);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2200);
     } catch {
       toast('Не удалось скопировать. Выделите текст запроса и скопируйте вручную.', 'error');
     }
@@ -114,7 +121,8 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
             <StatusBadge status={status} />
           </div>
         </div>
-        <h1 className="lesson-title">{lesson.title}</h1>
+        <p className="editorial-kicker">Урок {String(lesson.globalNumber).padStart(2, '0')} / Практикум PAIT Lab</p>
+        <h1 className="lesson-title" ref={headingRef} tabIndex={-1}>{lesson.title}</h1>
         <p className="lesson-goal">
           <b>Цель: </b>
           {lesson.goal}
@@ -122,7 +130,8 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       </motion.header>
 
       {/* Демонстрация */}
-      <motion.section variants={item} aria-label="Интерактивная демонстрация">
+      <motion.section variants={item} className="editorial-demonstration" aria-label="Интерактивная демонстрация">
+        <div className="editorial-demo-head"><span>01 / Демонстрация</span><strong>{demoTitle(lesson.demoId)}</strong></div>
         {Demo ? <><Demo /><p className="small muted" style={{ marginBlockStart: "var(--space-3, 12px)" }}><b>Как проверить: </b>{lesson.demoGuide}</p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 

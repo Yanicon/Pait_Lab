@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import type { ChristmasGameProps } from '../contract';
-import { GameArt, GameButton, GameDialog, Meter, Panel, ResultPanel, Stars } from '../kit';
+import { GameArt, GameButton, Meter, Stars } from '../kit';
+import { GAMES_URL } from '../../games/winterRoutes';
 import { GOALS, NAMES, ROLES, TURNS, type Resources, type Role } from './events';
 import { choose, currentCard, estimate, finishAwards, hidden, METRICS, restore, spend, start, TOOL_IDS, TOOLS, type State, type ToolId } from './engine';
 import './santa.css';
@@ -47,27 +48,25 @@ function Office({ state, stage, role, animated }: { state: State | null; stage: 
   </figure>;
 }
 
-function CampaignList({ active, p, onOpen, continueRun }: {
-  active: State | null; p: ChristmasGameProps; onOpen: (n: number) => void; continueRun: () => void;
-}) {
-  return <Panel title="Кампании мастерской" kicker="10 ГЛАВ · ДО 30 ЗВЁЗД" className="x-santa-library">
-    {active && <div className="x-santa-resume">
-      <span><b>{NAMES[active.stage]}</b> · {active.end ? 'Итоги' : 'День ' + active.day + ' из ' + TURNS[active.stage]}</span>
-      <GameButton primary onClick={continueRun}>{active.end ? 'Открыть итоги' : 'Продолжить'}</GameButton>
-    </div>}
-    <ul className="x-santa-grid">{NAMES.map((title, i) => {
-      const open = unlocked(p.progress, i), state = p.progress.marks.santa[i];
-      return <li key={title}>
-        <GameButton className="x-santa-campaign" onClick={() => onOpen(i)} disabled={!open || p.paused}>
-          <span className="x-santa-chapter">ГЛАВА {String(i + 1).padStart(2, '0')} · {TURNS[i]} ДНЕЙ</span>
-          <b>{title}</b><span>{stageSummary(i)}</span>
-          {open ? <Stars count={state.stars}/> : <small>Откроется после завершения предыдущей главы</small>}
-        </GameButton>
-      </li>;
-    })}</ul>
-  </Panel>;
+const RULES = [
+  'Выбирайте одно решение в день. Стрелки показывают прямые изменения, итог также зависит от нагрузки и технического долга.',
+  'При 0 бюджета, счастья, доверия или энергии либо при 100 техдолга кампания заканчивается. Переживите весь срок, чтобы получить первую звезду.',
+  'Для двух звёзд выполните цель главы. Для трёх также сохраните бюджет, счастье, доверие и энергию выше 40, а техдолг ниже 60.',
+  'Инструменты расходуют бюджет. Аналитика даёт полный прогноз, исследования раскрывают причины. Отложенные эффекты видны в отдельной вкладке.',
+];
+type View = 'story' | 'choice' | 'tools' | 'log' | 'queue' | 'rules';
+function Stepper({ index, total, setIndex, label }: { index: number; total: number; setIndex: (i: number) => void; label: string }) {
+  return <div className="x-santa-stepper" role="group" aria-label={label}
+    onKeyDown={e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      setIndex(Math.max(0, Math.min(total - 1, index + (e.key === 'ArrowLeft' ? -1 : 1))));
+    }}>
+    <GameButton aria-label={label + ': назад'} disabled={index === 0} onClick={() => setIndex(index - 1)}>‹</GameButton>
+    <output aria-live="polite" aria-label={label + ': позиция'}>{index + 1} / {total}</output>
+    <GameButton aria-label={label + ': вперёд'} disabled={index >= total - 1} onClick={() => setIndex(index + 1)}>›</GameButton>
+  </div>;
 }
-
 export default function SantaStartup(props: ChristmasGameProps) {
   return <Startup key={props.profileId} {...props} />;
 }
@@ -79,7 +78,10 @@ function Startup(p: ChristmasGameProps) {
   const stateRef = useRef(s);
   const [catalog, showCatalog] = useState(!s);
   const [ask, setAsk] = useState<number | null>(null);
-  const [showRules, setRules] = useState(false);
+  const [view, setView] = useState<View>('story');
+  const [page, setPage] = useState(0);
+  const [chapter, setChapter] = useState(s?.stage ?? Math.max(0, p.progress.marks.santa.findIndex(m => !m.stars)));
+  const switchView = (tab: View) => { setView(tab); setPage(0); };
   const motionReduced = useReducedMotion();
   const animate = p.settings.motion && !motionReduced && !p.paused;
   const eventTitle = useRef<HTMLHeadingElement>(null);
@@ -91,10 +93,6 @@ function Startup(p: ChristmasGameProps) {
     if (!s || catalog || !triggerFocus.current) return;
     triggerFocus.current = false;
     eventTitle.current?.focus({ preventScroll: true });
-    const pos = eventTitle.current?.getBoundingClientRect();
-    if (pos && (pos.top < 0 || pos.bottom > window.innerHeight)) {
-      eventTitle.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }
   }, [s?.day, s?.run, completed, catalog]);
 
   useEffect(() => {
@@ -123,10 +121,10 @@ function Startup(p: ChristmasGameProps) {
     p.sound('select');
     save(start(stage, same && s ? s.seed : seed, id));
     triggerFocus.current = true;
-    setAsk(null); showCatalog(false);
+    setAsk(null); switchView('story'); showCatalog(false);
   };
   const open = (stage: number) => {
-    if (s?.stage === stage && !s.end) { showCatalog(false); return; }
+    if (s?.stage === stage && !s.end) { switchView('story'); showCatalog(false); return; }
     if (s && !s.end && s.log.length) setAsk(stage);
     else play(stage);
   };
@@ -143,84 +141,110 @@ function Startup(p: ChristmasGameProps) {
     if (next === s) return;
     p.sound(next.end ? (next.end.stars ? 'reward' : 'error') : 'confirm');
     triggerFocus.current = true;
+    switchView('story');
     save(next);
   };
-  if (catalog || !s || !current) return (
-    <div className="x-santa" data-motion={animate}>
-      <Office state={s} stage={s?.stage ?? 0} role="santa" animated={animate} />
-      <CampaignList active={s} p={p} onOpen={open} continueRun={() => showCatalog(false)} />
-      {ask !== null && <GameDialog title="Начать другую кампанию?" onClose={() => setAsk(null)}>
-        <p>Текущая незавершённая попытка заменится. Уже полученные звёзды и достижения останутся.</p>
-        <div className="x-actions"><GameButton primary onClick={() => play(ask)}>Начать новую</GameButton><GameButton onClick={() => setAsk(null)}>Оставить текущую</GameButton></div>
-      </GameDialog>}
-    </div>
-  );
-
-  const latest = s.log.at(-1), precise = s.todayTools.includes('analytics'), reviewed = s.todayTools.includes('research'), tested = s.todayTools.includes('ab');
-  return <div className="x-santa" data-motion={animate}>
+  const atCatalog = catalog || !s || !current;
+  const stage = atCatalog ? chapter : s.stage;
+  const openChapter = unlocked(p.progress, stage);
+  const title = NAMES[stage];
+  const precise = !!s?.todayTools.includes('analytics');
+  const reviewed = !!s?.todayTools.includes('research');
+  const tested = !!s?.todayTools.includes('ab');
+  const tab = (id: View, label: string) => <GameButton aria-pressed={view === id || (id === 'story' && view === 'choice')} onClick={() => switchView(id)}>{label}</GameButton>;
+  const resume = () => { switchView('story'); showCatalog(false); };
+  return <div className="x-santa" data-motion={animate} data-layout={atCatalog ? 'library' : 'active'}>
+    <Office state={atCatalog ? null : s} stage={stage} role={atCatalog ? 'santa' : current.role} animated={animate} />
     <div className="x-santa-top">
-      <GameButton onClick={() => showCatalog(true)}>Все кампании</GameButton>
-      <div><p className="x-kicker">ГЛАВА {s.stage + 1} / 10 · ДЕНЬ {s.day} / {TURNS[s.stage]}</p><b>{NAMES[s.stage]}</b></div>
-      <GameButton onClick={() => setRules(true)}>Как играть</GameButton>
+      <div><p className="x-kicker">{atCatalog ? 'СЕВЕРНЫЙ ПОЛЮС · 01' : 'ГЛАВА ' + (stage + 1) + ' / 10 · ДЕНЬ ' + s.day + ' / ' + TURNS[stage]}</p><b>{atCatalog ? 'Santa Startup' : title}</b></div>
+      {!atCatalog && <GameButton onClick={() => { setChapter(stage); setAsk(null); showCatalog(true); }}>Все кампании</GameButton>}
     </div>
-    <div className="x-santa-meters" aria-label="Ресурсы мастерской">{s.r.map((v, i) => <Meter key={METRICS[i]} label={METRICS[i]} value={v} max={100}
-      tone={i === 4 ? (v >= 60 ? 'warn' : 'normal') : (v <= 30 ? 'warn' : v >= 75 ? 'success' : 'normal')} />)}</div>
-    <div className="x-santa-goal">Цель главы: <strong>{stageSummary(s.stage)}</strong></div>
-    <Office state={s} stage={s.stage} role={current.role} animated={animate} />
 
-    {completed ? <>
-      <h2 className="x-santa-sr" ref={eventTitle} tabIndex={-1}>Итог кампании</h2>
-      <ResultPanel title={completed.title} stars={completed.stars} retry={() => play(s.stage, true)}
-        next={completed.stars > 0 && s.stage < 9 && unlocked(p.progress, s.stage + 1) ? () => play(s.stage + 1) : undefined}>
-        <p>{completed.why}</p>
-        <p>Качество управления: <strong>{completed.score} / 100</strong> · решено событий: <strong>{s.log.length}</strong>.</p>
-      </ResultPanel>
-      <GameButton onClick={() => play(s.stage)}>Повторить с новым порядком событий</GameButton>
-    </> : <div className="x-santa-play">
-      <Panel kicker={ROLES[current.role]} className="x-santa-incident">
-        <div className="x-santa-event" key={s.card}>
-          <h2 ref={eventTitle} tabIndex={-1}>{current.title}</h2><p>{current.scene}</p>
-          <ul className="x-santa-options" aria-label="Решения">
-            {current.choices.map((choice, i) => {
-              const shown = precise ? gap(estimate(s, choice), s.r) : reviewed ? choice.delta.map((n, a) => n + hidden(s, choice)[a]) as unknown as Resources : choice.delta;
-              return <li key={choice.label}><GameButton className="x-santa-choice" onClick={() => decide(i)} disabled={p.paused}>
-                <span className="x-santa-chapter">0{i + 1}</span><b>{choice.label}</b>
-                <DeltaLabels values={shown} mode={precise || reviewed ? 'exact' : tested ? 'split' : 'direction'} alternative={1}/>
-                {precise && <small>Прогноз включает обслуживание и нагрузку после решения.</small>}
-                {choice.chain && <small>Возможен отложенный эффект</small>}
-              </GameButton></li>;
-            })}
-          </ul>
+    {!atCatalog && <div className="x-santa-meters" aria-label="Ресурсы мастерской">{s.r.map((v, i) => <Meter key={METRICS[i]} label={METRICS[i]} value={v} max={100} valueLabel={String(v)}
+      tone={i === 4 ? (v >= 60 ? 'warn' : 'normal') : (v <= 30 ? 'warn' : v >= 75 ? 'success' : 'normal')} />)}</div>}
+
+    <section className="x-santa-hud" aria-label={atCatalog ? 'Кампании мастерской' : 'Управление мастерской'}>
+      {atCatalog ? <div className="x-santa-screen x-santa-library">
+        {ask === null ? <>
+          <div className="x-santa-plate"><span>АРХИВ ГЛАВ · {TURNS[stage]} ДНЕЙ</span><Stars count={p.progress.marks.santa[stage].stars}/></div>
+          <div className="x-santa-copy" aria-live="polite"><h2>{title}</h2><p>{openChapter ? stageSummary(stage) : 'Откроется после завершения предыдущей главы.'}</p></div>
+          <div className="x-santa-footer">
+            <Stepper index={chapter} total={NAMES.length} setIndex={setChapter} label="Главы" />
+            <GameButton className="x-santa-campaign" primary disabled={!openChapter || p.paused} onClick={() => open(stage)}>{!openChapter ? 'Закрыто' : s?.stage === stage && !s.end ? 'Продолжить' : 'Начать'}</GameButton>
+            {s && s.stage !== stage && <GameButton onClick={resume}>К попытке</GameButton>}
+          </div>
+        </> : <>
+          <div className="x-santa-copy"><h2>Начать другую кампанию?</h2><p>Новая попытка заменит текущую. Полученные звёзды и достижения останутся.</p></div>
+          <div className="x-santa-footer"><GameButton primary onClick={() => play(ask)}>Начать новую</GameButton><GameButton onClick={() => setAsk(null)}>Отмена</GameButton></div>
+        </>}
+      </div> : completed ? <div className="x-santa-screen x-santa-result">
+        <div className="x-santa-plate"><span>ИТОГ · {completed.score} / 100 · {s.log.length} СОБЫТИЙ</span><Stars count={completed.stars}/></div>
+        <div className="x-santa-copy"><h2 ref={eventTitle} tabIndex={-1}>{completed.title}</h2><p>{completed.why}</p></div>
+        <div className="x-santa-footer">
+          <GameButton primary onClick={() => play(s.stage, true)}>Повторить</GameButton>
+          <GameButton onClick={() => play(s.stage)}>Новый порядок</GameButton>
+          {completed.stars > 0 && s.stage < 9 && unlocked(p.progress, s.stage + 1) && <GameButton onClick={() => play(s.stage + 1)}>Следующая глава</GameButton>}
+          <a className="x-button" href={GAMES_URL}>На карту</a>
         </div>
-      </Panel>
-      <Panel title="Инструменты" className="x-santa-toolbox">
-        <p>До двух на день. Стоимость списывается сразу.</p>
-        <ul className="x-santa-tools">{TOOL_IDS.map(id => {
-          const tool = TOOLS[id], disabled = p.paused || s.todayTools.length >= 2 || s.todayTools.includes(id)
-            || s.available[id] < 1 || s.r[0] <= tool.price || (id === 'negotiate' && current.choices.length === 4);
-          return <li key={id}><GameButton onClick={() => useTool(id)} disabled={disabled}>
-            <strong>{tool.label}</strong><span>−{tool.price} бюджета · осталось {s.available[id]}</span>
-          </GameButton><small>{tool.info}</small></li>;
-        })}</ul>
-      </Panel>
-    </div>}
-    <div className="x-santa-feedback" role="status" aria-atomic="true">
-      {latest && <div><b>День {latest.day}: {latest.choice}</b><p>{latest.note}</p><DeltaLabels values={latest.actual} /></div>}
-      {s.inbox.map((text, i) => <p key={i}><strong>Отложенный эффект:</strong> {text}</p>)}
-    </div>
-    <div className="x-santa-bottom">
-      <Panel title="Ожидаемые последствия"><p>События с применением к конкретному дню. Одно последствие срабатывает только один раз.</p>
-        {s.active.length ? <ul>{s.active.map(x => <li key={x.id}><strong>День {x.due}</strong>: {precise ? x.note : 'Ожидаем последствие принятого решения'}</li>)}</ul> : <p>Запланированных последствий нет.</p>}
-      </Panel>
-      <Panel title="Журнал решений"><p>Записи не исчезают при обновлении страницы.</p>
-        {s.log.length ? <ol className="x-santa-journal">{[...s.log].reverse().map(x => <li key={x.day}><b>День {x.day} · {x.incident}</b><span>{x.choice}. {x.note}</span><DeltaLabels values={x.actual}/></li>)}</ol> : <p>Примите первое решение.</p>}
-      </Panel>
-    </div>
-
-    {showRules && <GameDialog title="Правила Santa Startup" onClose={() => setRules(false)}>
-      <p>Проводите каждый день мастерской, выбирая одно решение. Стрелки показывают прямые изменения, фактические показатели также зависят от загрузки и технического долга. При значении 0 в бюджете, счастье, доверии или энергии либо техдолге 100 кампания заканчивается.</p>
-      <p>1 звезда — пережить весь срок. 2 — выполнить цель главы. 3 — выполнить цель, сохранить бюджет, счастье, доверие и энергию выше 40, а техдолг ниже 60. Следующая глава открывается с одной звезды.</p>
-      <p>Инструменты расходуют бюджет. Аналитика даёт полный прогноз, исследования вскрывают причины, а отложенные эффекты видны в отдельном списке. Данные в сценариях вымышлены.</p>
-    </GameDialog>}
+      </div> : <>
+        <nav className="x-santa-tabs" aria-label="Пульт мастерской">{tab('story','День')}{tab('tools','Методы')}{tab('log','Журнал')}{tab('queue','План')}{tab('rules','Правила')}</nav>
+        {view === 'story' && <div className="x-santa-screen x-santa-incident">
+          <div className="x-santa-plate"><span>{ROLES[current.role]}</span><span>{current.choices.length} решения</span></div>
+          <div className="x-santa-copy x-santa-event" key={s.card}><h2 ref={eventTitle} tabIndex={-1}>{current.title}</h2><p>{current.scene}</p></div>
+          <div className="x-santa-footer"><GameButton primary onClick={() => switchView('choice')}>Выбрать решение →</GameButton></div>
+        </div>}
+        {view === 'choice' && (() => {
+          const choice = current.choices[page];
+          const shown = precise ? gap(estimate(s, choice), s.r) : reviewed ? choice.delta.map((n, i) => n + hidden(s, choice)[i]) as unknown as Resources : choice.delta;
+          return <div className="x-santa-screen">
+            <div className="x-santa-plate"><span>{current.title}</span><span>{precise ? 'Полный прогноз' : reviewed ? 'После исследования' : 'Прямой эффект'}</span></div>
+            <div className="x-santa-copy" aria-live="polite"><h2>{choice.label}</h2>
+              <DeltaLabels values={shown} mode={precise || reviewed ? 'exact' : tested ? 'split' : 'direction'} alternative={1}/>
+              {choice.chain && <small>Возможен отложенный эффект.</small>}
+            </div>
+            <div className="x-santa-footer"><Stepper index={page} total={current.choices.length} setIndex={setPage} label="Решения" />
+              <GameButton className="x-santa-choice" primary onClick={() => decide(page)} disabled={p.paused}>Принять</GameButton>
+              <GameButton onClick={() => switchView('story')}>К событию</GameButton>
+            </div>
+          </div>;
+        })()}
+        {view === 'tools' && (() => {
+          const id = TOOL_IDS[page], tool = TOOLS[id];
+          const disabled = p.paused || s.todayTools.length >= 2 || s.todayTools.includes(id) || s.available[id] < 1 || s.r[0] <= tool.price || (id === 'negotiate' && current.choices.length === 4);
+          return <div className="x-santa-screen x-santa-toolbox">
+            <div className="x-santa-plate"><span>−{tool.price} бюджета · осталось {s.available[id]}</span><span>{s.todayTools.length} / 2 сегодня</span></div>
+            <div className="x-santa-copy" aria-live="polite"><h2>{tool.label}</h2><p>{tool.info}</p></div>
+            <div className="x-santa-footer"><Stepper index={page} total={TOOL_IDS.length} setIndex={setPage} label="Методы" />
+              <GameButton aria-label={tool.label} primary disabled={disabled} onClick={() => useTool(id)}>Применить</GameButton>
+            </div>
+          </div>;
+        })()}
+        {view === 'log' && (() => {
+          const row = s.log.at(-1 - page);
+          return <div className="x-santa-screen x-santa-journal">
+            <div className="x-santa-plate"><span>ЖУРНАЛ РЕШЕНИЙ</span>{row && <span>День {row.day}</span>}</div>
+            <div className="x-santa-copy" aria-live="polite">{row ? <><h2>{row.incident}</h2><p>{row.choice}. {row.note}</p><DeltaLabels values={row.actual}/></> : <h2>Пока нет записей</h2>}</div>
+            {row && <div className="x-santa-footer"><Stepper index={page} total={s.log.length} setIndex={setPage} label="Записи" /></div>}
+          </div>;
+        })()}
+        {view === 'queue' && (() => {
+          const entries = [
+            { title: 'Цель главы', text: stageSummary(stage) },
+            ...s.inbox.map(text => ({ title: 'Отложенный эффект', text })),
+            ...s.active.map(x => ({ title: 'Ожидается в день ' + x.due, text: precise ? x.note : 'Последствие принятого решения. Аналитика покажет подробности.' })),
+          ];
+          return <div className="x-santa-screen">
+            <div className="x-santa-plate"><span>ПЛАН И ПОСЛЕДСТВИЯ</span></div>
+            <div className="x-santa-copy" aria-live="polite"><h2>{entries[page].title}</h2><p>{entries[page].text}</p></div>
+            <div className="x-santa-footer"><Stepper index={page} total={entries.length} setIndex={setPage} label="План" /></div>
+          </div>;
+        })()}
+        {view === 'rules' && <div className="x-santa-screen">
+          <div className="x-santa-plate"><span>ПАМЯТКА СМЕНЫ</span></div>
+          <div className="x-santa-copy" aria-live="polite"><h2>Как играть</h2><p>{RULES[page]}</p></div>
+          <div className="x-santa-footer"><Stepper index={page} total={RULES.length} setIndex={setPage} label="Правила" /></div>
+        </div>}
+      </>}
+    </section>
   </div>;
 }

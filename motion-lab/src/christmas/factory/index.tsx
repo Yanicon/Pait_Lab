@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import type { ChristmasGameProps } from '../contract';
-import { GameArt, GameButton, Meter, Panel, ResultPanel, Stars } from '../kit';
+import { GameArt, GameButton, Stars } from '../kit';
+import Scene3D from '../scene3d';
 import { catalogue, capTitles, componentById, orderPoints, prices, shifts, upgrades } from './data';
 import type { Capability, Category, Upgrade } from './data';
 import { configFor, createFactory, factoryAwards, restoreFactory, slotsFor, starsFor, updateFactory, visibleJobs } from './engine';
@@ -15,17 +16,20 @@ const phases: Record<Phase,string> = {
 const timings: Record<Station,Phase>={assembly:'assembling',qa:'checking',pack:'packing'};
 const categories:Record<Category,string>={structure:'Структура',forms:'Поля',actions:'Действия',states:'Состояния'};
 const clock=(value:number)=>{const s=Math.ceil(Math.max(0,value));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-const starsLabel='Три звезды: выполнить порог очков, не превысить лимит просрочек и держать качество от 95%.';
+type WorkTab='queue'|'brief'|'library'|'layout'|'properties'|'qa';
+const tabNames: Record<WorkTab,string>={queue:'Заказы',brief:'Бриф',library:'Детали',layout:'Макет',properties:'Свойства',qa:'QA'};
+const actionLabels={assembly:'Запустить сборку',qa:'Проверить QA',pack:'Упаковать подарок',send:'Передать в разработку'};
+const HELP = [ ['Бриф и детали','Выберите заказ. Нажмите на требование брифа, чтобы сузить список деталей. Добавляйте их касанием, кнопкой или перетаскиванием в карман макета.'], ['Свойства макета','Сверьте отступ и сетку. Некоторые брифы требуют адаптива, подписей, фокуса и контраста. Порядок деталей можно менять во вкладке «Макет».'], ['Станции','Сборка, проверка и упаковка занимают время. Пока станция занята, перейдите к другому заказу. Клавиши 1–5 выбирают заказ, E запускает текущий этап, P ставит смену на паузу.'], ['Как получить три звезды','Выполните третий порог очков, удержите качество от 95% и не превысьте лимит просрочек. Улучшения приобретаются за гайки между сменами.'] ];
 function nextStep(j:Job):Station|'send'|null {
   switch(j.phase){case 'draft':return 'assembly';case 'qa-ready':return 'qa';case 'checked':return 'pack';case 'packed':return 'send';default:return null;}
 }
-function toggleLabel(title:string,flag:boolean){return `${title} · ${flag?'Да':'Нет'}`;}
 const active=(s:FactoryState)=>s.jobs.filter(j=>['assembling','checking','packing'].includes(j.phase)).length;
 
-function FactoryScene({state, motion, low}:{state:FactoryState|null;motion:boolean;low:boolean}) {
+function FactoryScene({state, motion, quality}:{state:FactoryState|null;motion:boolean;quality:ChristmasGameProps['settings']['quality']}) {
+  const low=quality==='low';
   const running=state?.status==='playing'&&active(state)>0;
   return <div className="xf-scene" data-moving={motion&&running} data-low={low} aria-hidden="true">
-    <GameArt name="factory-floor" eager className="xf-scene-floor"/>
+    <Scene3D location="factory" motion={motion} quality={quality}/>
     <div className="xf-garland"><i/><i/><i/><i/><i/><i/><i/></div>
     <div className="xf-transport" data-running={running} style={{animationDuration:`${(state?.upgrades.layout??0)>0?2.4:3.6}s`}}>
       <GameArt name="gift" className="xf-parcel xf-parcel-a"/><GameArt name="gift" className="xf-parcel xf-parcel-b"/>
@@ -47,8 +51,11 @@ export default function DesignFactory({ progress, settings, paused, draft, saveD
   const [role,setRole]=useState<Capability|''>('');
   const [query,setQuery]=useState('');
   const [notice,setNotice]=useState('');
-  const [tab,setTab]=useState<'brief'|'library'|'properties'>('brief');
-  const [shop,setShop]=useState(false);
+  const [tab,setTab]=useState<WorkTab>('brief');
+  const [lobby,setLobby]=useState<'stages'|'shop'|'help'>('stages');
+  const [page,setPage]=useState(0);
+  const [short,setShort]=useState(false);
+  const [compact,setCompact]=useState(false);
   const [confirm,setConfirm]=useState(false);
   const gameRef=useRef<HTMLElement>(null);
   const workTitle=useRef<HTMLHeadingElement>(null);
@@ -65,6 +72,13 @@ export default function DesignFactory({ progress, settings, paused, draft, saveD
   const inMotion=settings.motion;
   const playing=state?.status==='playing'&&!paused;
   const finishing=state?.status==='done';
+
+  useEffect(()=>{
+    const el=gameRef.current;if(!el||typeof ResizeObserver==='undefined')return;
+    const measure=()=>{setShort(el.clientHeight<400);setCompact(el.clientWidth<600);};
+    measure(); const obs=new ResizeObserver(measure);obs.observe(el);return ()=>obs.disconnect();
+  },[]);
+  const switchTab=(next:WorkTab)=>{setTab(next);setPage(0);};
 
   function apply(action: Action) {
     const current=stateRef.current;
@@ -118,7 +132,7 @@ export default function DesignFactory({ progress, settings, paused, draft, saveD
   function start(index:number) {
     if(!unlocked(index))return;
     const n=createFactory(index,progress.upgrades.factory);
-    setChosen(index);setSelected('');setRole('');setQuery('');setCategory('all');setShop(false);setConfirm(false);
+    setChosen(index);setSelected('');setRole('');setQuery('');setCategory('all');setLobby('stages');setConfirm(false);switchTab('brief');
     stateRef.current=n;setState(n);saveDraft(n);sound('confirm');
     requestAnimationFrame(()=>workTitle.current?.focus({preventScroll:true}));
   }
@@ -132,7 +146,7 @@ export default function DesignFactory({ progress, settings, paused, draft, saveD
     if(state?.status==='done'){stateRef.current=null;setState(null);saveDraft(null);}
     setChosen(index);sound('select');
   }
-  function chooseOrder(id:string){setSelected(id);setCategory('all');setRole('');setQuery('');setTab('brief');sound('select');}
+  function chooseOrder(id:string){setSelected(id);setCategory('all');setRole('');setQuery('');switchTab('brief');sound('select');}
   function step(j:Job) {
     const s=nextStep(j);
     if(s==='send')apply({type:'send',job:j.id});
@@ -151,148 +165,200 @@ export default function DesignFactory({ progress, settings, paused, draft, saveD
     if(id)apply({type:'add',job:job.id,part:id});
   }
   const filters=catalogue.filter(c=>(category==='all'||category===c.category)&&(!role||c.includes.includes(role))&&(!query||c.label.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru').trim())));
-  const status=state?.status, ready=!status||finishing;
+  const status=state?.status;
   const maxSlots=state?slotsFor(state.stage,state.upgrades.belt??0):1;
-  const nextIncident=state&&shifts[state.stage].events[state.incident];
-  const showWarning=Boolean(state&&nextIncident&&nextIncident.at-state.now<=6&&nextIncident.at-state.now>0);
+  const pendingIncident=state&&shifts[state.stage].events[state.incident];
+  const warning=Boolean(state&&pendingIncident&&pendingIncident.at-state.now<=6&&pendingIncident.at-state.now>0);
+  const showingResult=finishing&&lobby==='stages'&&Boolean(state);
+  const stepKey=job&&nextStep(job);
+  const notReady=job&&(!job.items.length&&job.phase==='draft'||job.phase==='qa-ready'&&Boolean(state&&state.now<state.outageUntil)||stepKey!=='send'&&Boolean(state&&active(state)>=maxSlots));
+  const slices={queue:short?1:compact?2:5,brief:short?2:compact?4:8,library:short?2:compact?4:6,layout:short?1:compact?3:6,properties:short?2:compact?3:8,qa:short?1:compact?2:4};
+  function paginate<T,>(items:readonly T[],size:number) {
+    const pages=Math.max(1,Math.ceil(items.length/size)), current=Math.min(pages-1,page);
+    return { rows:items.slice(current*size,(current+1)*size),
+      controls:pages>1&&<div className="xf-pagination" aria-label="Страницы">
+        <GameButton aria-label="Предыдущая страница" disabled={current===0} onClick={()=>setPage(current-1)}>←</GameButton>
+        <span aria-live="polite">{current+1} / {pages}</span>
+        <GameButton aria-label="Следующая страница" disabled={current===pages-1} onClick={()=>setPage(current+1)}>→</GameButton>
+      </div>};
+  }
+  const goLobby=(value:typeof lobby)=>{setLobby(value);setPage(0);};
+  const itemCount=job?.items.length??0;
 
-  return <section className="xf-factory" ref={gameRef} onKeyDown={keyboard} data-phase={status??'lobby'} data-motion={inMotion}>
-    {ready&&<FactoryScene state={state} motion={inMotion} low={settings.quality==='low'}/>}
-    {ready&&<Panel className="xf-selector" kicker="ЦЕХ · ПРОИЗВОДСТВО ПОДАРКОВ" title="Смены фабрики">
-      <div className="xf-shift-list" aria-label="Выбор смены">
-        {shifts.map((shift,i)=><GameButton key={shift.title} aria-pressed={i===chosen} disabled={!unlocked(i)} onClick={()=>shiftChoice(i)}>
-          <span className="x-kicker">{String(i+1).padStart(2,'0')} · {clock(shift.seconds)}</span><b>{shift.title}</b><Stars count={progress.marks.factory[i]?.stars??0}/>
-        </GameButton>)}
-      </div>
-      {!state&&<div className="xf-shift-intro"><div><h3>{cfg.title}</h3><p>{cfg.brief} Всего заказов: {cfg.orderIDs.length}.</p>
-        <p>Пороги: {cfg.thresholds.join(' / ')} очков. {starsLabel} Лимит просрочек: {cfg.goldMisses}.</p></div>
-        <GameButton primary onClick={()=>start(chosen)}>Начать смену</GameButton></div>}
-      <details className="xf-help"><summary>Управление и правила QA</summary><p>Откройте бриф, добавьте детали кликом или перетащите их. Соберите нужные состояния, выставьте свойства, затем передайте заказ через сборку, QA и упаковку. Пока станция занята, переключайтесь на другой бриф. Ошибки QA не отменяют заказ, но время идёт. В игре клавиши 1–5 выбирают заказы, E запускает текущий этап, P ставит смену на паузу.</p></details>
-    </Panel>}
-
-    {ready&&<Panel className="xf-shop" kicker={progress.gears+' ГАЕК В КОШЕЛЬКЕ'} title="Улучшения фабрики">
-      <GameButton aria-expanded={shop} onClick={()=>setShop(x=>!x)}>{shop?'Скрыть станки':'Показать станки'}</GameButton>
-      <p className="xf-shop-notice" role="status">{notice}</p>
-      {shop&&<div className="xf-upgrade-grid">{(Object.keys(upgrades) as Upgrade[]).map(key=>{
-        const level=progress.upgrades.factory[key]??0, cost=prices[level];
-        return <article key={key}><h3>{upgrades[key].title}</h3><p>{upgrades[key].detail}</p>
-          <Meter label="Уровень" value={level} max={3}/>
-          <GameButton disabled={level>=3||progress.gears<cost} onClick={()=>{
-            if(buy(key)){sound('purchase');setNotice(upgrades[key].title+': уровень '+(level+1)+'.');}
-          }}>{level>=3?'Улучшено до максимума':'Улучшить · '+cost+' гаек'}</GameButton>
-        </article>;
-      })}</div>}
-    </Panel>}
-
-    {finishing&&state&&<ResultPanel title={stars?'Смена завершена':'Смену не удалось закрыть'} stars={stars} retry={()=>start(state.stage)}
-      next={stars&&state.stage<9?()=>start(state.stage+1):undefined}>
-      <p>Очки: {state.score}. Отправлено: {state.sent}/{state.jobs.length}. Просрочено: {state.misses}.</p>
-      <p>Среднее качество: {state.sent?Math.round(state.quality*100/state.sent):0}%. Рекорд серии: {state.peakCombo}. Гайки: +{state.gears}.</p>
-      <p>{starsLabel} Ваш порог: {shifts[state.stage].thresholds.join(' / ')}.</p>
-    </ResultPanel>}
-
-    {state&&!finishing&&<>
-      <div className="xf-hud" aria-label="Состояние смены">
+  return <section className="xf-factory" ref={gameRef} onKeyDown={keyboard} data-phase={status??'lobby'} data-motion={inMotion} data-short={short}>
+    <FactoryScene state={state} motion={inMotion&&!paused} quality={settings.quality}/>
+    <div className="xf-shade" aria-hidden="true"/>
+    <header className="xf-head">
+      <div className="xf-masthead"><span className="x-kicker">ПРОИЗВОДСТВО / 03</span><strong>Design<br/>Factory</strong></div>
+      {state&&!finishing ? <div className="xf-hud" aria-label="Состояние смены">
         <h2 tabIndex={-1} ref={workTitle} className="xf-sr">{cfg.title}</h2>
-        <div><small>СМЕНА</small><strong data-urgent={cfg.seconds-state.now<25}>{clock(cfg.seconds-state.now)}</strong></div>
+        <div><small>ВРЕМЯ</small><strong data-urgent={cfg.seconds-state.now<25}>{clock(cfg.seconds-state.now)}</strong></div>
         <div><small>ОЧКИ</small><strong>{state.score}</strong></div><div><small>СЕРИЯ</small><strong>×{state.combo}</strong></div>
         <div><small>ЛЕНТЫ</small><strong>{active(state)}/{maxSlots}</strong></div>
-        <GameButton disabled={paused} onClick={()=>apply({type:state.status==='paused'?'resume':'pause'})}>{state.status==='paused'?'Продолжить':'Пауза'}</GameButton>
-      </div>
-      {showWarning&&<p className="xf-warning" role="status">Через {clock(nextIncident!.at-state.now)} ожидается изменение в работе цеха. У завершённых заказов правок не будет.</p>}
-      {state.status==='paused'?<Panel title="Лента на паузе"><p>Таймер и работа станций остановлены. Незавершённые сборки сохранены.</p>
-        <div className="x-actions"><GameButton primary disabled={paused} onClick={()=>apply({type:'resume'})}>Продолжить смену</GameButton><GameButton onClick={()=>setConfirm(c=>!c)}>Закончить без результата</GameButton></div>
-        {confirm&&<div className="xf-confirm" role="alert"><p>Очки и заработанные в этой попытке гайки не сохранятся. Завершить?</p><GameButton onClick={abort}>Да, закончить</GameButton></div>}
-      </Panel>:<>
-      <div className="xf-queue" aria-label="Лента заказов">
-        {accessibleJobs.map((j,i)=>{
-          const o=configFor(j), urgent=j.due-state.now<17;
-          return <GameButton key={j.id} aria-pressed={job?.id===j.id} onClick={()=>chooseOrder(j.id)} className="xf-ticket">
-            <span className="x-kicker">{i+1} · {j.id}{o.priority?' · Срочно':''}</span><b>{o.title}</b>
-            <span data-urgent={urgent}>{clock(j.due-state.now)} · {phases[j.phase]}</span>
-          </GameButton>;
-        })}
-        {!accessibleJobs.length&&<p>Конвейер свободен. Следующие брифы уже в пути: {clock((state.jobs.find(j=>j.at>state.now)?.at??state.now)-state.now)}.</p>}
-      </div>
-      <div className="xf-control-row">
-        <span>Гайки за смену: <strong>{state.gears}</strong> · Отправлено: {state.sent}/{state.jobs.length}</span>
-        {(state.upgrades.coffee??0)>0&&<GameButton disabled={state.usedCoffee||paused} onClick={()=>apply({type:'coffee'})}>{state.usedCoffee?(state.now<state.coffeeUntil?'Кофе · '+clock(state.coffeeUntil-state.now):'Кофе использован'):'Налить кофе'}</GameButton>}
-      </div>
-      {job&&order&&<>
-      <nav className="xf-mobile-tabs" aria-label="Рабочие станции">
-        {(['brief','library','properties'] as const).map((t,i)=><GameButton key={t} aria-pressed={t===tab} onClick={()=>setTab(t)}>{['Бриф и макет','Детали','Свойства и QA'][i]}</GameButton>)}
-      </nav>
-      <div className="xf-workspace" data-tab={tab}>
-        <Panel className="xf-library" kicker="01 / ДЕТАЛИ" title="Библиотека">
-          <label className="xf-search"><span>Найти компонент</span><input value={query} onChange={e=>setQuery(e.currentTarget.value)} placeholder="Например, кнопка" type="search"/></label>
-          <div className="xf-filter"><GameButton aria-pressed={category==='all'} onClick={()=>setCategory('all')}>Все</GameButton>
-            {(Object.keys(categories) as Category[]).map(k=><GameButton key={k} aria-pressed={category===k} onClick={()=>setCategory(k)}>{categories[k]}</GameButton>)}</div>
-          {role&&<GameButton className="xf-active-role" onClick={()=>setRole('')}>Сбросить: {capTitles[role]}</GameButton>}
-          <div className="xf-components">
-            {filters.map(c=>{
-              const locked=(c.system??0)>(state.upgrades.system??0);
-              return <GameButton key={c.id} draggable={craft&&!locked} disabled={!craft||locked} title={locked?'Нужна Design System уровня '+c.system:c.includes.map(k=>capTitles[k]).join(', ')}
-                onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('pait-factory/component',c.id);}}
-                onClick={()=>apply({type:'add',job:job.id,part:c.id})}>
-                <span>{c.label}</span><small>{locked?'Design System '+c.system:c.includes.map(k=>capTitles[k]).join(' · ')}</small>
-              </GameButton>;
-            })}
-            {!filters.length&&<p>Ничего не найдено. Измените поиск.</p>}
-          </div>
-          <GameButton className="xf-back-tab" onClick={()=>setTab('brief')}>Посмотреть макет ({job.items.length})</GameButton>
-        </Panel>
+        <GameButton aria-label={status==='paused'?'Продолжить смену из HUD':'Пауза'} disabled={paused} onClick={()=>apply({type:status==='paused'?'resume':'pause'})}>{status==='paused'?'▶':'Ⅱ'}</GameButton>
+      </div> : <div className="xf-wallet"><small>ГАЙКИ</small><strong>{progress.gears}</strong></div>}
+    </header>
 
-        <Panel className="xf-assembly" kicker={'02 / '+job.id+' · '+orderPoints[order.difficulty]+' БАЗОВЫХ ОЧКОВ'} title={order.title}>
-          <p>{order.story}</p>
-          <div className="xf-requirements" aria-label="Требования брифа">
-            {order.required.map(cap=><GameButton key={cap} aria-pressed={role===cap} onClick={()=>{setRole(role===cap?'':cap);setCategory('all');setQuery('');setTab('library');}}>{capTitles[cap]}</GameButton>)}
-          </div>
-          <p className="xf-spec">Макет: {job.revisedLayout||order.layout==='stack'?'вертикально':'две колонки'} · отступ {job.revisedSpacing??order.spacing} px{order.mobile?' · адаптив':''}{order.accessible?' · доступность':''}{job.extraHover?' · Hover':''}{job.needRelink?' · восстановить связи':''}</p>
-          <div className="xf-layout" data-layout={job.layout} data-mobile={job.mobile} data-strong={job.strong}
-            style={{gap:job.spacing}} onDragOver={e=>{if(craft)e.preventDefault();}} onDrop={transfer} aria-label="Собранный макет">
-            {!job.items.length&&<p>Соберите макет из библиотеки. Нажмите на требование, чтобы увидеть подходящие детали.</p>}
-            {job.items.map((id,i)=><div className="xf-piece" key={id+'-'+i} data-category={componentById[id].category}>
-              <span className="xf-piece-label">{componentById[id].label}</span>
-              <div>{([-1,1] as const).map(delta=><GameButton key={delta} aria-label={(delta<0?'Выше: ':'Ниже: ')+componentById[id].label}
-                disabled={!craft||(delta<0?i===0:i===job.items.length-1)} onClick={()=>apply({type:'move',job:job.id,index:i,delta})}>{delta<0?'↑':'↓'}</GameButton>)}
-                <GameButton aria-label={'Удалить: '+componentById[id].label} disabled={!craft} onClick={()=>apply({type:'remove',job:job.id,index:i})}>×</GameButton>
-              </div>
-            </div>)}
-          </div>
-          <GameButton className="xf-back-tab" onClick={()=>setTab('properties')}>Свойства и проверка →</GameButton>
-        </Panel>
+    <div className="xf-floating" aria-live="polite">
+      {warning ? <span>Меняется работа цеха · {clock(pendingIncident!.at-state!.now)}</span> :
+        playing&&state&&active(state)>0&&<span>Лента работает · {active(state)} / {maxSlots}</span>}
+    </div>
 
-        <Panel className="xf-properties" kicker="03 / QA → УПАКОВКА" title="Свойства">
-          <fieldset disabled={!craft}>
-            <legend>Компоновка макета</legend>
-            <label>Колонки<select value={job.layout} onChange={e=>apply({type:'set',job:job.id,key:'layout',value:e.currentTarget.value})}>
-              <option value="stack">Вертикально</option><option value="split">Две колонки</option></select></label>
-            <label>Отступ<select value={job.spacing} onChange={e=>apply({type:'set',job:job.id,key:'spacing',value:Number(e.currentTarget.value)})}>{[8,16,24].map(v=><option key={v} value={v}>{v} px</option>)}</select></label>
-            {([['mobile','Адаптив'],['labels','Подписи'],['strong','Высокий контраст'],['focus','Видимый фокус'],['hover','Состояние Hover'],['linked','Связи компонентов']] as const).map(([key,title])=>
-              <label className="xf-check" key={key}><input type="checkbox" checked={job[key]} aria-label={title} onChange={e=>apply({type:'set',job:job.id,key,value:e.currentTarget.checked})}/>{toggleLabel(title,job[key])}</label>)}
-          </fieldset>
-          <div className="xf-qa" data-phase={job.phase} aria-label="Результат проверки"><b>{phases[job.phase]} {job.work>0&&'· '+clock(job.work)}</b>
-            {job.errors.length>0&&<ul className="xf-errors">{job.errors.map(x=><li key={x}>{x}</li>)}</ul>}
-            {job.notes.length>0&&<ul>{job.notes.map(x=><li key={x}>{x}</li>)}</ul>}
-            {job.quality>0&&<p>Качество: {Math.round(job.quality*100)}%</p>}</div>
-          {nextStep(job)&&<GameButton className="xf-next-step" primary disabled={paused||(!job.items.length&&job.phase==='draft')||
-              (job.phase==='qa-ready'&&state.now<state.outageUntil)||(nextStep(job)!=='send'&&active(state)>=maxSlots)} onClick={()=>step(job)}>
-            {({assembly:'Запустить сборку',qa:'Проверить QA',pack:'Упаковать подарок',send:'Передать в разработку'})[nextStep(job)!]}</GameButton>}
-          {(job.phase==='checked'||job.phase==='qa-ready')&&<GameButton className="xf-edit" onClick={()=>apply({type:'edit',job:job.id})}>Вернуть в редактор</GameButton>}
-          <GameButton className="xf-back-tab" onClick={()=>setTab('brief')}>К макету</GameButton>
-        </Panel>
-      </div>
-      </>}
-      <div className="xf-pipeline" aria-label="Состояние станций">
-        {(['assembling','checking','packing','packed'] as const).map((phase,i)=>{
-          const station=state.jobs.filter(j=>j.phase===phase);
-          return <div key={phase} data-active={station.length>0} data-outage={phase==='checking'&&state.now<state.outageUntil}><span className="x-kicker">0{i+1}</span><strong>{['Сборка','Проверка','Упаковка','Разработка'][i]}</strong>
-            <span>{phase==='checking'&&state.now<state.outageUntil?'Ремонт · '+clock(state.outageUntil-state.now):station.length?station.map(j=>j.id).join(', '):'Свободно'}</span></div>;
-        })}
-      </div>
-      <FactoryScene state={state} motion={inMotion&&!paused} low={settings.quality==='low'}/>
-      <Panel className="xf-log" title="Журнал смены"><p aria-live="polite">{state.log[0]}</p>{state.log.length>1&&<details><summary>Предыдущие события</summary><ul>{state.log.slice(1).map((line,i)=><li key={i}>{line}</li>)}</ul></details>}</Panel>
+    <div className="xf-dock">
+    {(!state||finishing)&&<>
+      {showingResult&&state ? <div className="xf-pane xf-result x-result">
+        <div className="xf-caption">ТАБЕЛЬ / СМЕНА {state.stage+1}</div>
+        <div className="xf-result-head"><h2>{stars?'Смена завершена':'Смену не удалось закрыть'}</h2><Stars count={stars}/></div>
+        <div className="xf-stats"><span>Очки <b>{state.score}</b></span><span>Гайки <b>+{state.gears}</b></span><span>Отправлено <b>{state.sent}/{state.jobs.length}</b></span><span>Качество <b>{state.sent?Math.round(state.quality*100/state.sent):0}%</b></span></div>
+        <p>Просрочки: {state.misses} · Лучшая серия: {state.peakCombo}</p>
+        <div className="xf-actions">
+          <GameButton primary onClick={()=>start(stars&&state.stage<9?state.stage+1:state.stage)}>{stars&&state.stage<9?'Следующий этап':'Повторить смену'}</GameButton>
+          {stars>0&&state.stage<9&&<GameButton onClick={()=>start(state.stage)}>Повторить</GameButton>}
+          <GameButton onClick={()=>goLobby('shop')}>Улучшения</GameButton>
+          <GameButton onClick={()=>{shiftChoice(state.stage);goLobby('stages');}}>Смены</GameButton>
+        </div>
+      </div>:<>
+        <nav className="xf-tabs xf-lobby-tabs" aria-label="Меню цеха">
+          {(['stages','shop','help'] as const).map((view,i)=><GameButton key={view} aria-pressed={lobby===view} onClick={()=>goLobby(view)}>{['Смены','Станки','Справка'][i]}</GameButton>)}
+        </nav>
+        {lobby==='stages'&&<div className="xf-pane">
+          <div className="xf-caption">ГРАФИК / {String(chosen+1).padStart(2,'0')} ИЗ 10</div>
+          <div className="xf-step-control">
+            <GameButton aria-label="Предыдущая смена" disabled={chosen===0} onClick={()=>setChosen(n=>n-1)}>←</GameButton>
+            <div><h2>{cfg.title}</h2><p>{clock(cfg.seconds)} · {cfg.orderIDs.length} заказов · {unlocked(chosen)?'Доступна':'Откроется после предыдущей'}</p></div>
+            <GameButton aria-label="Следующая смена" disabled={chosen===9} onClick={()=>setChosen(n=>n+1)}>→</GameButton>
+          </div>
+          {!short&&<p>{cfg.brief}</p>}
+          <p>Цели: {cfg.thresholds.join(' / ')} · Просрочки для золота: ≤{cfg.goldMisses}</p>
+          <div className="xf-actions"><GameButton primary disabled={!unlocked(chosen)} onClick={()=>start(chosen)}>Начать смену</GameButton><Stars count={progress.marks.factory[chosen]?.stars??0}/></div>
+        </div>}
+        {lobby==='shop'&&(()=> {
+          const tools=Object.keys(upgrades) as Upgrade[], index=Math.min(page,tools.length-1), key=tools[index], data=upgrades[key];
+          const level=progress.upgrades.factory[key]??0, cost=prices[level];
+          return <div className="xf-pane xf-shop" aria-label="Улучшения фабрики">
+            <div className="xf-caption">{progress.gears} ГАЕК В КОШЕЛЬКЕ · СТАНОК {index+1}/{tools.length}</div>
+            <div className="xf-step-control"><GameButton aria-label="Предыдущее улучшение" disabled={!index} onClick={()=>setPage(index-1)}>←</GameButton>
+              <div><h2>{data.title}</h2><p>{data.detail}</p></div>
+              <GameButton aria-label="Следующее улучшение" disabled={index===tools.length-1} onClick={()=>setPage(index+1)}>→</GameButton></div>
+            <div className="xf-actions"><GameButton primary disabled={level>=3||progress.gears<cost} onClick={()=>{if(buy(key)){sound('purchase');setNotice(data.title+': уровень '+(level+1)+'.');}}}>{level>=3?'Улучшено до максимума':'Улучшить · '+cost+' гаек'}</GameButton><span>Уровень {level} / 3</span></div>
+            <p className="xf-shop-notice" role="status">{notice}</p>
+            {finishing&&<GameButton onClick={()=>goLobby('stages')}>Итоги смены</GameButton>}
+          </div>;
+        })()}
+        {lobby==='help'&&(()=>{const info=paginate(HELP,1);const item=info.rows[0];return <div className="xf-pane">
+          <h2>{item[0]}</h2><p>{item[1]}</p>{info.controls}</div>;})()}
       </>}
     </>}
+
+    {state&&!finishing&&(
+      status==='paused' ? <div className="xf-pane">
+        <div className="xf-caption">СМЕНА / СОХРАНЕНА</div><h2>Лента на паузе</h2>
+        <p>{confirm?'Очки и гайки этой попытки не сохранятся.':'Время остановлено. Все заказы и макеты на месте.'}</p>
+        <div className="xf-actions">
+          {confirm?<><GameButton onClick={()=>setConfirm(false)}>Отмена</GameButton><GameButton primary onClick={abort}>Да, закончить</GameButton></>:
+            <><GameButton primary disabled={paused} onClick={()=>apply({type:'resume'})}>Продолжить смену</GameButton><GameButton onClick={()=>setConfirm(true)}>Закончить без результата</GameButton></>}
+        </div>
+      </div>
+      : <>
+        <nav className="xf-tabs xf-work-tabs" aria-label="Рабочие станции">
+          {(Object.keys(tabNames) as WorkTab[]).map(t=><GameButton key={t} aria-pressed={t===tab} disabled={!job&&t!=='queue'} onClick={()=>switchTab(t)}>{tabNames[t]}</GameButton>)}
+        </nav>
+        {(!job||tab==='queue')&&(()=>{
+          const view=paginate(accessibleJobs,slices.queue);
+          return <div className="xf-pane xf-queue-pane"><div className="xf-caption">ЛЕНТА / {state.sent} ИЗ {state.jobs.length} ОТПРАВЛЕНО</div>
+            {accessibleJobs.length?<><div className="xf-queue" aria-label="Лента заказов">
+              {view.rows.map(j=><GameButton key={j.id} className="xf-ticket" onClick={()=>chooseOrder(j.id)} aria-pressed={job?.id===j.id}>
+                <span>{j.id}{configFor(j).priority?' · СРОЧНО':''}</span><b>{configFor(j).title}</b><small>{clock(j.due-state.now)} · {phases[j.phase]}</small>
+              </GameButton>)}</div>{view.controls}</>:<p>Конвейер свободен. Новый бриф через {clock((state.jobs.find(j=>j.at>state.now)?.at??state.now)-state.now)}.</p>}
+            {(state.upgrades.coffee??0)>0&&<GameButton disabled={state.usedCoffee||paused} onClick={()=>apply({type:'coffee'})}>{state.usedCoffee?'Кофе использован':'Налить кофе'}</GameButton>}
+          </div>;
+        })()}
+        {job&&order&&tab==='brief'&&(()=>{
+          const view=paginate(order.required,slices.brief);
+          return <div className="xf-pane xf-assembly">
+            <div className="xf-caption">{job.id} / {orderPoints[order.difficulty]} ОЧКОВ · {clock(job.due-state.now)} ДО СРОКА</div>
+            <h2>{order.title}</h2>
+            {!short&&<p>{order.story}</p>}
+            <div className="xf-requirements" aria-label="Требования брифа">{view.rows.map(cap=>
+              <GameButton key={cap} aria-label={'Детали: '+capTitles[cap]} onClick={()=>{setRole(cap);setCategory('all');setQuery('');switchTab('library');}}>{capTitles[cap]}</GameButton>)}
+            </div>{view.controls}
+            <p className="xf-spec">{job.revisedLayout||order.layout==='stack'?'Вертикально':'Две колонки'} · {job.revisedSpacing??order.spacing} px{order.mobile?' · адаптив':''}{order.accessible?' · доступность':''}{job.extraHover?' · Hover':''}{job.needRelink?' · восстановить связи':''}</p>
+          </div>;
+        })()}
+        {job&&tab==='library'&&(()=>{
+          const view=paginate(filters,slices.library);
+          return <div className="xf-pane xf-library">
+            <div className="xf-toolbar">
+              <input aria-label="Найти компонент" value={query} onChange={e=>{setQuery(e.currentTarget.value);setPage(0);}} placeholder="Найти компонент" type="search" maxLength={70}/>
+              <select aria-label="Категория компонентов" value={category} onChange={e=>{setCategory(e.currentTarget.value as Category|'all');setPage(0);}}>
+                <option value="all">Все детали</option>{(Object.keys(categories) as Category[]).map(k=><option key={k} value={k}>{categories[k]}</option>)}
+              </select>
+            </div>
+            {role&&<GameButton className="xf-active-role" onClick={()=>{setRole('');setPage(0);}}>Сбросить: {capTitles[role]}</GameButton>}
+            <div className="xf-components">
+              {view.rows.map(c=>{
+                const locked=(c.system??0)>(state.upgrades.system??0);
+                return <GameButton key={c.id} draggable={craft&&!locked} disabled={!craft||locked}
+                  title={locked?'Нужна Design System уровня '+c.system:c.includes.map(k=>capTitles[k]).join(', ')}
+                  onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('pait-factory/component',c.id);}}
+                  onClick={()=>apply({type:'add',job:job.id,part:c.id})}>
+                    <span>{c.label}</span>{!short&&<small>{locked?'Требуется DS '+c.system:c.includes.map(k=>capTitles[k]).join(' · ')}</small>}
+                  </GameButton>;
+              })}
+              {!view.rows.length&&<p>Ничего не найдено.</p>}
+            </div>
+            {view.controls}
+            <div className="xf-drop" onDragOver={e=>{if(craft)e.preventDefault();}} onDrop={transfer}>
+              <GameButton onClick={()=>switchTab('layout')}>Макет · {itemCount}/10 деталей</GameButton><span>Перетащите сюда или нажмите на деталь.</span>
+            </div>
+          </div>;
+        })()}
+        {job&&tab==='layout'&&(()=>{
+          const view=paginate(job.items.map((id,i)=>({id,i})),slices.layout);
+          return <div className="xf-pane">
+            <div className="xf-caption">МАКЕТ / {itemCount} ИЗ 10 ДЕТАЛЕЙ · {job.spacing} PX</div>
+            <div className="xf-layout" data-layout={job.layout} data-mobile={job.mobile} data-strong={job.strong}
+              onDragOver={e=>{if(craft)e.preventDefault();}} onDrop={transfer} aria-label="Собранный макет">
+              {!view.rows.length&&<p>Пока пусто. Добавьте первую деталь в библиотеке.</p>}
+              {view.rows.map(({id,i})=><div className="xf-piece" key={id+'-'+i} data-category={componentById[id].category}>
+                <strong>{i+1} · {componentById[id].label}</strong>
+                <div>{([-1,1] as const).map(delta=><GameButton key={delta} aria-label={(delta<0?'Выше: ':'Ниже: ')+componentById[id].label}
+                  disabled={!craft||(delta<0?i===0:i===job.items.length-1)} onClick={()=>apply({type:'move',job:job.id,index:i,delta})}>{delta<0?'↑':'↓'}</GameButton>)}
+                  <GameButton aria-label={'Удалить: '+componentById[id].label} disabled={!craft} onClick={()=>apply({type:'remove',job:job.id,index:i})}>×</GameButton></div>
+              </div>)}
+            </div>{view.controls}
+          </div>;
+        })()}
+        {job&&tab==='properties'&&(()=>{
+          const flags=[['mobile','Адаптив'],['labels','Подписи'],['strong','Высокий контраст'],['focus','Видимый фокус'],['hover','Состояние Hover'],['linked','Связи компонентов']] as const;
+          const all = ['layout','spacing',...flags] as const;
+          const view=paginate(all,slices.properties);
+          return <div className="xf-pane xf-properties"><div className="xf-caption">СВОЙСТВА / {job.id}</div>
+            <fieldset disabled={!craft} aria-label="Свойства макета">
+              {view.rows.map(f=>f==='layout'?<label key={f}>Колонки<select aria-label="Колонки" value={job.layout} onChange={e=>apply({type:'set',job:job.id,key:'layout',value:e.currentTarget.value})}>
+                <option value="stack">Вертикально</option><option value="split">Две колонки</option></select></label>:
+              f==='spacing'?<label key={f}>Отступ<select aria-label="Отступ" value={job.spacing} onChange={e=>apply({type:'set',job:job.id,key:'spacing',value:Number(e.currentTarget.value)})}>{[8,16,24].map(v=><option key={v} value={v}>{v} px</option>)}</select></label>:
+              <label className="xf-check" key={f[0]}><input type="checkbox" checked={job[f[0]]} aria-label={f[1]} onChange={e=>apply({type:'set',job:job.id,key:f[0],value:e.currentTarget.checked})}/>{f[1]}</label>)}
+            </fieldset>{view.controls}
+          </div>;
+        })()}
+        {job&&tab==='qa'&&(()=>{
+          const view=paginate([...job.errors,...job.notes],slices.qa);
+          return <div className="xf-pane xf-qa">
+            <div className="xf-caption">QA / {job.id} · {phases[job.phase]} {job.work>0&&clock(job.work)}</div>
+            {job.quality>0&&<h2>Качество {Math.round(job.quality*100)}%</h2>}
+            {view.rows.length?<ul>{view.rows.map(message=><li key={message}>{message}</li>)}</ul>:
+              <p>{job.phase==='draft'?'Откройте макет, когда готовы к сборке.':job.phase==='packed'?'Подарок готов к передаче.':'Сборка → Проверка → Упаковка → Разработка'}</p>}{view.controls}
+            {(job.phase==='checked'||job.phase==='qa-ready')&&<GameButton onClick={()=>{apply({type:'edit',job:job.id});switchTab('layout');}}>Вернуть в редактор</GameButton>}
+          </div>;
+        })()}
+        {job&&<footer className="xf-action-bar">
+          <span>{job.id} · {phases[job.phase]} {job.work>0&&clock(job.work)}</span>
+          {stepKey&&<GameButton primary disabled={paused||Boolean(notReady)} onClick={()=>{step(job);switchTab(stepKey==='send'?'brief':'qa');}}>{actionLabels[stepKey]}</GameButton>}
+        </footer>}
+        <span className="xf-sr" role="status">{state.log[0]}</span>
+      </>
+    )}
+    </div>
   </section>;
 }

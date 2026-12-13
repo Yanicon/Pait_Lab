@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { GameArt, GameButton, Meter, Panel, ResultPanel, Stars } from '../kit';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { GameButton, Stars } from '../kit';
 import type { ChristmasGameProps } from '../contract';
 import { Railway, RailLegend } from './Scene';
 import { UX_LEVELS } from './levels';
@@ -12,7 +12,12 @@ type Tool = 'select'|'link'|'merge';
 type Draft = {stage:number;moves:Move[]};
 type Run={id:string;result:Simulation;stars:number;awards:string[];score:number};
 const uid=()=>globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2)+'-'+Date.now();
-const emptyMark={stars:0,score:0};
+const PAGES=['Пульт','Задача','Этапы','Отчёт'] as const;
+function Pages({items,label}:{items:ReactNode[];label:string}){
+ const [page,setPage]=useState(0),i=Math.min(page,items.length-1);
+ if(!items.length)return null;
+ return <div className="eux-pages" aria-label={label}>{items[i]}{items.length>1&&<div className="eux-pager"><GameButton aria-label={label+': назад'} disabled={!i} onClick={()=>setPage(i-1)}>←</GameButton><span aria-live="polite">{i+1} / {items.length}</span><GameButton aria-label={label+': дальше'} disabled={i+1===items.length} onClick={()=>setPage(i+1)}>→</GameButton></div>}</div>;
+}
 const pct=(value:number)=>value.toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
 const sec=(value:number|null)=>value===null?'нет завершений':value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
 function moveShape(t:unknown):t is Move {
@@ -41,6 +46,7 @@ export default function UXExpress(props:ChristmasGameProps){
   const marks=props.progress.marks.ux;
   const first=marks.findIndex(m=>!m.stars), highest=first<0?UX_LEVELS.length-1:first;
   const [state,setState]=useState(()=>readDraft(props.draft,highest));
+  const [dock,setDock]=useState(0),[editor,setEditor]=useState('line');
   const [tool,setTool]=useState<Tool>('select'), [selected,setSelected]=useState('start'), [origin,setOrigin]=useState('');
   const [role,setRole]=useState<Role|''>(''),[target,setTarget]=useState('');
   const [feedback,setFeedback]=useState<{tone:'error'|'success';text:string}|null>(null);
@@ -84,7 +90,7 @@ export default function UXExpress(props:ChristmasGameProps){
     if(!result||committed.current.has(result.id))return;
     committed.current.add(result.id);
     props.commit({runId:result.id,marks:[{stage,stars:result.stars,score:result.score}],award:result.awards});
-    props.sound(result.stars?'reward':'error');
+    props.sound(result.stars?'reward':'error');setDock(3);
   },[result,stage,props.commit,props.sound]);
 
   const modify=(m:Move) => {
@@ -109,7 +115,7 @@ export default function UXExpress(props:ChristmasGameProps){
   const choose=(value:Tool)=>{setTool(value);setOrigin('');setTarget('');setFeedback(null);};
   const go=(index:number)=>{
     if(index<0||index>=UX_LEVELS.length||index>highest||running)return;
-    const value={stage:index,moves:[]};setState(value);props.saveDraft(value);setRun(undefined);setFeedback(null);setSelected('start');setRole('');choose('select');
+    const value={stage:index,moves:[]};setState(value);props.saveDraft(value);setRun(undefined);setFeedback(null);setSelected('start');setRole('');setDock(0);setEditor('line');choose('select');
   };
   const undo=()=>{
     if(!moves.length||running)return;
@@ -126,113 +132,106 @@ export default function UXExpress(props:ChristmasGameProps){
     const score=Math.round(s.conversion*7+(s.average===null?0:Math.min(170,l.threshold[2]/Math.max(1,s.average)*100))+(stars?Math.max(0,120-spent*6):0));
     setClock(0);setHold(false);setRun({id:'ux-'+uid(),result:s,stars,awards:uxAwards(stage,stars,s,l.threshold[2]),score});
     setFeedback(null);setOrigin('');lastDelivery.current=0;lastSoundAt.current=0;
-    props.sound('train');
+    setDock(3);props.sound('train');
   };
   const submittedWin=result?.stars&&stage<UX_LEVELS.length-1;
   const hint = tool==='link'?(origin?'Выбери станцию назначения.':'Выбери станцию отправления.'):tool==='merge'?(origin?'Выбери следующую станцию на той же линии.':'Выбери первую станцию для объединения.'):'Выбери станцию или перетащи её к другой, чтобы проложить рельсы.';
   const playableRoleText=l.roles.map(r=>ROLE_LABEL[r]).join(', ');
   const metric=run?.result;
   const updateEdge=(edge:Track)=>modify({type:'unlink',edge});
+  const cancelReport=()=>{setRun(undefined);setClock(0);choose('select');setDock(0);};
+  const nodeOptions=graph.nodes.map(s=><option key={s.id} value={s.id}>{labelStation(s)}</option>);
+  const targets=graph.nodes.filter(s=>s.id!==node.id).map(s=><option key={s.id} value={s.id}>{labelStation(s)}</option>);
+  const outbound=graph.edges.filter(e=>e.from===node.id);
+  const dockTitle='eux-panel';
   return <section className="eux" aria-label="UX Express" onKeyDown={event=>{
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&moves.length&&!running){event.preventDefault();undo();}
   }}>
-    <Panel title={l.name} kicker={`СЕВЕРНЫЙ ВОКЗАЛ / ${String(stage+1).padStart(2,'0')} ИЗ 10`} className="eux-hero">
-      <div className="eux-brief"><div><p>{l.brief}</p><p className="eux-small">Аудитории: {playableRoleText}. Выборка: {l.population} пассажиров, seed {l.seed}.</p></div><GameArt name="train" className="eux-hero-train" eager/></div>
-      <nav className="eux-levels" aria-label="Уровни UX Express">
-        {UX_LEVELS.map((row,i)=><GameButton key={row.name} disabled={i>highest||running} aria-current={i===stage?'step':undefined} aria-label={`Уровень ${i+1}: ${row.name}${i>highest?', закрыт':''}`} onClick={()=>go(i)}>
-          <b>{i+1}</b><Stars count={(marks[i]??emptyMark).stars}/></GameButton>)}
-      </nav>
-      <div className="eux-metrics">
-        <Meter label="Бюджет правок" value={left} max={l.budget} valueLabel={left+' / '+l.budget+' ходов'} tone={left<=2?'warn':'normal'}/>
-        <div className="x-stat"><small>Целевая доставка</small><strong>{l.threshold[0]}% / {l.threshold[1]}%</strong></div>
-        <div className="x-stat"><small>Три звезды</small><strong>≤ {l.threshold[2]} с · ≤ {l.threshold[3]} ходов</strong></div>
-        <div className="x-stat"><small>{running?'Доставлено в ходе прогона':'Доставлено'}</small><strong>{run?(running?partial.delivered:metric!.delivered)+' / '+metric!.population:'—'}</strong></div>
-      </div>
-    </Panel>
-    <div className="eux-grid">
-      <Panel kicker="СЕТЬ СТАНЦИЙ" className="eux-field">
-        <div className="x-actions eux-toolbar" aria-label="Инструменты железной дороги">
-          <GameButton aria-pressed={tool==='select'} onClick={()=>choose('select')} disabled={running}>Осмотр</GameButton>
-          <GameButton aria-pressed={tool==='link'} onClick={()=>choose('link')} disabled={running}>Соединить · 1</GameButton>
-          <GameButton aria-pressed={tool==='merge'} onClick={()=>choose('merge')} disabled={running}>Объединить · 2</GameButton>
-          <GameButton disabled={!moves.length||running} onClick={undo}>Отменить</GameButton>
-          <GameButton disabled={!moves.length||running} onClick={reset}>Сбросить</GameButton>
-        </div>
-        <p className="eux-small eux-direction">{running?'Поезда двигаются по рассчитанным рейсам; счётчик станции — фактическая очередь.':hint}</p>
-        <Railway graph={graph} run={metric} t={clock} selected={node.id} origin={origin} onStation={selectStation}
-          editing={!running} motion={props.settings.motion&&!hold&&!props.paused} quality={props.settings.quality} buildPulse={buildPulse}
-          onDropStation={(from,to)=>modify(tool==='merge'?{type:'merge',from,to}:{type:'link',edge:{from,to,role:role||undefined}})}/>
-        {graph.nodes.length>6&&<p className="eux-mobile-pan eux-small">На узком экране проведи по карте влево, чтобы увидеть продолжение. Все станции есть и в списке.</p>}
-        {l.roles.length>1&&<RailLegend roles={l.roles}/>}
-        <div className="eux-run x-actions">
-          <GameButton primary onClick={launch} disabled={running}>Запустить симуляцию</GameButton>
-          {run&&<><GameButton onClick={()=>setHold(h=>!h)} disabled={!running}>{hold?'Продолжить поезд':'Пауза'}</GameButton>
-            <label>Темп <select aria-label="Темп просмотра" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>
-              {[1,4,8,16].map(k=><option key={k} value={k}>{k}×</option>)}</select></label>
-            <GameButton disabled={!running} onClick={()=>setClock(metric!.duration)}>К отчёту</GameButton></>}
-        </div>
-        {run&&<Meter label="Время воспроизведения" value={clock} max={metric!.duration||1} valueLabel={Math.floor(clock)+' с / '+Math.ceil(metric!.duration)+' с'}/>}
-        {running&&<p className="eux-small">Прибыли: {partial.arrived} · доставили: {partial.delivered} · отказались: {partial.failed}.</p>}
-        {validation.invalid.length>0&&<p className="x-feedback eux-notice" data-tone="error">Нет допустимого пути для: {validation.invalid.map(r=>ROLE_LABEL[r]).join(', ')}. Обязательные этапы должны быть пройдены в указанном порядке.</p>}
-        {feedback&&<p className="x-feedback eux-notice" data-tone={feedback.tone} role="status">{feedback.text}</p>}
-      </Panel>
-      <Panel title="Пульт проводника" kicker="ДИСПЕТЧЕРСКАЯ" className="eux-inspector">
-        <label>Станция <select aria-label="Выбрать станцию" value={node.id} onChange={e=>setSelected(e.target.value)}>
-          {graph.nodes.map(s=><option key={s.id} value={s.id}>{labelStation(s)}</option>)}</select></label>
-        <p className="eux-small"><b>{labelStation(node)}</b> · {node.kinds.map(k=>STATIONS[k].label).join(' → ')}</p>
-        <p className="eux-small">{isAnchor(node)?'Неизменяемая граница':lockReasons(l,node).length?'Обязательно: '+lockReasons(l,node).map(r=>ROLE_LABEL[r]).join(', '):'Необязательная станция'}</p>
-        <div className="eux-node-stats" aria-label="Базовые параметры станции"><span>{stats.capacity} окн.</span><span>{sec(stats.service)}</span><span>{pct(stats.risk*100)} риск</span></div>
-        {running&&<p className="eux-small">{metric?.waits.filter(w=>w.node===node.id&&w.start<=clock&&clock<w.end).length??0} пассажиров ждут сейчас</p>}
-        <details open><summary>Обязательные этапы</summary><ul className="eux-requirements">
-          {l.roles.map(r=><li key={r}><b>{ROLE_LABEL[r]}</b><span>{l.needs[r]?.map(k=>STATIONS[k].short).join(' → ')}</span></li>)}
-        </ul></details>
-        {!running&&<div className="eux-editor">
-          <div className="eux-pair">
-            <label>Из <select aria-label="Станция отправления" value={node.id} onChange={e=>setSelected(e.target.value)}>{graph.nodes.map(s=><option key={s.id} value={s.id}>{labelStation(s)}</option>)}</select></label>
-            <label>В <select aria-label="Станция назначения" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Выбери станцию</option>{graph.nodes.filter(s=>s.id!==node.id).map(s=><option key={s.id} value={s.id}>{labelStation(s)}</option>)}</select></label>
-          </div>
-          {l.roles.length>1&&<label>Ветка для <select aria-label="Аудитория ветки" value={role} onChange={e=>setRole(e.target.value as Role|'')}>
-            <option value="">Всех</option>{l.roles.map(r=><option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>}
-          <div className="x-actions">
-            <GameButton disabled={!target||left<1} onClick={()=>target&&modify({type:'link',edge:{from:node.id,to:target,role:role||undefined}})}>Добавить путь · 1</GameButton>
-            <GameButton disabled={!target||left<2} onClick={()=>target&&modify({type:'merge',from:node.id,to:target})}>Совместить · 2</GameButton>
-            <GameButton disabled={isAnchor(node)||Boolean(lockReasons(l,node).length)||left<1} onClick={()=>modify({type:'remove',id:node.id})}>Убрать станцию · 1</GameButton>
-          </div>
-          {graph.edges.some(e=>e.from===node.id)&&<details><summary>Исходящие рельсы</summary><ul className="eux-edges">
-            {graph.edges.filter(e=>e.from===node.id).map(edge=><li key={edge.to+'-'+edge.role}>
-              <span>{labelStation(graph.nodes.find(s=>s.id===edge.to)!)} · {edge.role?ROLE_LABEL[edge.role]:'для всех'}</span>
-              <GameButton disabled={left<1} onClick={()=>updateEdge(edge)} aria-label={'Убрать путь к '+labelStation(graph.nodes.find(s=>s.id===edge.to)!)+(edge.role?', '+ROLE_LABEL[edge.role]:'')}>Убрать · 1</GameButton>
-            </li>)}
-          </ul></details>}
-          {!!l.patterns.length&&<details open><summary>Инструменты станции</summary><ul className="eux-edges">
-            {l.patterns.map((pattern:Pattern)=><li key={pattern}><span><b>{PATTERNS[pattern].label}</b> {PATTERNS[pattern].description}</span>
-            <GameButton disabled={isAnchor(node)||node.patterns.includes(pattern)||left<2} onClick={()=>modify({type:'pattern',id:node.id,pattern})}>{node.patterns.includes(pattern)?'Установлено':'Добавить · 2'}</GameButton></li>)}
-          </ul></details>}
-        </div>}
-      </Panel>
+    <div className="eux-yard">
+      <Railway key={stage} graph={graph} run={metric} t={clock} selected={node.id} origin={origin} onStation={selectStation}
+        editing={!running} motion={props.settings.motion&&!hold&&!props.paused} quality={props.settings.quality} buildPulse={buildPulse}
+        onDropStation={(from,to)=>modify(tool==='merge'?{type:'merge',from,to}:{type:'link',edge:{from,to,role:role||undefined}})}/>
+      <div className="eux-plate"><span>02 / СЕВЕРНАЯ ЛИНИЯ</span><strong>{l.name}</strong><small>{stage+1} / 10 · {l.population} пассажиров</small></div>
+      {feedback&&<p className="eux-note eux-status" data-tone={feedback.tone} role="status">{feedback.text}</p>}
+      {!feedback&&dock===0&&editor==='line'&&!running&&<p className="eux-note eux-status eux-tool-hint">{hint}</p>}
     </div>
-    {result&&<ResultPanel title={result.stars?'Подарки доставлены':'Маршрут требует правок'} stars={result.stars} retry={()=>{setRun(undefined);setClock(0);choose('select');}}
-      next={submittedWin?()=>go(stage+1):undefined}>
-      <div className="eux-summary">
-        <div><b>Доставка</b><span>{pct(baseline.conversion)} → {pct(result.result.conversion)}</span></div>
-        <div><b>Среднее время</b><span>{sec(baseline.average)} → {sec(result.result.average)}</span></div>
-        <div><b>Ожидание на станции</b><span>{sec(baseline.averageWait)} → {sec(result.result.averageWait)}</span></div>
-        <div><b>Успехов / отказов</b><span>{result.result.delivered} / {result.result.population-result.result.delivered}</span></div>
+    <aside className="eux-dock" aria-label="Диспетчерский пульт">
+      <nav className="eux-tabs" aria-label="Диспетчерский пульт">
+        {PAGES.map((name,i)=><GameButton key={name} aria-current={dock===i?'true':undefined} aria-controls={dockTitle} onClick={()=>setDock(i)}>{name}</GameButton>)}
+      </nav>
+      <div className="eux-dock-content" id={dockTitle} aria-label={PAGES[dock]}>
+      {dock===0&&<>
+        <div className="eux-controls">
+          <label><span>Инструмент</span><select aria-label="Инструмент" disabled={running} value={tool} onChange={e=>choose(e.target.value as Tool)}><option value="select">Осмотр</option><option value="link">Соединить · 1</option><option value="merge">Объединить · 2</option></select></label>
+          <label><span>Раздел</span><select aria-label="Раздел пульта" value={editor} onChange={e=>setEditor(e.target.value)}><option value="line">Пути</option><option value="station">Станция</option><option value="patterns">Улучшения</option><option value="rails">Рельсы</option></select></label>
+        </div>
+        {editor==='line'&&<>
+          <div className="eux-controls">
+            <label><span>Из</span><select aria-label="Станция отправления" value={node.id} onChange={e=>setSelected(e.target.value)}>{nodeOptions}</select></label>
+            <label><span>В</span><select aria-label="Станция назначения" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Выбери станцию</option>{targets}</select></label>
+          </div>
+          <div className="eux-controls">
+            <GameButton disabled={running||!target||left<1} onClick={()=>target&&modify({type:'link',edge:{from:node.id,to:target,role:role||undefined}})}>Добавить путь · 1</GameButton>
+            <GameButton disabled={running||!target||left<2} onClick={()=>target&&modify({type:'merge',from:node.id,to:target})}>Совместить · 2</GameButton>
+          </div>
+          {l.roles.length>1&&<label className="eux-inline"><span>Ветка для</span><select aria-label="Аудитория ветки" value={role} onChange={e=>setRole(e.target.value as Role|'')}><option value="">Всех</option>{l.roles.map(r=><option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>}
+        </>}
+        {editor==='station'&&<>
+          <label className="eux-inline"><span>Станция</span><select aria-label="Выбрать станцию" value={node.id} onChange={e=>setSelected(e.target.value)}>{nodeOptions}</select></label>
+          <p className="eux-note"><b>{labelStation(node)}</b> · {isAnchor(node)?'граница маршрута':lockReasons(l,node).length?'обязательная станция':'необязательная станция'}</p>
+          <div className="eux-node-stats" aria-label="Базовые параметры станции"><span>{stats.capacity} окн.</span><span>{sec(stats.service)}</span><span>{pct(stats.risk*100)} риск</span></div>
+          {running?<p className="eux-note">Ждут сейчас: {metric?.waits.filter(w=>w.node===node.id&&w.start<=clock&&clock<w.end).length??0}</p>:
+            <GameButton disabled={isAnchor(node)||Boolean(lockReasons(l,node).length)||left<1} onClick={()=>modify({type:'remove',id:node.id})}>Убрать станцию · 1</GameButton>}
+        </>}
+        {editor==='patterns'&&<>
+          <label className="eux-inline"><span>Станция</span><select aria-label="Выбрать станцию" value={node.id} onChange={e=>setSelected(e.target.value)}>{nodeOptions}</select></label>
+          {l.patterns.length?<Pages key={stage+'-'+node.id} label="Улучшения" items={l.patterns.map((pattern:Pattern)=><div key={pattern} className="eux-entry">
+            <p className="eux-note"><b>{PATTERNS[pattern].label}</b> {PATTERNS[pattern].description}</p>
+            <GameButton disabled={running||isAnchor(node)||node.patterns.includes(pattern)||left<2} onClick={()=>modify({type:'pattern',id:node.id,pattern})}>{node.patterns.includes(pattern)?'Установлено':'Добавить · 2'}</GameButton>
+          </div>)}/>:<p className="eux-note">Улучшения появятся на следующих этапах.</p>}
+        </>}
+        {editor==='rails'&&<>
+          <label className="eux-inline"><span>Станция</span><select aria-label="Выбрать станцию" value={node.id} onChange={e=>setSelected(e.target.value)}>{nodeOptions}</select></label>
+          {outbound.length?<Pages key={node.id} label="Исходящие рельсы" items={outbound.map(edge=><div className="eux-entry" key={edge.to+'-'+edge.role}>
+            <p className="eux-note">→ {labelStation(graph.nodes.find(s=>s.id===edge.to)!)} · {edge.role?ROLE_LABEL[edge.role]:'для всех'}</p>
+            <GameButton disabled={running||left<1} onClick={()=>updateEdge(edge)} aria-label={'Убрать путь к '+labelStation(graph.nodes.find(s=>s.id===edge.to)!)+(edge.role?', '+ROLE_LABEL[edge.role]:'')}>Убрать · 1</GameButton>
+          </div>)}/>:<p className="eux-note">Отсюда нет рельсов.</p>}
+        </>}
+        
+      </>}
+      {dock===1&&<Pages key={stage} label="Карточка задания" items={[
+        <div className="eux-entry" key="brief"><b>{l.name}</b><p className="eux-note">{l.brief}</p><p className="eux-note">{l.population} пассажиров · {playableRoleText}</p></div>,
+        <div className="eux-entry" key="threshold"><b>Цели и бюджет</b><p className="eux-note">1 звезда: ≥ {l.threshold[0]}% доставок. 2 звезды: ≥ {l.threshold[1]}%. 3 звезды: также ≤ {l.threshold[2]} с и ≤ {l.threshold[3]} ходов.</p><p className="eux-note">Осталось {left} из {l.budget} ходов.</p></div>,
+        ...l.roles.map(r=><div className="eux-entry" key={r}><b>{ROLE_LABEL[r]}</b><p className="eux-note">Обязательные этапы: {l.needs[r]?.map(k=>STATIONS[k].short).join(' → ')}</p>{validation.invalid.includes(r)&&<p className="eux-note eux-status" data-tone="error">Нет допустимого пути. Проверь порядок станций.</p>}</div>),
+        <div className="eux-entry" key="legend"><RailLegend roles={l.roles}/></div>,
+        ...Object.values(PERSONAS).map(p=><div className="eux-entry" key={p.label}><b>{p.label}</b><p className="eux-note">Покидает станцию примерно через {p.patience} с ожидания. Пассажиры выбирают маршрут, ждут окно и повторяют действие после ошибки.</p></div>)
+      ]}/>}
+      {dock===2&&<><b>Маршрут {stage+1} из 10</b><nav className="eux-levels" aria-label="Уровни UX Express">
+        {UX_LEVELS.map((row,i)=><GameButton key={row.name} disabled={i>highest||running} aria-current={i===stage?'step':undefined} aria-label={'Уровень '+(i+1)+': '+row.name+(i>highest?', закрыт':'')} onClick={()=>go(i)}>
+          <b>{i+1}</b><Stars count={marks[i]?.stars??0}/></GameButton>)}
+      </nav><p className="eux-note">Новый этап открывается после первой звезды.</p></>}
+      {dock===3&&!run&&<p className="eux-note">Запусти рейс, чтобы увидеть движение поездов, очереди и доставку.</p>}
+      {dock===3&&running&&<div className="eux-entry">
+        <b>{hold?'Рейс на паузе':'Рейс в пути'}</b>
+        <progress aria-label="Время воспроизведения" value={clock} max={metric!.duration||1}/>
+        <p className="eux-note">{Math.floor(clock)} / {Math.ceil(metric!.duration)} с · прибыли {partial.arrived} · доставили {partial.delivered} · отказались {partial.failed}.</p>
+        <label className="eux-inline"><span>Темп просмотра</span><select aria-label="Темп просмотра" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,4,8,16].map(k=><option key={k} value={k}>{k}×</option>)}</select></label>
+      </div>}
+      {dock===3&&result&&<>
+        <div className="eux-results-title"><b>{result.stars?'Подарки доставлены':'Маршрут требует правок'}</b><Stars count={result.stars}/></div>
+        <Pages key={result.id} label="Страница отчёта" items={[
+          <div className="eux-summary" key="outcomes"><span>Доставка <b>{pct(baseline.conversion)} → {pct(result.result.conversion)}</b></span><span>Среднее время <b>{sec(baseline.average)} → {sec(result.result.average)}</b></span><span>Очередь <b>{sec(baseline.averageWait)} → {sec(result.result.averageWait)}</b></span><span>Успех / отказ <b>{result.result.delivered} / {result.result.population-result.result.delivered}</b></span></div>,
+          <div className="eux-entry" key="failure"><b>Почему отказались</b><p className="eux-note">{Object.entries(result.result.reasons).filter(([,n])=>n>0).map(([k,n])=>n+' '+FAILURE_LABEL[k as keyof typeof FAILURE_LABEL]).join('; ')||'Все подарки на месте.'}</p></div>,
+          ...result.result.roles.map(r=><div className="eux-entry" key={r.role}><b>{ROLE_LABEL[r.role]}</b><p className="eux-note">Доставили подарки: {r.delivered} / {r.total}</p></div>),
+          ...result.result.bottlenecks.filter(b=>b.max||b.errors).map(b=><div className="eux-entry" key={b.id}><b>{labelStation(graph.nodes.find(n=>n.id===b.id)!)}</b><p className="eux-note">Макс. очередь: {b.max}; ожидание: {sec(b.wait)}; ошибок: {b.errors}; ушли: {b.abandoned}.</p></div>)
+        ]}/>
+      </>}
       </div>
-      <p className="eux-small">
-        {result.result.reasons.queue>0?(''+result.result.reasons.queue+' пассажиров ушли из очереди: им уже пора зажигать ёлку. ')
-        :result.result.delivered===result.result.population?'Все подарки на месте. Никто не поехал домой с одним только номером заявки. ':'Очереди не остановили поезд. '}
-        {Object.entries(result.result.reasons).filter(([,n])=>n>0).map(([k,n])=>n+' '+FAILURE_LABEL[k as keyof typeof FAILURE_LABEL]).join('; ')}
-      </p>
-      <ul className="eux-requirements eux-roster">{result.result.roles.map(r=><li key={r.role}><b>{ROLE_LABEL[r.role]}</b><span>{r.delivered} / {r.total}</span></li>)}</ul>
-      {result.result.bottlenecks.some(b=>b.max>0||b.errors>0)&&<details open><summary>Узкие места</summary><ul className="eux-requirements">
-        {result.result.bottlenecks.filter(b=>b.max||b.errors).slice(0,4).map(b=><li key={b.id}><b>{labelStation(graph.nodes.find(n=>n.id===b.id)!)}</b><span>Макс. очередь: {b.max}; ожидание: {sec(b.wait)}; ошибок: {b.errors}; ушли: {b.abandoned}</span></li>)}
-      </ul></details>}
-    </ResultPanel>}
-    <details className="eux-guide">
-      <summary>Пассажиры и правила расчёта</summary>
-      <ul>{Object.values(PERSONAS).map(p=><li key={p.label}><b>{p.label}</b> · терпение около {p.patience} с ожидания.</li>)}</ul>
-      <p>Пассажир выбирает доступный путь, ждёт окно, повторяет действие при ошибке либо покидает маршрут. Новый покупатель и олень чаще ошибаются без подсказки; снеговик может начать заново без сохранения; постоянный покупатель быстрее с автозаполнением. Темп просмотра меняет только воспроизведение.</p>
-    </details>
+      <div className="eux-dispatch">
+        {running?<><GameButton onClick={()=>setHold(h=>!h)}>{hold?'Продолжить поезд':'Пауза'}</GameButton><GameButton primary onClick={()=>setClock(metric!.duration)}>К отчёту</GameButton></>:
+          result&&dock===3?<>{submittedWin&&<GameButton primary onClick={()=>go(stage+1)}>Следующий этап</GameButton>}<GameButton primary={!submittedWin} onClick={cancelReport}>{submittedWin?'Повторить':'Попробовать ещё раз'}</GameButton></>:
+          <><span className="eux-budget"><b>{left}/{l.budget}</b><small>правок</small></span>{dock===0&&<><GameButton className="eux-rewind" aria-label="Отменить" title="Отменить" disabled={!moves.length} onClick={undo}>↶</GameButton><GameButton className="eux-rewind" aria-label="Сбросить" title="Сбросить" disabled={!moves.length} onClick={reset}>↺</GameButton></>}<GameButton primary onClick={launch}>Запустить симуляцию</GameButton></>}
+      </div>
+    </aside>
   </section>;
 }

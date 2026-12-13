@@ -157,7 +157,7 @@ function skyline(c:CanvasRenderingContext2D,w:number,h:number,floor:number,view:
     }
   }
 }
-export type Frame={ctx:CanvasRenderingContext2D;w:number;h:number;camera:number;viewY:number;pp:number;t:number;phase:ScenePhase;age:number;angle:number;quality:number;run:Run|null;track:Track;upgrades:{power:number};skin:number;reduced:boolean;low:boolean;blend?:number;prior?:Biome;x:number;y:number;vx:number;vy:number;sliding:boolean};
+export type Frame={volumetric?:boolean;ctx:CanvasRenderingContext2D;w:number;h:number;camera:number;viewY:number;pp:number;t:number;phase:ScenePhase;age:number;angle:number;quality:number;run:Run|null;track:Track;upgrades:{power:number};skin:number;reduced:boolean;low:boolean;blend?:number;prior?:Biome;x:number;y:number;vx:number;vy:number;sliding:boolean};
 export function draw(f:Frame) {
   const {ctx:c,w,h,camera,viewY,pp,t,reduced,low}=f;
   const level=biomeAt(f.x), floor=h*.73+viewY*pp;
@@ -201,7 +201,7 @@ export function draw(f:Frame) {
   const mx=xx(f.x),my=yy(f.y);
   if(f.run&&f.run.release&&f.phase==='finished'&&!f.run.track.endless){
     const a=reduced?1:Math.min(1,f.age/1.5);
-    mockup(c,xx(5000+6*a),yy(ground(5006)+3.8+Math.sin(a*Math.PI)*4),27*(1-a*.45),a*.12,f.skin);
+    if(!f.volumetric)mockup(c,xx(5000+6*a),yy(ground(5006)+3.8+Math.sin(a*Math.PI)*4),27*(1-a*.45),a*.12,f.skin);
     if(a>.51){
       const py=yy(ground(5006)+10);
       sprite(c,'developer',xx(5006)-36,py+20,36,37);
@@ -232,18 +232,11 @@ export function draw(f:Frame) {
     const rad=(f.age-.13)*190;for(let i=0;i<8;i++){const a=i/8*TAU;line(c,f.quality>=.95?'#ffcd70':'#fef4d4',2,[mx+Math.cos(a)*rad*.45,my+Math.sin(a)*rad*.45,mx+Math.cos(a)*rad,my+Math.sin(a)*rad]);}
   }
   const rotation=fly&&!f.sliding?Math.max(-.55,Math.min(.55,-Math.atan2(f.vy,Math.max(1,f.vx))))+(!reduced&&f.phase==='bounce'?Math.sin(t*18)*.14:0):0;
-  mockup(c,mx,my,Math.max(23,pp*4.5)*(f.phase==='launch'&&f.age>.16&&f.age<.29?.83:1),rotation,f.skin);
+  if(!f.volumetric)mockup(c,mx,my,Math.max(23,pp*4.5)*(f.phase==='launch'&&f.age>.16&&f.age<.29?.83:1),rotation,f.skin);
   if(f.phase==='aim'||f.phase==='power'){
     const a=f.angle*Math.PI/180,r=56;
     const ex=mx+Math.cos(a)*r,ey=my-Math.sin(a)*r;
     line(c,'#ad5555',3,[mx,my,ex,ey]);poly(c,'#ad5555',[ex,ey,ex-Math.cos(a-.43)*11,ey+Math.sin(a-.43)*11,ex-Math.cos(a+.43)*11,ey+Math.sin(a+.43)*11]);
-    if(f.phase==='power') {
-      const meter=Math.min(300,w*.52), left=(w-meter)/2, top=h-33;
-      round(c,left-6,top-5,meter+12,21,6,'#263b47d9');
-      round(c,left,top,meter,11,3,'#f4eadd');
-      round(c,left+meter*.95,top,meter*.05,11,2,'#d7ad54');
-      const cursor=left+meter*f.quality;
-      line(c,CL,2.4,[cursor,top-3,cursor,top+14]);
-    }
+
   }
 }

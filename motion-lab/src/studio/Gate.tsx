@@ -11,6 +11,8 @@ import { useAuth } from '../auth/AuthContext';
 import { validateNickname, authAdapter } from '../auth/adapters/localAuth';
 import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
+import { EditorialArt } from './CourseView';
+import '../styles/awwwards.css';
 import { fadeScale, fadeUp, springPop, staggerChildren } from '../motion/presets';
 
 export function Gate() {
@@ -47,24 +49,25 @@ export function Gate() {
   const item = reduceMotion ? fadeScale : fadeUp;
 
   return (
-    <div className="gate">
+    <div className="gate editorial-site editorial-gate">
+      <header className="editorial-gate-bar">
+        <BrandLockup />
+        <span>Практикум для продуктовых дизайнеров</span>
+      </header>
+      <main className="editorial-gate-main">
       <motion.div
         className="gate-card"
         variants={staggerChildren(0.09, 0.1)}
         initial="hidden"
         animate="visible"
       >
-        <motion.div className="gate-logo" variants={item}>
-          <BrandLockup plate={44} />
-        </motion.div>
-
+        <motion.p className="editorial-kicker" variants={item}>PAIT Lab / Курс 01</motion.p>
         <motion.h1 className="gate-title" variants={item}>
-          Движение — это&nbsp;<b>навык</b>
+          Движение —<br />это навык.
         </motion.h1>
         <motion.p className="gate-lead" variants={item}>
-          Мини-платформа для изучения анимации в интерфейсах: живые демо,
-          разбор принципов и практика в Figma. Входите под своим никнеймом —
-          и продолжайте с того места, где остановились.
+          Живые демонстрации, разбор принципов и практика в Figma.
+          Войдите под никнеймом, чтобы начать или продолжить курс.
         </motion.p>
 
         <motion.form className="gate-form" variants={item} onSubmit={handleSubmit} noValidate>
@@ -76,7 +79,6 @@ export function Gate() {
             error={error}
             hint="Никнейм запомнится в этом браузере — пароль не нужен"
             maxLength={24}
-            autoFocus
             autoComplete="off"
             spellCheck={false}
             onChange={(e) => {
@@ -97,13 +99,17 @@ export function Gate() {
         </motion.form>
 
         <motion.ul className="gate-points" variants={staggerChildren(0.08, 0.5)} initial="hidden" animate="visible">
-          <motion.li variants={item}>Вход без пароля — по никнейму</motion.li>
-          <motion.li variants={item}>Прогресс сохраняется в кеше браузера</motion.li>
-          <motion.li variants={item}>6 тем · 30 уроков · всё на одной странице</motion.li>
+          <motion.li variants={item}>6 тем / 30 уроков</motion.li>
+          <motion.li variants={item}>Практика в Figma</motion.li>
         </motion.ul>
       </motion.div>
 
-      <p className="gate-footnote">Демо-режим: данные хранятся локально на этом устройстве.</p>
+      <EditorialArt variant="gate" />
+      </main>
+      <footer className="editorial-gate-footer">
+        <span>PAIT LAB / MOTION STUDIES</span>
+        <p className="gate-footnote">Прогресс сохраняется в этом браузере.</p>
+      </footer>
     </div>
   );
 }

@@ -1,0 +1,229 @@
+/* Location buttons and docks stay above this seasonal, pointer-transparent diorama layer. */
+.ml-population {
+  position:absolute; inset:0; pointer-events:none; user-select:none; z-index:1;
+  overflow:clip; container-type:size; isolation:isolate;
+}
+.ml-population img { display:block; object-fit:contain; height:100%; width:100%; }
+.ml-population :where(.ml-walker,.ml-prop,.ml-snowball-game,.ml-exchange,.ml-jubilee,.ml-flyby-track,.ml-drop) {position:absolute;}
+.ml-population :where(.ml-walker,.ml-prop) {left:var(--mx);top:var(--my);transform:translate(-50%,-90%);}
+.ml-prop { height:clamp(12px,4.2vmin,43px); width:clamp(18px,5.8vmin,54px); z-index:0; filter:drop-shadow(1px 3px 1.5px #28475835); }
+.ml-walker {
+  height:clamp(21px,6.6vmin,68px);width:clamp(17px,5.9vmin,59px); z-index:2;
+  animation:ml-walk var(--duration) cubic-bezier(.44,.03,.55,.98) var(--wait) infinite;
+}
+.ml-walker-feet { position:absolute;inset:0; transform-origin:50% 93%; animation:ml-footstep .55s ease-in-out infinite alternate; }
+.ml-walker[data-life-action="celebrate"] .ml-walker-feet { animation:ml-joy 1.9s var(--wait) ease-in-out infinite; }
+.ml-ground {
+  position:absolute; bottom:-1px;left:15%; width:70%;height:13%;z-index:-1;
+  background:#284b6150;border-radius:50%;filter:blur(1.7px);transform:skewX(-18deg);
+}
+@keyframes ml-walk {
+  0%,7% { translate:0 0; scale:1; }
+  46%,53% { translate:var(--dx) var(--dy); scale:1.04 1.04; }
+  54% { translate:var(--dx) var(--dy); scale:-1.04 1.04; }
+  95%,100% { translate:0 0; scale:-1 1; }
+}
+@keyframes ml-footstep {0%{translate:0 0;rotate:-2deg}100%{translate:0 -1.7px;rotate:2deg}}
+@keyframes ml-joy {
+  0%,35%,69%,100%{translate:0 0;rotate:0}
+  44%{translate:0 -7px;rotate:-9deg} 58%{translate:0 -5px;rotate:7deg}
+}
+
+/* Two people take turns. The source tilts first; the ball follows a bowed path and breaks into snow on contact. */
+.ml-snowball-game {
+  left:27%;top:48%; width:clamp(78px,17vmin,190px);height:clamp(38px,9.3vmin,92px);z-index:2;
+  --ml-play:8.4s; --ml-play-delay:-2.30s;
+}
+.ml-fighter {
+  position:absolute;bottom:0;height:85%;width:35%;z-index:1;transform-origin:50% 93%;
+}
+.ml-fighter-a {left:0;animation:ml-thrower var(--ml-play) var(--ml-play-delay) ease infinite;}
+.ml-fighter-b {right:0;animation:ml-catch var(--ml-play) var(--ml-play-delay) ease infinite;}
+.ml-fighter-c {right:-20%;height:70%;bottom:3%;animation:ml-joy 2.4s -1.2s ease-in-out infinite;}
+.ml-fight-snowbank {position:absolute;width:60%!important;height:33%!important;left:22%;bottom:-10%;opacity:.94;z-index:2;}
+.ml-snow-projectile {position:absolute;inset:0;z-index:4;animation:ml-throw-x var(--ml-play) var(--ml-play-delay) linear infinite;}
+.ml-snow-projectile i {
+  position:absolute;left:17%;top:50%;width:clamp(5px,1.10vmin,12px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 34% 25%,#fff 19%,#f4fcff 54%,#b4d2de 84%);
+  box-shadow:0 1px 2px #2467865e;animation:ml-throw-y var(--ml-play) var(--ml-play-delay) ease-in-out infinite;
+}
+.ml-snow-impact {position:absolute;left:83%;top:49%;width:4%;aspect-ratio:1;z-index:6;animation:ml-impact var(--ml-play) var(--ml-play-delay) ease-out infinite;}
+.ml-snow-impact i {position:absolute;inset:0;background:#faffff;border-radius:50%;box-shadow:0 0 3px #8cb4c4;}
+.ml-snow-impact i:nth-child(1){translate:-140% -105%}.ml-snow-impact i:nth-child(2){translate:-31% -174%}
+.ml-snow-impact i:nth-child(3){translate:130% -107%}.ml-snow-impact i:nth-child(4){translate:128% 89%}
+.ml-snow-projectile.ml-snow-back,.ml-snow-impact.ml-snow-back {animation-delay:calc(var(--ml-play-delay) + 3.8s);}
+.ml-snow-projectile.ml-snow-back {scale:-1 1;}
+.ml-snow-projectile.ml-snow-back i {animation-delay:calc(var(--ml-play-delay) + 3.8s);}
+.ml-snow-impact.ml-snow-back {left:16%;}
+.ml-rest-ball {display:none;}
+@keyframes ml-thrower {0%,15%,45%,100%{rotate:0}19%{rotate:-13deg}25%{rotate:13deg}30%{rotate:3deg}}
+@keyframes ml-catch {0%,23%,46%,100%{rotate:0;translate:0 0}29%{rotate:12deg;translate:1px -5px}37%{rotate:-5deg;translate:0 -2px}}
+@keyframes ml-throw-x {
+  0%,18% { translate:0 0;opacity:0; }
+  19% { translate:0 0;opacity:1; }
+  28% { translate:64% 0;opacity:1; }
+  30%,100% { translate:64% 0;opacity:0; }
+}
+@keyframes ml-throw-y {0%,19%,29%,100%{translate:0 0}23.5%{translate:0 -3.1vmin}}
+@keyframes ml-impact {
+  0%,28% { scale:.15;opacity:0; }
+  29% { scale:.5;opacity:1; }
+  35% { scale:2;opacity:0; }
+  36%,100% { scale:2;opacity:0; }
+}
+
+/* The gift travels into the recipient's hands before their little jump and thank-you reaction. */
+.ml-exchange {
+  left:53%;top:60%;width:clamp(86px,16vmin,170px);height:clamp(45px,9.7vmin,96px);z-index:3;
+  --ml-social:10.2s;--ml-social-delay:-2.8s;
+}
+.ml-giver,.ml-receiver {position:absolute;bottom:0;width:37%;height:85%;z-index:3;transform-origin:50% 94%;}
+.ml-giver {left:2%;animation:ml-give var(--ml-social) var(--ml-social-delay) ease infinite;}
+.ml-receiver {right:2%;animation:ml-thank-body var(--ml-social) var(--ml-social-delay) ease infinite;}
+.ml-transfer {
+  position:absolute;left:24%;top:56%;width:20%;height:29%;z-index:5;
+  animation:ml-gift-transfer var(--ml-social) var(--ml-social-delay) cubic-bezier(.2,.8,.2,1) infinite;
+}
+.ml-exchange-pile {position:absolute;width:24%!important;height:36%!important;right:5%;bottom:-9%;z-index:2;}
+.ml-spark {position:absolute;width:22%;aspect-ratio:1;z-index:5;}
+.ml-spark i {
+  position:absolute;left:46%;top:46%;height:36%;width:36%;background:#ffe5a0;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  filter:drop-shadow(0 1px .5px #94692670);transform-origin:center;
+}
+.ml-spark i:nth-child(1){translate:-130% -120%;scale:.62}
+.ml-spark i:nth-child(2){translate:25% -133%;scale:.89}
+.ml-spark i:nth-child(3){translate:111% -35%;scale:1.03}
+.ml-spark i:nth-child(4){translate:105% 57%;scale:.48}
+.ml-thanks {left:69%;top:7%;animation:ml-thank-spark var(--ml-social) var(--ml-social-delay) ease infinite;}
+.ml-exchange-note {
+  position:absolute;left:63%;top:-19%;z-index:4;white-space:nowrap;
+  font:750 clamp(5px,1.19vmin,11px)/1 var(--font-mono,monospace);color:#354a39;
+  background:#fff3c8;border:1px solid #c9ab622b;border-radius:8px;padding:.33em .55em;
+  animation:ml-thank-spark var(--ml-social) var(--ml-social-delay) ease infinite;
+}
+@keyframes ml-give {0%,13%,49%,100%{rotate:0}23%,36%{rotate:12deg}44%{rotate:-4deg}}
+@keyframes ml-thank-body {0%,27%,57%,100%{translate:0 0;rotate:0}38%{translate:0 -7px;rotate:-7deg}49%{translate:0 -3px;rotate:5deg}}
+@keyframes ml-gift-transfer {
+  0%,17%{translate:0 0;rotate:-5deg;opacity:1}
+  29%,42%{translate:199% -25%;rotate:3deg;opacity:1}
+  48%,73%{translate:212% 42%;rotate:0;opacity:1}
+  79%,100%{translate:212% 42%;rotate:0;opacity:0}
+}
+@keyframes ml-thank-spark {
+  0%,28%,73%,100%{opacity:0;scale:.63;translate:0 3px}
+  35%,62%{opacity:1;scale:1;translate:0 -2px}
+}
+
+/* Santa crosses the entire arena as one rig. Reins are vector lines, not disconnected props.
+   Payload timing shares that timeline; bounced boxes physically reach the ground before the sparkle. */
+.ml-flyby-track {
+  inset:0;z-index:6; transform:translateX(-35%);
+  animation:ml-flyway var(--ml-flight-cycle) -1.3s linear infinite;
+}
+.ml-flyby-team {
+  position:absolute;top:17%;left:0;width:clamp(129px,28vmin,315px);height:clamp(39px,8.5vmin,96px);
+  transform-origin:50% 50%;animation:ml-flydeer 2.7s ease-in-out infinite alternate;
+  filter:drop-shadow(1px 7px 4px #37586c61);
+}
+.ml-santa-sled {position:absolute;left:0;bottom:0;width:42%;height:79%;z-index:3;}
+.ml-santa-sled .ml-pilot {position:absolute;left:13%;bottom:29%;width:37%;height:103%;z-index:-1;}
+.ml-lead-deer {position:absolute;bottom:3%;width:23%!important;height:88%!important;z-index:3;animation:ml-reindeer-hop .67s ease-in-out infinite alternate;}
+.ml-deer-1 {left:38%;bottom:8%;}
+.ml-deer-2 {left:53%;animation-delay:-.22s;}
+.ml-deer-3 {left:68%;bottom:8%;animation-delay:-.43s;}
+.ml-deer-4 {left:81%;animation-delay:-.59s;}
+.ml-reins {position:absolute;z-index:4;width:84%;height:70%;left:13%;top:22%;overflow:visible;}
+.ml-reins path {fill:none;stroke:#714a3a;stroke-width:1.42;stroke-linecap:round;filter:drop-shadow(0 .3px .14px #f4d5a4);}
+.ml-flight-trail {left:-15%;bottom:4%;width:22%;animation:ml-trail .85s ease-out infinite;}
+.ml-flight-trail.ml-trail-b {left:-25%;bottom:-13%;animation-delay:-.42s;}
+@keyframes ml-flyway {0%{transform:translate(-35%,2%);opacity:1}37.4%{transform:translate(117%,-4%);opacity:1}38.08%,99%{transform:translate(117%,-4%);opacity:0}100%{transform:translate(-35%,2%);opacity:0}}
+@keyframes ml-flydeer {0%{translate:0 0;rotate:-4deg}100%{translate:0 -5px;rotate:1deg}}
+@keyframes ml-reindeer-hop {0%{translate:0 1px;rotate:3deg}100%{translate:0 -3px;rotate:-4deg}}
+@keyframes ml-trail {0%{translate:15% 0;scale:.7;opacity:.85}100%{translate:-68% 16%;scale:1.08;opacity:0}}
+.ml-drop {
+  inset:0; z-index:5;pointer-events:none;
+  --ml-begin:20%;
+  animation:ml-drop-one var(--ml-flight-cycle) -1.3s linear infinite;
+}
+.ml-drop-two {animation-name:ml-drop-two;}
+.ml-drop-three {animation-name:ml-drop-three;}
+.ml-drop>img {
+  position:absolute;left:var(--throw-x);top:var(--ml-begin);width:clamp(13px,3.8vmin,46px);height:clamp(13px,3.8vmin,46px);
+  translate:-50% -50%;filter:drop-shadow(1px 2px 2px #233e5031);
+}
+.ml-landing {
+  left:var(--throw-x);top:var(--ml-begin);width:clamp(15px,4.2vmin,52px);translate:-50% -54%;opacity:0;
+  animation:ml-splash-one var(--ml-flight-cycle) -1.3s linear infinite;
+}
+.ml-drop-two .ml-landing {animation-name:ml-splash-two;}
+.ml-drop-three .ml-landing {animation-name:ml-splash-three;}
+@keyframes ml-drop-one {
+  0%,13.6%{transform:translate(-8%,2%) rotate(0.001deg);opacity:0}
+  13.67%{transform:translate(-8%,2%);opacity:1}
+  14.96%{transform:translate(-6%,6%)}
+  16.8%{transform:translate(-3%,19%)}
+  17.48%{transform:translate(-3%,21%)}
+  17.95%{transform:translate(-3%,20%)}
+  18.36%,86%{transform:translate(-3%,21%);opacity:1}
+  91%,100%{transform:translate(-3%,21%);opacity:0}
+}
+@keyframes ml-drop-two {
+  0%,19.04%{transform:translate(-9%,1%);opacity:0}
+  19.11%{transform:translate(-9%,1%);opacity:1}
+  21.08%{transform:translate(-5%,10%)}
+  22.44%{transform:translate(-2%,31%)}
+  23.12%,86%{transform:translate(-2%,32%);opacity:1}
+  91%,100%{transform:translate(-2%,32%);opacity:0}
+}
+@keyframes ml-drop-three {
+  0%,22.44%{transform:translate(-10%,0);opacity:0}
+  22.51%{transform:translate(-10%,0);opacity:1}
+  24.62%{transform:translate(-6%,13%)}
+  25.84%{transform:translate(-4%,47%)}
+  26.52%,86%{transform:translate(-4%,48%);opacity:1}
+  91%,100%{transform:translate(-4%,48%);opacity:0}
+}
+@keyframes ml-splash-one {0%,16.32%,20.4%,100%{opacity:0;scale:.7}17.68%,18.36%{opacity:.9;scale:1.08}}
+@keyframes ml-splash-two {0%,21.76%,25.84%,100%{opacity:0;scale:.7}23.12%,23.8%{opacity:.9;scale:1.08}}
+@keyframes ml-splash-three {0%,25.16%,29.24%,100%{opacity:0;scale:.7}26.52%,27.2%{opacity:.9;scale:1.08}}
+.ml-jubilee {left:43%;top:70%;width:clamp(70px,16vmin,150px);height:clamp(34px,8.5vmin,82px);z-index:3;}
+.ml-dancer {position:absolute;bottom:0;width:35%;height:81%;animation:ml-joy 2.1s ease-in-out infinite;}
+.ml-dancer-a {left:0;animation-delay:-1.1s}.ml-dancer-b{left:32%;animation-delay:-.80s}.ml-dancer-c{right:0;animation-delay:-.48s;}
+.ml-jubilee-spark {top:-2%;left:45%;animation:ml-festival-spark 3.8s -.7s ease-in-out infinite;}
+.ml-jubilee-spark.ml-jubilee-spark-extra {left:15%;top:-13%;animation-delay:-1.25s}
+.ml-jubilee-spark.ml-jubilee-spark-gold {left:76%;top:-6%;animation-delay:-2.1s}
+.ml-ceremony {position:absolute;bottom:-5%;left:43%;width:22%!important;height:37%!important;}
+.ml-jubilee-banner {position:absolute;left:7%;top:-24%;height:31%!important;width:86%!important;}
+@keyframes ml-festival-spark {0%,100%{opacity:.18;scale:.65}42%,68%{opacity:1;scale:1}}
+
+@media (max-width:530px){
+  .ml-population .ml-snowball-game {left:29%;top:73.5%;}
+  .ml-population .ml-exchange {left:37%;top:58%;}
+  .ml-population .ml-jubilee {left:41%;top:78%;}
+  .ml-population .ml-flyby-team {top:14%;}
+  .ml-population .ml-walker {height:clamp(18px,7.3vmin,36px);width:clamp(15px,6.6vmin,33px);}
+  .ml-population .ml-walker[data-actor=ivory] {left:30%;}
+  .ml-population .ml-prop {width:clamp(11px,5vmin,23px);height:clamp(10px,4.3vmin,22px);}
+  .ml-population .ml-fighter-c {right:-13%;}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  .ml-population .ml-jubilee {top:65%;}
+  .ml-population .ml-flyby-team {top:14%;}
+  .ml-population .ml-snowball-game {left:31%;top:49%;}
+}
+.ml-population[data-quality=low] :where(.ml-ground,.ml-flyby-team,.ml-prop,.ml-drop>img) {filter:none;}
+.ml-population[data-quality=low] :where(.ml-flight-trail.ml-trail-b,.ml-jubilee-spark-extra) {display:none;}
+.ml-population[data-quality=low] :where(.ml-walker-feet,.ml-lead-deer) {animation-duration:1.25s;}
+.ml-population[data-motion=reduced] * {animation:none!important;}
+.ml-population[data-motion=reduced] .ml-flyby-track {transform:translateX(56%);opacity:1;}
+.ml-population[data-motion=reduced] .ml-flyby-team {top:17%;scale:.78;}
+.ml-population[data-motion=reduced] :where(.ml-flight-trail,.ml-snow-projectile,.ml-snow-impact,.ml-exchange-note,.ml-landing,.ml-drop) {display:none;}
+.ml-population[data-motion=reduced] .ml-rest-ball {display:block;position:absolute;left:24%;top:63%;width:8%;aspect-ratio:1;border-radius:50%;background:#fffafa;box-shadow:1px 2px 2px #18394a53;}
+.ml-population[data-motion=reduced] .ml-thanks {opacity:.85;}
+@media (prefers-reduced-motion:reduce) {
+  .ml-population * {animation:none!important;}
+  .ml-population .ml-flyby-track {transform:translateX(56%);opacity:1;}
+  .ml-population .ml-flyby-team {top:17%;scale:.78;}
+  .ml-population :where(.ml-flight-trail,.ml-snow-projectile,.ml-snow-impact,.ml-exchange-note,.ml-landing,.ml-drop) {display:none;}
+}

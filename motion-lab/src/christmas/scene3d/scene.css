@@ -1,0 +1,23 @@
+.x-scene3d {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  background-color: #b6c8cc;
+  background-size: cover;
+  background-position: center;
+  contain: layout paint;
+}
+.x-scene3d-canvas,.x-scene3d-grade {
+  width: 100%;height: 100%;inset: 0;position: absolute;
+  display: block;
+}
+.x-scene3d[data-renderer="raster"] .x-scene3d-canvas { visibility: hidden; }
+.x-scene3d-grade {
+  background: linear-gradient(90deg, #10263430, transparent 33%, transparent 66%, #1026342b),
+    linear-gradient(180deg, #0d25300a, transparent 30%, #09253231);
+}
+.x-scene3d[data-location="santa"] .x-scene3d-grade, .x-scene3d[data-location="factory"] .x-scene3d-grade {
+  background: radial-gradient(ellipse at 50% 30%, transparent 32%, #10252e4f 100%);
+}
