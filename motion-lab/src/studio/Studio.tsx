@@ -8,7 +8,7 @@
    выдвижную шторку.
    ============================================================ */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { ALL_LESSONS, getLesson } from '../data/course';
@@ -16,7 +16,6 @@ import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { BrandLockup } from './Brand';
-import { WinterGames } from '../games/WinterGames';
 import { COURSE_URL, GAMES_URL, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
@@ -28,6 +27,8 @@ import {
   viewVariants,
   viewVariantsReduced,
 } from '../motion/presets';
+
+const WinterGames = lazy(() => import('../games/WinterGames').then(module => ({ default: module.WinterGames })));
 
 function initialsOf(name: string): string {
   return (
@@ -293,7 +294,7 @@ export function Studio() {
 
       {/* Основное содержимое: программа или урок */}
       <main className={inGames ? 'studio-main studio-main-games' : 'studio-main'}>
-        {gamesRoute ? <WinterGames route={gamesRoute} /> : (
+        {gamesRoute ? <Suspense fallback={<p role="status">Загружаем новогодний мир…</p>}><WinterGames route={gamesRoute} /></Suspense> : (
         <AnimatePresence mode="wait" initial={false}>
           {lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">

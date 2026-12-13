@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PAIT Lab · Christmas UI & Art Kit</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#0a0a0a;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1080px,calc(100% - 32px));margin:32px auto 64px}h1{font-size:clamp(28px,6vw,57px);line-height:1.04;margin:6px 0 12px}h2{font-size:clamp(20px,4vw,27px);line-height:1.15;margin:0 0 16px}
+.kicker,figcaption,.mono{font:650 .78rem/1.3 ui-monospace,monospace}.kicker{color:#cc2f00;text-transform:uppercase;letter-spacing:.1em}
+section{margin-top:16px;background:white;border:1.5px solid #0a0a0a;padding:clamp(12px,3vw,24px)}
+.hero{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid #0a0a0a}
+.palette,.grid,.buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.palette div,figure,.sample{border:1px solid #0a0a0a;margin:0;padding:8px}
+.swatch{height:56px;border:1px solid #0a0a0a;margin-bottom:8px;background:var(--color)}
+figure img{display:block;aspect-ratio:4/3;width:100%;object-fit:contain;background:#f5f1e8}figcaption{padding:8px 0 0}
+button{border:1.5px solid #0a0a0a;background:white;color:#0a0a0a;min-height:44px;font:650 .91rem system-ui;cursor:pointer;padding:7px 10px}
+button.primary{background:#0a0a0a;color:white}button:hover:not(:disabled){background:#cc2f00;color:white}button:active:not(:disabled){transform:translateY(1px)}button:focus-visible,.focus{outline:2px solid #cc2f00;outline-offset:3px}button:disabled{background:#edeae2;color:#66665e;cursor:not-allowed}
+.sample progress{width:100%;display:block;accent-color:#0a0a0a}.sample[data-state=error]{border-left:4px solid #d32000}.sample[data-state=success]{border-left:4px solid #476b58}
+a{color:#9e2500}.grid{margin-top:12px}
+</style></head><body><main>
+<p class="kicker">PAIT LAB / CHRISTMAS RELEASE / DESIGN & ART</p>
+<h1>Christmas UI &amp; Art Kit</h1><p>Бумага, чёрные контуры и оранжевый акцент PAIT Lab на переднем плане. Снег, матовые объёмные формы и тёплые окна внутри игрового мира.</p>
+<section><h2>Арт-направление</h2><img class="hero" src="art/world.webp" alt="Изометрическая диорама заснеженного города, ёлки, фонари и сеть дорожек">
+<div class="grid"><figure><img src="art/santa-hq.webp" alt=""><figcaption>01 / Штаб Деда Мороза</figcaption></figure><figure><img src="art/elf.webp" alt=""><figcaption>02 / Персонаж · матовая керамика</figcaption></figure><figure><img src="art/train.webp" alt=""><figcaption>03 / Транспорт · тёплые окна</figcaption></figure><figure><img src="art/gift.webp" alt=""><figcaption>04 / Предмет · лента и бумага</figcaption></figure></div></section>
+<section><h2>Палитра диорамы</h2><div class="palette"><div><div class="swatch" style="--color:#F5F1E8"></div>Снег <span class="mono">#F5F1E8</span></div><div><div class="swatch" style="--color:#CBDDE6"></div>Лёд <span class="mono">#CBDDE6</span></div><div><div class="swatch" style="--color:#476B58"></div>Хвоя <span class="mono">#476B58</span></div><div><div class="swatch" style="--color:#AC5555"></div>Клюква <span class="mono">#AC5555</span></div><div><div class="swatch" style="--color:#D5B46C"></div>Золото <span class="mono">#D5B46C</span></div><div><div class="swatch" style="--color:#263B47"></div>Сумерки <span class="mono">#263B47</span></div></div></section>
+<section><h2>HUD и состояния</h2><div class="buttons"><button>Открыть описание</button><button class="primary">Играть →</button><button class="focus">Фокус</button><button disabled>Закрытый уровень</button></div>
+<div class="grid"><div class="sample"><b>18 / 120 звёзд</b><progress aria-label="Пример счётчика звёзд" value="18" max="120"></progress></div><div class="sample mono">11:48 / 12:00<br>Смена идёт</div><div class="sample" data-state="error"><b>QA: есть ошибка</b><br>Нужно состояние загрузки.</div><div class="sample" data-state="success"><b>Миссия выполнена</b><br>+20 XP за новую звезду.</div></div></section>
+<section><h2>Как движется мир</h2><p>Ховер 200 мс · камера 500 мс · столкновение 150 мс · награда 450 мс. Системное ограничение движения оставляет только необходимые сигналы; интерактивы остаются доступны.</p><p>В игре используются текущие шрифты Unbounded, Inter/Golos и IBM Plex Mono. Эта лёгкая страница-образец показывает композицию и не загружает движки игр.</p><a href="../../#/games">К игровой карте</a></section>
+</main></body></html>

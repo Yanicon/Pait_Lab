@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+const cwd = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const port=process.env.FACTORY_TEST_PORT??'4291';
+const url='http://127.0.0.1:'+port+'/';
+const server = spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',port,'--strictPort'],{cwd,stdio:'ignore'});
+let browser;
+try {
+  for(let i=0;;i++){
+    if(i>90) throw Error('Vite did not start');
+    try{if((await fetch(url)).ok)break;}catch{}
+    await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM??undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+  const run=async(isMobile)=>{
+    const context=await browser.newContext({viewport:{width:isMobile?320:1440,height:850},isMobile,hasTouch:isMobile,reducedMotion:'reduce'});
+    const page=await context.newPage();
+    page.setDefaultTimeout(7500);
+    const errors=[];page.on('pageerror',err=>errors.push(err.message));
+    const press=async(locator)=>isMobile?locator.tap():locator.click();
+    await page.goto(url);
+    await page.locator('.gate-form input').fill(isMobile?'Factory Touch':'Factory Desktop');
+    await press(page.locator('.gate-form button[type=submit]'));
+    await press(page.getByRole('link',{name:'Зимние игры',exact:true}));
+    await press(page.locator('.x-locations-nav button').filter({hasText:'Фабрика подарков'}));
+    await press(page.locator('a[href="#/games/design-factory"]:visible').last());
+    await page.locator('.xf-factory').waitFor();
+    assert.equal(await page.locator('.xf-shift-list button').count(),10);
+    await page.clock.install();
+    await press(page.getByRole('button',{name:'Начать смену'}));
+    const root=page.locator('.xf-factory');
+    const qa=page.locator('.xf-properties');
+    const details=()=>page.locator('.xf-properties').getByRole('button',{name:'Проверить QA'});
+    const gotoTab=async(name)=>{if(isMobile)await press(root.locator('.xf-mobile-tabs').getByRole('button',{name,exact:true}));};
+    const add=async(name)=>{
+      const label=root.locator('.xf-components button>span').getByText(name,{exact:true});
+      await press(label);
+    };
+    const station=async(name,ms)=>{await press(qa.getByRole('button',{name,exact:true}));await page.clock.runFor(ms);};
+    const due=async()=>{if(isMobile)assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);};
+    await gotoTab('Детали');
+    await add('Заголовок');
+    await gotoTab('Свойства и QA');
+    await station('Запустить сборку',2800);
+    await press(details());
+    await page.clock.runFor(4200);
+    assert.match(await qa.locator('.xf-errors').innerText(),/Главное действие/);
+    await gotoTab('Детали');
+    await add('Список');await add('Основная кнопка');
+    await gotoTab('Свойства и QA');
+    await qa.getByRole('checkbox',{name:'Видимый фокус'}).check();
+    await station('Запустить сборку',3500);
+    await station('Проверить QA',4100);
+    await station('Упаковать подарок',3500);
+    await press(qa.getByRole('button',{name:'Передать в разработку',exact:true}));
+    await due();
+    await press(root.locator('.xf-hud button'));
+    const time=await root.locator('.xf-hud strong').first().innerText();
+    await page.clock.runFor(4500);
+    assert.equal(await root.locator('.xf-hud strong').first().innerText(),time);
+    await due();
+    await page.reload();await root.waitFor();
+    await root.getByRole('heading',{name:'Лента на паузе'}).waitFor();
+    assert.equal(await root.locator('.xf-hud strong').first().innerText(),time);
+    await press(root.locator('.xf-hud button'));
+    async function ship(names, spacing, now) {
+      await page.clock.runFor(now);
+      await gotoTab('Детали');
+      for(const name of names)await add(name);
+      await gotoTab('Свойства и QA');
+      await qa.getByRole('checkbox',{name:'Видимый фокус'}).check();
+      await qa.locator('select').nth(1).selectOption(String(spacing));
+      await station('Запустить сборку',3800);
+      await station('Проверить QA',4200);
+      await station('Упаковать подарок',3600);
+      await press(qa.getByRole('button',{name:'Передать в разработку',exact:true}));
+      await due();
+    }
+    await ship(['Заголовок','Имя','Основная кнопка'],8,5000);
+    await ship(['Заголовок','Поле даты','Основная кнопка'],24,7500);
+    await ship(['Заголовок','Поиск','Список'],16,7500);
+    await root.getByRole('heading',{name:'Смена завершена',exact:true}).waitFor();
+    assert.equal(await root.locator('.x-result .x-stars').getAttribute('aria-label'),'3 из 3 звёзд');
+    await press(root.getByRole('button',{name:'Показать станки',exact:true}));
+    const upgrade=root.locator('.xf-upgrade-grid article').filter({hasText:'Auto Layout'});
+    await press(upgrade.getByRole('button',{name:/Улучшить/}));
+    assert.match(await upgrade.locator('.x-meter').innerText(),/1 \/ 3/);
+    assert.match(await root.locator('.xf-shop .x-kicker').innerText(),/8 ГАЕК/);
+    await due();
+    await page.reload();await root.waitFor();
+    assert.equal(await root.locator('.x-result .x-stars').getAttribute('aria-label'),'3 из 3 звёзд');
+    await press(root.getByRole('button',{name:'Следующий этап',exact:true}));
+    assert.equal(await root.getByRole('heading',{name:'Фабрика компонентов'}).count(),1);
+    assert.deepEqual(errors,[]);
+    console.log(isMobile?'Factory 320px touch':'Factory desktop','entry, QA correction, pipeline, gold, gears, upgraded station, pause, draft & result persistence and shift unlock passed');
+    await context.close();
+  };
+  await run(false);
+  await run(true);
+} finally {await browser?.close();server.kill();}

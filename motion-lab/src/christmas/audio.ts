@@ -1,0 +1,59 @@
+import type { SoundCue } from './contract';
+
+// Original synthesized audio: tuned like soft bells and wood blocks, no external recordings.
+const effects: Record<SoundCue, [number[], number, OscillatorType, number]> = {
+  select:[[330],.065,'sine',.065], confirm:[[392,523],.12,'sine',.09], error:[[220,155],.17,'triangle',.08],
+  reward:[[392,494,587,784],.40,'sine',.095], unlock:[[440,660,880],.32,'sine',.09],
+  coin:[[784,1175],.15,'sine',.09], jump:[[293,523,659],.19,'triangle',.07], hit:[[145,88],.13,'triangle',.15],
+  boost:[[330,440,587,784],.28,'triangle',.07], collision:[[170,98],.16,'triangle',.10],
+  train:[[174,232,174],.32,'sine',.09], arrive:[[392,523,659],.31,'sine',.08],
+  pack:[[246,185],.15,'triangle',.07], deliver:[[523,659,784],.30,'sine',.10],
+  purchase:[[349,523,698],.34,'triangle',.08], final:[[262,330,392,523,659,784,1047],.78,'sine',.11],
+};
+const carol = [392,494,587,659,587,523,494,440,349,440,523,587,523,494,440,392,330,392,494,523,494,440,392,330,293,349,440,494,440,392,349,293];
+export function createChristmasAudio() {
+  let ctx: AudioContext | undefined, loop: ReturnType<typeof setInterval> | undefined, musicBus: GainNode | undefined;
+  let index = 0, music = false, sfx = true, suspended = false;
+  function tone(f: number, when: number, length: number, volume: number, type: OscillatorType, output?: AudioNode) {
+    if (!ctx || ctx.state !== 'running') return;
+    const oscillator = ctx.createOscillator(), gain = ctx.createGain();
+    oscillator.type = type; oscillator.frequency.value = f;
+    gain.gain.setValueAtTime(.0001, when); gain.gain.exponentialRampToValueAtTime(volume, when+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001, when+length);
+    oscillator.connect(gain); gain.connect(output ?? ctx.destination);
+    oscillator.start(when); oscillator.stop(when+length+.015);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  }
+  function stopMusic() { if (loop !== undefined) clearInterval(loop); loop = undefined; if (musicBus) { musicBus.disconnect(); musicBus = undefined; } }
+  function sync() {
+    if (!ctx || ctx.state !== 'running' || !music || suspended || document.hidden) { stopMusic(); return; }
+    if (loop !== undefined) return;
+    musicBus = ctx.createGain(); musicBus.gain.value = .8; musicBus.connect(ctx.destination);
+    const pulse = () => {
+      if (!ctx || document.hidden || !musicBus) return;
+      const i = index++ % carol.length;
+      tone(carol[i], ctx.currentTime, .71, .032, 'sine', musicBus);
+      if (i%4 === 0) tone(carol[i]/2, ctx.currentTime+.02, 1.1, .018, 'triangle', musicBus);
+    };
+    pulse(); loop = setInterval(pulse, 410);
+  }
+  return {
+    gesture() {
+      if (!ctx) { try { ctx = new AudioContext(); } catch { return; } }
+      if (ctx.state === 'suspended') void ctx.resume().then(sync, () => undefined);
+      else sync();
+    },
+    settings(newSound:boolean,newMusic:boolean,blocked:boolean) {
+      sfx = newSound; music = newMusic; suspended = blocked; sync();
+      if (ctx && (blocked || document.hidden) && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
+      if (ctx && !blocked && !document.hidden && ctx.state === 'suspended') void ctx.resume().then(sync, () => undefined);
+    },
+    play(cue:SoundCue) {
+      if (!ctx || !sfx || document.hidden || suspended) return;
+      const data = effects[cue]; if (!data) return;
+      const [notes,duration,type,volume] = data;
+      notes.forEach((f,i)=>tone(f,ctx!.currentTime + i*duration/notes.length, Math.max(.058,duration/notes.length+.07), volume, type));
+    },
+    close() { stopMusic(); if (ctx) void ctx.close().catch(() => undefined); ctx = undefined; },
+  };
+}

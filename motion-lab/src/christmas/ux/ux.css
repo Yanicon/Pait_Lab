@@ -1,0 +1,89 @@
+.eux {display:grid;gap:14px;min-width:0}
+.eux :where(p,li,label,summary){overflow-wrap:anywhere}
+.eux .eux-small {font-size:.82rem;line-height:1.55}
+.eux .eux-brief {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.eux .eux-hero-train {width:clamp(72px,13vw,160px);height:clamp(53px,8vw,95px);object-fit:contain;filter:drop-shadow(0 12px 12px #20344025)}
+.eux .eux-brief p + p {margin-top:5px}
+.eux .eux-levels {display:grid;grid-template-columns:repeat(10,minmax(45px,1fr));gap:5px;margin:12px 0}
+.eux .eux-levels button {padding:5px;flex-direction:column;gap:2px;min-width:0}
+.eux .eux-levels button[aria-current] {box-shadow:inset 0 -3px var(--accent-strong)}
+.eux .eux-levels b {font-family:var(--font-mono)}
+.eux .eux-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:center}
+.eux .eux-metrics > .x-meter{padding:8px 12px 10px;border:1px solid var(--rule)}
+.eux .eux-grid {display:grid;grid-template-columns:minmax(0,2.4fr) minmax(240px,1fr);align-items:start;gap:14px}
+.eux .eux-inspector,.eux .eux-field {display:grid;gap:10px}
+.eux .eux-inspector h2 {margin:0;font-size:var(--fs-h3)}
+.eux .eux-inspector label {display:grid;gap:4px;font-size:.81rem;font-weight:650;min-width:0}
+.eux select {display:block;width:100%;min-width:0;padding:7px;min-height:44px;background:var(--surface);color:var(--text);border:1.5px solid var(--rule);font:inherit;font-size:.82rem}
+.eux .eux-toolbar button {min-height:44px}
+.eux .eux-direction {min-height:1.55em}
+.eux .eux-rail-scroll {overflow:auto;width:100%;min-width:0;border:1.5px solid var(--rule);background:#d3dfe2;overscroll-behavior-inline:contain}
+.eux .eux-railway {position:relative;min-width:660px;aspect-ratio:2;background:linear-gradient(180deg,#c1d9e3 0%,#e6e9e2 59%,#e5e3d6 100%);isolation:isolate}
+.eux .eux-land,.eux .eux-rails {position:absolute;width:100%;height:100%;inset:0;object-fit:cover;pointer-events:none}
+.eux .eux-land {filter:saturate(.88) brightness(1.05);opacity:.85}
+.eux .eux-rails {overflow:visible}
+.eux .eux-spur {filter:drop-shadow(0 0 3px #8f351c);stroke:#7e3020}
+.eux .eux-stop {position:absolute;z-index:2;transform:translate(-50%,-77%);display:flex;align-items:center;flex-direction:column;gap:3px}
+.eux .eux-stop[data-selected=true] {z-index:6}
+.eux .eux-stop button {
+  position:relative;display:grid;justify-items:center;align-content:space-between;gap:0;cursor:grab;
+  background:transparent;border:0;padding:0;min-width:52px;color:#242925;touch-action:manipulation;font-family:var(--font);
+}
+.eux .eux-stop button:hover .eux-name,.eux .eux-stop button[aria-pressed=true] .eux-name {background:#263b47;color:#fbf8ee;border-color:#263b47}
+.eux .eux-stop button[data-origin=true] .eux-name {background:#80371f;color:#fff4ea}
+.eux .eux-stop[data-queue=true] .eux-name {border-color:#9c4c39;box-shadow:0 2px 0 #9c4c39}
+.eux .eux-stop[data-lit=true] .eux-name {background:#e8f4dc;border-color:#476b58;color:#233c29}
+.eux .eux-stop[data-built=odd] .eux-name {animation:eux-build .33s ease-out both}
+.eux .eux-stop[data-built=even] .eux-name {animation:eux-build-alt .33s ease-out both}
+.eux .eux-hut {width:67px;height:53px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 4px 4px #25383452)}
+.eux .eux-name {max-width:112px;background:#fcf8ee;color:#192721;border:1.5px solid var(--eux-dye);font-size:.67rem;font-weight:750;line-height:1.1;text-align:center;padding:4px 6px;min-height:21px;box-shadow:0 3px 4px #2c463632}
+.eux .eux-hut-signal {position:absolute;top:3px;right:9px;width:10px;height:10px;border:2px solid #fcf8ee;border-radius:50%;background:var(--eux-dye);box-shadow:0 1px 5px #142b3a90}
+.eux .eux-queue {position:absolute;top:18px;left:-10px;background:#7f381f;color:#fffdf1;border:1.5px solid #fffdf1;min-width:21px;height:21px;padding-inline:3px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 var(--font-mono)}
+.eux .eux-passengers {display:flex;pointer-events:none;position:absolute;bottom:-22px}
+.eux .eux-passengers img {width:24px;height:22px;object-fit:contain;margin-inline:-3px;filter:drop-shadow(0 2px 2px #142b3a70)}
+.eux .eux-snow {pointer-events:none;opacity:.72;animation:eux-drift var(--eux-duration) var(--eux-delay) linear infinite}
+.eux .eux-puff {animation:eux-puff .7s ease-out infinite}
+.eux .eux-run label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.82rem}
+.eux .eux-run select {width:auto}
+.eux .eux-notice {margin:0;font-size:.85rem}
+.eux .eux-editor,.eux .eux-pair {display:grid;gap:8px;min-width:0}
+.eux .eux-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.eux .eux-inspector details,.eux .eux-guide {background:var(--bg);border:1px solid var(--rule);padding:7px 9px;font-size:.83rem}
+.eux summary {font-weight:690;cursor:pointer}
+.eux .eux-requirements,.eux .eux-edges {display:grid;gap:5px;list-style:none;padding:0;margin:6px 0 2px}
+.eux .eux-requirements li,.eux .eux-edges li {display:grid;gap:2px;border-top:1px solid var(--hairline);padding-top:5px;font-size:.77rem;line-height:1.45}
+.eux .eux-edges li button {justify-self:start}
+.eux .eux-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:9px 0}
+.eux .eux-summary div {display:grid;gap:3px;border:1px solid var(--rule);padding:7px;font-size:.82rem;background:var(--bg)}
+.eux .eux-summary span {font-family:var(--font-mono)}
+.eux .eux-roster {margin-bottom:8px}
+.eux .x-result .x-actions {margin-top:12px}
+.eux .eux-guide p {margin:6px 0}
+.eux .eux-guide ul {margin:6px 0}
+@media (max-width: 930px){.eux .eux-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width: 620px){
+  .eux .eux-levels{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .eux .eux-metrics,.eux .eux-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eux .eux-brief{grid-template-columns:minmax(0,1fr) 64px}
+  .eux .eux-hero-train{width:64px}
+  .eux .eux-stop button{cursor:pointer}
+}
+@keyframes eux-drift{from{transform:translate(-10px,-48px)}to{transform:translate(24px,230px)}}
+@keyframes eux-puff{from{opacity:.63;transform:translateY(0)}to{opacity:0;transform:translateY(-13px)}}
+@keyframes eux-build{from{transform:scale(.94);box-shadow:0 0 0 6px #f2d4a9}to{transform:none}}
+@keyframes eux-build-alt{from{transform:scale(.94);box-shadow:0 0 0 6px #f2d4a9}to{transform:none}}
+.eux-railway[data-motion=low] :where(.eux-snow,.eux-puff,.eux-name){animation:none!important}
+@media (prefers-reduced-motion:reduce){.eux :where(.eux-snow,.eux-puff,.eux-name){animation:none!important}}
+.eux .eux-legend {display:flex;flex-wrap:wrap;gap:4px 12px;list-style:none;padding:0;margin:0;font-size:.73rem}
+.eux .eux-legend li {display:flex;align-items:center;gap:5px}
+.eux .eux-legend i {width:15px;height:4px}
+.eux .eux-node-stats {display:flex;flex-wrap:wrap;gap:5px;font:650 .73rem/1.5 var(--font-mono)}
+.eux .eux-node-stats span {padding:2px 6px;border:1px solid var(--hairline);background:var(--bg)}
+.eux .eux-mobile-pan {display:none;color:var(--text-secondary)}
+@media(max-width:620px){
+  .eux .eux-mobile-pan {display:block}
+  .eux .eux-railway:not([data-wide=true]) {min-width:0}
+  .eux .eux-railway:not([data-wide=true]) .eux-hut {width:49px;height:34px}
+  .eux .eux-railway:not([data-wide=true]) .eux-name {max-width:76px;font-size:.61rem;padding:3px}
+  .eux .eux-railway:not([data-wide=true]) .eux-hut-signal {width:8px;height:8px;top:2px;right:4px}
+}
