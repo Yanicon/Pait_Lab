@@ -79,7 +79,7 @@ export function World({progress,stage,stars,selected,setSelected,preload,sound,c
         <div className="x-map-about"><small>{location.detail}</small><strong>{location.id==='airlines'?'Figma Airlines':location.title}</strong><p>{location.copy}</p></div>
         <a className="x-button x-dock-cta" href={gameURL(location.id)} onClick={e=>play(e,location)}>{starsOf(progress,location.id)>0?'Продолжить':'Играть'} →</a>
       </div> : <div className="x-map-detail"><div className="x-map-about"><small>{city.label.toUpperCase()}</small><strong>Выбери локацию</strong></div>
-        {canFinish ? <GameButton className="x-dock-cta" onClick={openFinal}>{stars===120?'Диплом':'Финал'} →</GameButton> : <span className="x-map-hud-total">★ {stars}/120{city.next!==null&&<small>Следующий этап · {city.next} ★</small>}</span>}</div>}
+        {canFinish ? <GameButton className="x-dock-cta" aria-label={stars===120?'Сцена и диплом':'Смотреть финал'} onClick={openFinal}>{stars===120?'Диплом':'Финал'} →</GameButton> : <span className="x-map-hud-total">★ {stars}/120{city.next!==null&&<small>Следующий этап · {city.next} ★</small>}</span>}</div>}
       <nav className="x-locations-nav" aria-label="Локации карты">{LOCATIONS.map((loc,i)=>
         <GameButton key={loc.id} aria-label={loc.site} aria-pressed={selected===loc.id} onClick={()=>select(loc.id)}><b>0{i+1}</b><span>{['Штаб','Вокзал','Фабрика','Аэродром'][i]}</span></GameButton>)}</nav>
       {canFinish&&location&&<GameButton className="x-world-finale-button" onClick={openFinal}>{stars===120?'Сцена и диплом':'Смотреть финал'}</GameButton>}
