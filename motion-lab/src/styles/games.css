@@ -211,3 +211,15 @@
 .release-stop:nth-child(2n) .winter-card-index { left: 30px; }
 .release-page[data-screen="game"] .release-hero { padding: clamp(10px,1.9vw,24px); }
 .release-page[data-screen="game"] .release-hero .winter-title { font-size: clamp(1.45rem,3vw,2.7rem); }
+
+.release-map-progress { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.release-map-progress progress { display: block; flex: 1; min-width: 0; height: .55rem; }
+.release-map-progress strong { min-width: 4ch; text-align: end; font: 700 .88rem var(--font-mono); }
+.release-page .release-card .winter-card-index { padding-right: 1rem; text-wrap: pretty; }
+.winter-independent { min-width: 0; }
+.winter-independent > .winter-game-meta { flex-wrap: wrap; }
+@media (max-width: 425px) {
+  .release-page .winter-card-best { flex-wrap: wrap; gap: .5rem; }
+  .release-page .winter-card-index { font-size: .64rem; }
+}
+.winter-game-loading { padding: var(--sp-4); min-height: 120px; }

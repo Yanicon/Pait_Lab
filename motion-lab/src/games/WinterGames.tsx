@@ -1,10 +1,15 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { ReleaseFlight } from './ReleaseFlight';
-import { RELEASE_WORLDS } from './releaseWorlds';
-import { buyUpgrade, loadRelease, RELEASE_COUNT, releasedCount, saveFlight, trackUnlocked, UPGRADE_CAP, upgradeCost, type ReleaseProgress } from './releaseProgress';
+import { RELEASE_RUSH } from './releaseWorlds';
+import { WINTER_GAMES, type WinterGame } from './winterCatalog';
+import { buyUpgrade, earnMilestone, gameProgress, loadRelease, mapProgress, saveFlight, trackUnlocked, UPGRADE_CAP, upgradeCost, type ReleaseProgress } from './releaseProgress';
 import { COURSE_URL, GAMES_URL, gameURL, type GamesRoute } from './winterRoutes';
-import type { FlightResult, ReleaseWorld, UpgradeLevels } from './releaseTypes';
+import type { FlightResult, UpgradeLevels } from './releaseTypes';
+
+const SantaStartup = lazy(() => import('./SantaStartup'));
+const UXExpress = lazy(() => import('./UXExpress'));
+const DesignFactory = lazy(() => import('./DesignFactory'));
+const ReleaseFlight = lazy(() => import('./ReleaseFlight').then(module => ({ default: module.ReleaseFlight })));
 
 const UPGRADES: { id: keyof UpgradeLevels; name: string; detail: string }[] = [
   { id: 'power', name: 'Сила удара', detail: 'Добавляет импульс при запуске.' },
@@ -18,7 +23,7 @@ function Workshop({ profile, progress, onProgress }: {
   const [notice, setNotice] = useState('');
   return <section className="release-shop" aria-labelledby="release-shop-title">
     <div><span className="winter-kicker">МАСТЕРСКАЯ</span><h2 id="release-shop-title">Улучшения</h2>
-      <p>Потратьте монеты здесь. Улучшения работают во всех четырёх играх.</p>
+      <p>Монеты можно заработать в любой игре. Улучшения действуют только в Release Rush.</p>
     </div>
     <div className="release-upgrades">
       {UPGRADES.map(({ id, name, detail }) => {
@@ -43,20 +48,20 @@ function Workshop({ profile, progress, onProgress }: {
 function ReleaseMap({ profile, progress, onProgress }: {
   profile: string; progress: ReleaseProgress; onProgress: (next: ReleaseProgress) => void;
 }) {
-  const total = releasedCount(progress);
+  const { finished, percent } = mapProgress(progress);
   return <>
     <div className="release-overview">
       <div>
         <span className="winter-kicker">ЛИЧНЫЙ ЗАЧЁТ / НА ЭТОМ УСТРОЙСТВЕ</span>
-        <p>Запустите макет, соберите монеты и доведите его до разработки. Все четыре игры открыты; релиз на трассе открывает следующую трассу. За первый релиз на каждой трассе — 5 дополнительных монет.</p>
+        <p>Начни с любой игры. У каждой свои правила, но кошелёк один. Все четыре игры дают одинаковый вклад в общий прогресс карты.</p>
       </div>
-      <div className="release-review-stat"><span>В релизе</span><strong aria-label={total + ' из ' + RELEASE_COUNT + ' макетов в релизе'}>{total} / {RELEASE_COUNT}</strong></div>
+      <div className="release-review-stat"><span>Игр пройдено</span><strong>{finished} / 4</strong></div>
       <div className="release-review-stat"><span>Монеты</span><strong>{progress.coins}</strong></div>
-      <progress aria-label="Общий прогресс экспедиции" value={total} max={RELEASE_COUNT} />
+      <div className="release-map-progress"><progress aria-label="Общий прогресс экспедиции" value={percent} max={100} /><strong>{percent}%</strong></div>
     </div>
     <ol className="release-map" aria-label="Карта из четырёх игр">
-      {RELEASE_WORLDS.map((world, index) => {
-        const complete = releasedCount(progress, world.id);
+      {WINTER_GAMES.map((world, index) => {
+        const { complete, total } = gameProgress(progress, world.id);
         const icon = 'winter/' + world.icon + '.svg';
         return <li className="release-stop" key={world.id}>
           <div aria-hidden="true" className="release-stop-number">{String(index + 1).padStart(2, '0')}</div>
@@ -67,8 +72,8 @@ function ReleaseMap({ profile, progress, onProgress }: {
             </span>
             <span className="winter-card-name">{world.name}</span>
             <span className="winter-card-note">{world.description}</span>
-            <span className="winter-card-best"><span>{complete} / {world.tracks.length} в релизе</span>
-              <span className="winter-card-play">{complete === world.tracks.length ? 'Переиграть ↗' : complete ? 'Продолжить ↗' : 'Играть ↗'}</span>
+            <span className="winter-card-best"><span>{complete} / {total} {world.progressLabel}</span>
+              <span className="winter-card-play">{complete === total ? 'Переиграть →' : complete ? 'Продолжить →' : 'Играть →'}</span>
             </span>
           </a>
         </li>;
@@ -79,17 +84,18 @@ function ReleaseMap({ profile, progress, onProgress }: {
   </>;
 }
 
-function WorldScreen({ world, profile, progress, onProgress }: {
-  world: ReleaseWorld; profile: string; progress: ReleaseProgress; onProgress: (next: ReleaseProgress) => void;
+function FlightScreen({ profile, progress, onProgress }: {
+  profile: string; progress: ReleaseProgress; onProgress: (next: ReleaseProgress) => void;
 }) {
+  const world = RELEASE_RUSH;
   const [index, setIndex] = useState(() => {
-    const next = world.tracks.findIndex((t, i) => !progress.runs[t.id]?.released && trackUnlocked(progress, world.id, i));
+    const next = world.tracks.findIndex((t, i) => !progress.runs[t.id]?.released && trackUnlocked(progress, i));
     return next < 0 ? 0 : next;
   });
   const [result, setResult] = useState<FlightResult | null>(null);
   const track = world.tracks[index];
   const choose = (i: number) => {
-    if (i !== index && trackUnlocked(progress, world.id, i)) { setResult(null); setIndex(i); }
+    if (i !== index && trackUnlocked(progress, i)) { setResult(null); setIndex(i); }
   };
   return <div className="winter-game">
     <div className="winter-game-meta">
@@ -101,7 +107,7 @@ function WorldScreen({ world, profile, progress, onProgress }: {
         <div className="winter-run-goals"><strong>{track.name} · {track.distance} м до релиза</strong><span>{track.goal}</span></div>
         <ReleaseFlight key={track.id} track={track} upgrades={progress.upgrades} onFinish={flight => {
           setResult(flight);
-          onProgress(saveFlight(profile, world.id, index, flight));
+          onProgress(saveFlight(profile, index, flight));
         }} />
         {result && <div className="winter-run-result" data-released={result.released} aria-label="Итог последней попытки" role="status">
           <div><strong>{result.released ? 'Макет в релизе!' : 'Макет не дошёл до релиза'}</strong>
@@ -116,7 +122,7 @@ function WorldScreen({ world, profile, progress, onProgress }: {
         <h2>Трассы</h2>
         <div className="winter-levels" role="group" aria-label="Трассы игры">
           {world.tracks.map((t, i) => {
-            const lock = !trackUnlocked(progress, world.id, i);
+            const lock = !trackUnlocked(progress, i);
             const stat = progress.runs[t.id];
             return <button type="button" className="winter-level" key={t.id} aria-pressed={i === index}
               disabled={lock} onClick={() => choose(i)}>
@@ -129,13 +135,32 @@ function WorldScreen({ world, profile, progress, onProgress }: {
           <p>Монеты остаются даже после неудачного запуска. Ускорители помогают, препятствия гасят скорость.</p></div>
       </aside>
     </div>
+    <Workshop profile={profile} progress={progress} onProgress={onProgress} />
+  </div>;
+}
+
+const GAMES = { 'santa-startup': SantaStartup, 'ux-express': UXExpress, 'design-factory': DesignFactory };
+function WorldScreen({ world, profile, progress, onProgress }: {
+  world: WinterGame; profile: string; progress: ReleaseProgress; onProgress: (next: ReleaseProgress) => void;
+}) {
+  if (world.id === 'release-rush') return <FlightScreen profile={profile} progress={progress} onProgress={onProgress} />;
+  const id = world.id;
+  const Game = GAMES[id];
+  const status = gameProgress(progress, id);
+  return <div className="winter-game winter-independent" data-game={id}>
+    <div className="winter-game-meta">
+      <span className="winter-origin">{status.complete} / {status.total} {world.progressLabel}</span>
+      <span className="winter-best">Общий кошелёк: {progress.coins}</span>
+    </div>
+    <Game profileId={profile} progress={progress.games[id]} coins={progress.coins}
+      onReward={(milestone, stars, coins) => onProgress(earnMilestone(profile, id, milestone, stars, coins))} />
   </div>;
 }
 
 function WinterScreen({ route, profile }: { route: GamesRoute; profile: string }) {
   const [progress, setProgress] = useState(() => loadRelease(profile));
   const title = useRef<HTMLHeadingElement>(null);
-  const world = route.screen === 'game' ? RELEASE_WORLDS.find(w => w.id === route.game) : undefined;
+  const world = route.screen === 'game' ? WINTER_GAMES.find(w => w.id === route.game) : undefined;
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     title.current?.focus({ preventScroll: true });
@@ -149,11 +174,13 @@ function WinterScreen({ route, profile }: { route: GamesRoute; profile: string }
         <span className="winter-badge" aria-hidden="true">✳</span>
         <div><span className="winter-kicker">PAIT LAB / НОВОГОДНИЕ ИГРЫ</span>
           <h1 className="winter-title" id="winter-page-title" ref={title} tabIndex={-1}>{world ? world.name : 'Путь в релиз'}</h1>
-          <p>{world ? world.description : 'Четыре игры для дизайнеров. Один маршрут от макета до разработки.'}</p>
+          <p>{world ? world.description : 'Зимняя карта для дизайнеров: продуктовые решения, пользовательские пути, сборка интерфейсов и полёт макета.'}</p>
         </div>
       </div>
     </header>
-    {world ? <WorldScreen key={world.id} world={world} profile={profile} progress={progress} onProgress={setProgress} />
+    {world ? <Suspense fallback={<p className="winter-game-loading" role="status">Загружаем игру…</p>}>
+      <WorldScreen key={world.id} world={world} profile={profile} progress={progress} onProgress={setProgress} />
+    </Suspense>
       : <ReleaseMap profile={profile} progress={progress} onProgress={setProgress} />}
   </section>;
 }

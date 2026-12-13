@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { RELEASE_WORLDS } from './releaseWorlds';
+import { WINTER_GAMES } from './winterCatalog';
 import type { WorldId } from './releaseTypes';
 
 export const GAMES_URL = '#/games';
@@ -11,7 +11,7 @@ export const gameURL = (game: WorldId) => `${GAMES_URL}/${game}`;
 export function parseGamesRoute(hash: string): GamesRoute | null {
   const clean = hash.replace(/\/+$/, '');
   if (clean === GAMES_URL) return { screen: 'catalog' };
-  const world = RELEASE_WORLDS.find(({ id }) => gameURL(id) === clean);
+  const world = WINTER_GAMES.find(({ id }) => gameURL(id) === clean);
   if (world) return { screen: 'game', game: world.id };
   return clean.startsWith(GAMES_URL + '/') ? { screen: 'catalog' } : null;
 }

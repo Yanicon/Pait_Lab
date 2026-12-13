@@ -75,17 +75,50 @@ try {
   }
   for (const [i, slug] of ['santa-startup', 'ux-express', 'design-factory', 'release-rush'].entries()) {
     await cards.nth(i).click();
-    const stage = page.locator('.game-stage');
+    const screen = page.locator('.winter-page[data-screen="game"]');
+    const stage = slug === 'release-rush' ? screen.locator('.game-stage') : screen.locator('[data-game="' + slug + '"]');
     await stage.waitFor();
     assert.ok(page.url().endsWith('#/games/' + slug));
-    assert.ok(await stage.locator('canvas').evaluate(canvas => canvas.width > 0 && canvas.height > 0));
-    await stage.press('Space');
-    assert.ok(await page.getByRole('button', { name: 'Удар', exact: true }).isVisible());
+    assert.equal(await page.locator('dialog[open], [role="dialog"]:visible').count(), 0);
+    if (slug === 'release-rush') {
+      assert.ok(await stage.locator('canvas').evaluate(canvas => canvas.width > 0 && canvas.height > 0));
+      await stage.press('Space');
+      assert.ok(await page.getByRole('button', { name: 'Удар', exact: true }).isVisible());
+    } else {
+      assert.equal(await screen.locator('.game-stage').count(), 0, 'Only Release Rush uses flight mechanics');
+    }
+    if (slug === 'santa-startup') {
+      assert.equal(await stage.locator('.santa-stats dt').count(), 5);
+      await stage.locator('.santa-decision').first().press('Enter');
+      await stage.getByText('ДЕНЬ 02 / 30', { exact: true }).waitFor();
+      await page.reload();
+      await stage.getByText('ДЕНЬ 02 / 30', { exact: true }).waitFor();
+    }
+    if (slug === 'ux-express') {
+      await page.getByRole('button', { name: 'Проверить заказ' }).click();
+      assert.ok(await page.getByRole('button', { name: /^Заказ 2:/ }).isDisabled());
+      await page.getByRole('button', { name: 'Убрать: Вход в аккаунт' }).click();
+      await page.getByRole('button', { name: 'Проверить заказ' }).click();
+      assert.ok(await page.getByRole('button', { name: /^Заказ 2:/ }).isEnabled());
+      await page.reload();
+      assert.ok(await page.getByRole('button', { name: /^Заказ 2:/ }).isEnabled());
+    }
+    if (slug === 'design-factory') {
+      await page.getByRole('button', { name: 'Начать смену' }).click();
+      await page.getByRole('button', { name: 'Поставить смену на паузу' }).click();
+      assert.ok(await page.getByRole('button', { name: 'Продолжить смену' }).first().isVisible());
+    }
     if (i === 0) {
       await page.goBack();
       await catalog.waitFor();
       await page.goForward();
       await stage.waitFor();
+    }
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 2, slug + ' overflow at ' + width + ': ' + overflow + 'px');
     }
     await page.getByRole('link', { name: 'К карте', exact: false }).first().click();
     await catalog.waitFor();
@@ -96,16 +129,18 @@ try {
   assert.ok(await page.locator('.winter-button').evaluate(link => document.activeElement === link));
   await page.clock.install();
   await page.getByRole('link', { name: 'Зимние игры' }).click();
-  await page.locator('[data-winter-game="santa-startup"]').click();
+  await page.locator('[data-winter-game="release-rush"]').click();
   const levels = page.locator('.winter-level');
   assert.equal(await levels.count(), 3);
   assert.ok(await levels.nth(1).isDisabled(), 'Level 2 must start locked');
   await page.getByRole('button', { name: 'Замах', exact: true }).press('Enter');
-  await page.clock.runFor(610);
+  await page.clock.runFor(594);
   await page.getByRole('button', { name: 'Удар', exact: true }).press('Enter');
-  await page.clock.runFor(840);
+  await page.clock.runFor(560);
   await page.locator('.game-stage').press('Space');
   assert.match(await page.locator('.winter-run-status').textContent(), /осталось 2/);
+  await page.clock.runFor(500);
+  await page.locator('.game-stage').press('Space');
   await page.clock.runFor(5400);
   const result = page.locator('.winter-run-result');
   await result.waitFor();
@@ -113,11 +148,11 @@ try {
   assert.ok(await levels.nth(1).isEnabled(), 'Release unlocks the next track');
   await page.reload();
   await page.locator('.winter-page[data-screen="game"]').waitFor();
-  assert.match(page.url(), /#\/games\/santa-startup$/);
+  assert.match(page.url(), /#\/games\/release-rush$/);
   assert.ok(await levels.nth(1).isEnabled(), 'Reload preserves unlocked routes');
   await page.getByRole('link', { name: 'К карте' }).click();
   await page.getByRole('progressbar', { name: 'Общий прогресс экспедиции' }).waitFor();
-  assert.equal(await page.getByRole('progressbar').getAttribute('value'), '1');
+  assert.equal(await page.getByRole('progressbar', { name: 'Общий прогресс экспедиции' }).getAttribute('value'), '9');
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('pait-lab-next:pait-release-map-v1/smoke-tester')));
   assert.ok(persisted?.coins >= 5, 'The first release pays coins');
   if (persisted.coins < 8) {

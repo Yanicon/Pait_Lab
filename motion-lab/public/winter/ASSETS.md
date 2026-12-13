@@ -7,3 +7,5 @@ The winter artwork is shipped locally; it does not depend on third-party asset s
 - **Kenney**, [Platformer Art Winter](https://kenney.nl/assets/platformer-art-winter) ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): Candy cane top and snowball tile, cropped and recolored as `candy-cane.png` and `snowball.png`.
 
 PAIT Lab's wordmark and visual identity are not part of these asset licenses.
+
+The PAIT Lab map icons `release.svg`, `train.svg` and `workshop.svg` are original artwork for this project.

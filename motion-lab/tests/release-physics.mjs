@@ -11,9 +11,8 @@ async function source(file) {
   return import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 }
 const { startFlight, advanceFlight, tryHop } = await source('ReleasePhysics.ts');
-const { RELEASE_WORLDS } = await source('releaseWorlds.ts');
+const { RELEASE_RUSH } = await source('releaseWorlds.ts');
 const base = { power: 0, speed: 0, slide: 0 };
-const firstUpgrades = { power: 1, speed: 1, slide: 1 };
 const flat = { distance: 3000, objects: [], drag: 1, wind: 0 };
 
 function run(track, upgrades = base, quality = 1, hops = []) {
@@ -46,12 +45,9 @@ for (const a of clock) {
     for (const c of clock.filter(x => x - b >= .44)) strategies.push([a, b, c]);
   }
 }
-assert.equal(RELEASE_WORLDS.length, 4);
-for (const world of RELEASE_WORLDS) {
-  assert.equal(world.tracks.length, 3);
-  for (const track of world.tracks) {
-    const wins = [1, .9, .75].some(quality => strategies.some(hops => run(track, firstUpgrades, quality, hops).released));
-    assert.ok(wins, track.id + ' should be reachable with early upgrades and timed jumps');
-  }
+assert.equal(RELEASE_RUSH.tracks.length, 3);
+for (const track of RELEASE_RUSH.tracks) {
+  const wins = [1, .9, .75].some(quality => strategies.some(hops => run(track, base, quality, hops).released));
+  assert.ok(wins, track.id + ' should be reachable with timed jumps and no upgrades');
 }
-console.log('Release physics: upgrades, pickups, gates and all 12 routes passed');
+console.log('Release Rush: upgrades, pickups, gates and all 3 routes passed');
