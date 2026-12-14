@@ -7,14 +7,14 @@
 
 import { useMemo, useState } from 'react';
 import { useClock } from './useClock';
-import { DemoStage, PlaybackBar, Param } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param } from './ui';
 import { type CurvePreset, type EasingFn, getPreset, easeOutBack, backPreset } from './motion';
 
 /* ---------- Геометрия графика ---------- */
 
 const GRAPH_W = 560;
 const GRAPH_H = 320;
-const PAD = { left: 54, right: 22, top: 24, bottom: 42 };
+const PAD = { left: 78, right: 28, top: 32, bottom: 61 };
 const INNER_W = GRAPH_W - PAD.left - PAD.right;
 const INNER_H = GRAPH_H - PAD.top - PAD.bottom;
 
@@ -78,6 +78,7 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
 
   return (
     <svg
+      className="curve-graph"
       viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
       style={{ width: 'min(100%, 620px)', height: 'auto', display: 'block' }}
       aria-hidden="true"
@@ -99,7 +100,7 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
         strokeWidth="1.2"
         strokeDasharray="6 5"
       />
-      <text x={GRAPH_W - PAD.right} y={yAt(1) - 7} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
+      <text x={GRAPH_W - PAD.right} y={yAt(1) + (ghostFn ? 36 : -11)} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
         цель · 100%
       </text>
       {/* оси */}
@@ -122,7 +123,7 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
       <circle className="curve-marker" cx={mx} cy={my} r={6} />
       {/* подписи значений */}
       {[0, 0.5, 1].map((v) => (
-        <text key={`xl${v}`} x={xAt(v)} y={axisY + 16} textAnchor="middle" fontSize={11} fill="rgba(244,241,235,0.78)">
+        <text key={`xl${v}`} x={xAt(v)} y={axisY + 24} textAnchor="middle" fontSize={11} fill="rgba(244,241,235,0.78)">
           {v === 0 ? '0' : v === 1 ? '1' : '0.5'}
         </text>
       ))}
@@ -132,12 +133,12 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
         </text>
       ))}
       {/* названия осей */}
-      <text x={(PAD.left + GRAPH_W - PAD.right) / 2} y={GRAPH_H - 7} textAnchor="middle" fontSize={11.5} fill="rgba(244,241,235,0.85)">
+      <text x={(PAD.left + GRAPH_W - PAD.right) / 2} y={GRAPH_H - 8} textAnchor="middle" fontSize={11.5} fill="rgba(244,241,235,0.85)">
         Время
       </text>
       <text
-        transform={`rotate(-90 14 ${PAD.top + INNER_H / 2})`}
-        x={14}
+        transform={`rotate(-90 24 ${PAD.top + INNER_H / 2})`}
+        x={24}
         y={PAD.top + INNER_H / 2}
         textAnchor="middle"
         fontSize={11.5}
@@ -183,13 +184,13 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
   );
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption={caption}
         hint={hint}
         tall
         label={stageLabel}
-        status={`t = ${(clock.t / 1000).toFixed(2)} с · прогресс ${(eased * 100).toFixed(0)}%`}
+        status={`t = ${(clock.t / 1000).toFixed(2)} с · прогресс ${Math.round(eased * 100)}%`}
       >
         <CurveGraph preset={preset} time={clock.progress} ghostFn={springCompare ? excessiveFn : undefined} />
       </DemoStage>
@@ -216,7 +217,7 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
           />
         )}
       </div>
-    </div>
+    </DemoCard>
   );
 }
 

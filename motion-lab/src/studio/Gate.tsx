@@ -2,18 +2,19 @@
    Motion Lab — экран входа.
    Один шаг: никнейм. Без пароля и почты — сессия запоминается
    в кеше браузера, и все следующие визиты начинаются сразу
-   с страницы уроков.
+   со страницы уроков.
    ============================================================ */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
 import { validateNickname, authAdapter } from '../auth/adapters/localAuth';
 import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
-import { EditorialArt } from './CourseView';
-import '../styles/awwwards.css';
-import { fadeScale, fadeUp, springPop, staggerChildren } from '../motion/presets';
+import { CourseArt, CourseFacts } from './CourseArt';
+import '../styles/editorial-home.css';
 
 export function Gate() {
   const { signIn } = useAuth();
@@ -37,79 +38,58 @@ export function Gate() {
     }
     setError(null);
     setEntering(true);
-    // Короткая пауза — визуальное подтверждение входа (spring-галочка)
+    // Состояние отправки не задерживает переход при уменьшенном движении.
     timer.current = window.setTimeout(() => {
       timer.current = null;
       try { signIn(nickname); } catch (err) {
         setError(err instanceof Error ? err.message : 'Не удалось войти');
         setEntering(false);
       }
-    }, reduceMotion ? 0 : 480);
+    }, reduceMotion ? 0 : 180);
   };
 
-  const item = reduceMotion ? fadeScale : fadeUp;
-
   return (
-    <div className="gate editorial-site editorial-gate">
-      <header className="editorial-gate-bar">
-        <BrandLockup />
-        <span>Практикум для продуктовых дизайнеров</span>
+    <div className="gate editorial-site">
+      <header className="gate-bar">
+        <div className="shell-rail gate-bar-inner">
+          <BrandLockup />
+          <Text type="supporting" className="gate-context">Практикум для дизайнеров</Text>
+        </div>
       </header>
-      <main className="editorial-gate-main">
-      <motion.div
-        className="gate-card"
-        variants={staggerChildren(0.09, 0.1)}
-        initial="hidden"
-        animate="visible"
-      >
-        <motion.p className="editorial-kicker" variants={item}>PAIT Lab / Курс 01</motion.p>
-        <motion.h1 className="gate-title" variants={item}>
-          Движение —<br />это навык.
-        </motion.h1>
-        <motion.p className="gate-lead" variants={item}>
-          Живые демонстрации, разбор принципов и практика в Figma.
-          Войдите под никнеймом, чтобы начать или продолжить курс.
-        </motion.p>
-
-        <motion.form className="gate-form" variants={item} onSubmit={handleSubmit} noValidate>
-          <Field
-            ref={inputRef}
-            label="Как вас называть?"
-            placeholder="Например, Анна или motion_fan"
-            value={nickname}
-            error={error}
-            hint="Никнейм запомнится в этом браузере — пароль не нужен"
-            maxLength={24}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              setNickname(e.target.value);
-              if (error) setError(null);
-            }}
-          />
-
-          <motion.span
-            className="gate-submit"
-            animate={entering ? { scale: 0.96 } : { scale: 1 }}
-            transition={springPop}
-          >
-            <Button type="submit" size="lg" loading={entering} className="gate-btn">
-              {entering ? 'Запоминаем…' : 'Начать учиться'}
-            </Button>
-          </motion.span>
-        </motion.form>
-
-        <motion.ul className="gate-points" variants={staggerChildren(0.08, 0.5)} initial="hidden" animate="visible">
-          <motion.li variants={item}>6 тем / 30 уроков</motion.li>
-          <motion.li variants={item}>Практика в Figma</motion.li>
-        </motion.ul>
-      </motion.div>
-
-      <EditorialArt variant="gate" />
+      <main className="shell-rail gate-main">
+        <Card className="gate-panel" padding={0}>
+          <div className="gate-card">
+            <CourseFacts />
+            <Heading level={1} type="display-2" weight="semibold" className="gate-title">Движение в интерфейсах</Heading>
+            <Text as="p" color="secondary" className="gate-lead">
+              Введите никнейм, чтобы начать или продолжить курс.
+            </Text>
+            <form className="gate-form" onSubmit={handleSubmit} noValidate>
+              <Field
+                ref={inputRef}
+                label="Как вас называть?"
+                placeholder="Например, Анна"
+                value={nickname}
+                error={error}
+                hint="От 2 до 24 символов. Пароль не нужен."
+                maxLength={24}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  if (error) setError(null);
+                }}
+              />
+              <Button type="submit" size="lg" loading={entering} className="gate-btn">
+                {entering ? 'Входим…' : 'Начать учиться'}
+              </Button>
+            </form>
+          </div>
+          <CourseArt />
+        </Card>
       </main>
-      <footer className="editorial-gate-footer">
-        <span>PAIT LAB / MOTION STUDIES</span>
-        <p className="gate-footnote">Прогресс сохраняется в этом браузере.</p>
+      <footer className="shell-rail gate-footer">
+        <Text type="supporting">Прогресс сохраняется в этом браузере для каждого никнейма отдельно.</Text>
       </footer>
     </div>
   );

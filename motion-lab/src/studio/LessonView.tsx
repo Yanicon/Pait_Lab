@@ -1,11 +1,15 @@
 /* ============================================================
    Motion Lab — вид урока (основная колонка).
    Содержимое — из типизированных данных, демо — из реестра.
-   Правое меню программы рендерится рядом (Studio), поэтому
+   Левое меню программы рендерится рядом (Studio), поэтому
    здесь только основной поток урока и завершение.
    ============================================================ */
 
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
+import '../styles/lesson.css';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { lessonNeighbors, topicOf } from '../data/course';
@@ -26,7 +30,7 @@ class DemoBoundary extends Component<{children:React.ReactNode},{failed:boolean}
 
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
-    <div className={`reveal${open ? ' is-open' : ''}`} aria-hidden={!open}>
+    <div id="task-hint" className={`reveal${open ? ' is-open' : ''}`} aria-hidden={!open}>
       <div>{children}</div>
     </div>
   );
@@ -35,20 +39,19 @@ function Reveal({ open, children }: { open: boolean; children: React.ReactNode }
 function ExplainBlock({ title, paragraphs }: { title: string; paragraphs: string[] }) {
   return (
     <div className="explain-block">
-      <h3>
-        <span className="explain-num" aria-hidden="true">{title === 'Что происходит' ? '1' : '2'}</span>
-        {title}
-      </h3>
-      {paragraphs.map((p, i) => (
-        <p key={i}>{p}</p>
-      ))}
+      <Heading level={3}>{title}</Heading>
+      {paragraphs.map((p, i) => <p key={i}>{p}</p>)}
     </div>
   );
 }
 
+function SectionHeading({ title, id }: { title: string; id?: string }) {
+  return <Heading className="lesson-section-head" level={2} id={id}>{title}</Heading>;
+}
+
 interface LessonViewProps {
   lesson: Lesson;
-  /** Открыть другой урок (правое меню, prev/next) */
+  /** Открыть другой урок (меню программы, переходы между уроками) */
   onOpenLesson: (id: string) => void;
   /** Вернуться к странице уроков */
   onBack: () => void;
@@ -113,200 +116,181 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       {/* Шапка урока */}
       <motion.header className="lesson-head" variants={item}>
         <div className="lesson-head-row">
-          <Button variant="ghost" size="sm" onClick={onBack} className="lesson-back">
-            ← Программа
+          <Button variant="ghost" onClick={onBack} className="lesson-back">
+            <span aria-hidden="true">←</span> Программа
           </Button>
-          <div className="lesson-breadcrumb">
-            <Badge tone="accent">{topic.title}</Badge>
-            <Badge tone="outline">Урок {lesson.index} из 5</Badge>
-            <StatusBadge status={status} />
-          </div>
+          <StatusBadge status={status} />
         </div>
-        <p className="editorial-kicker">Урок {String(lesson.globalNumber).padStart(2, '0')} / Практикум PAIT Lab</p>
-        <h1 className="lesson-title" ref={headingRef} tabIndex={-1}>{lesson.title}</h1>
-        <p className="lesson-goal">
-          <b>Цель: </b>
-          {lesson.goal}
-        </p>
+        <div className="lesson-breadcrumb">
+          <Text type="supporting">{topic.title}</Text>
+          <span aria-hidden="true">/</span>
+          <Text type="supporting">Урок {lesson.index} из 5</Text>
+        </div>
+        <Heading level={1} className="lesson-title" ref={headingRef} tabIndex={-1}>{lesson.title}</Heading>
+        <p className="lesson-goal">{lesson.goal}</p>
       </motion.header>
 
       {/* Демонстрация */}
       <motion.section variants={item} className="editorial-demonstration" aria-labelledby="demo-heading">
-        <header className="lesson-section-head">
-          <p className="editorial-kicker">01 / Лаборатория</p>
-          <h2 id="demo-heading">Демонстрация</h2>
-        </header>
+        <SectionHeading id="demo-heading" title="Демонстрация" />
         {Demo ? <><DemoBoundary><Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}><Demo /></Suspense></DemoBoundary><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 
       {/* Параметры движения */}
       <motion.section variants={item} className="spec-strip-wrap" aria-label="Параметры движения">
-        <header className="lesson-section-head">
-          <p className="editorial-kicker">02 / Настройки</p>
-          <h2>Параметры движения</h2>
-        </header>
+        <SectionHeading title="Параметры движения" />
         <div className="spec-strip">
           {lesson.specs.map((s, i) => (
-            <div key={i} className="spec-chip">
+            <Card key={i} className="spec-chip">
               <span className="micro muted">{s.label}</span>
               <b className="small">{s.value}</b>
               {s.note && <span className="micro muted">{s.note}</span>}
-            </div>
+            </Card>
           ))}
         </div>
       </motion.section>
 
       {/* Объяснение */}
       <motion.section variants={item} className="editorial-explanation" aria-labelledby="explanation-heading">
-        <header className="lesson-section-head">
-          <p className="editorial-kicker">03 / Принцип</p>
-          <h2 id="explanation-heading">Разбор движения</h2>
-        </header>
-        <div className="card card-pad-lg explain-block-wrap">
+        <SectionHeading id="explanation-heading" title="Разбор движения" />
+        <Card className="explain-block-wrap">
           <ExplainBlock title="Что происходит" paragraphs={lesson.whatHappens} />
           <div className="explain-divider" />
           <ExplainBlock title="Почему это работает" paragraphs={lesson.whyItWorks} />
-        </div>
-        <div className="card card-pad-lg explain-block-wrap">
+          <div className="explain-divider" />
           <div className="explain-block">
-            <h3>Где применить</h3>
+            <Heading level={3}>Где применить</Heading>
             <p><b>{lesson.useCase.title}.</b> {lesson.useCase.example}</p>
             <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
           </div>
-        </div>
-      </motion.section>
+        </Card>
 
-      {/* Сравнение */}
-      {lesson.comparison && (
-        <motion.section variants={item} aria-label="Сравнение хорошего и плохого варианта">
-          <div className="compare-grid">
-            <div className="compare-card is-bad">
-              <h4><span aria-hidden="true">✕</span> {lesson.comparison.bad.title}</h4>
-              <p className="small">{lesson.comparison.bad.text}</p>
-            </div>
-            <div className="compare-card is-good">
-              <h4><span aria-hidden="true">✓</span> {lesson.comparison.good.title}</h4>
-              <p className="small">{lesson.comparison.good.text}</p>
-            </div>
-          </div>
-        </motion.section>
-      )}
+        {lesson.comparison && (
+          <section className="compare-grid" aria-label="Сравнение хорошего и плохого варианта">
+            <Card className="compare-card is-bad">
+              <Badge tone="error">Неудачно</Badge>
+              <Heading level={3}>{lesson.comparison.bad.title}</Heading>
+              <p>{lesson.comparison.bad.text}</p>
+            </Card>
+            <Card className="compare-card is-good">
+              <Badge tone="success">Лучше</Badge>
+              <Heading level={3}>{lesson.comparison.good.title}</Heading>
+              <p>{lesson.comparison.good.text}</p>
+            </Card>
+          </section>
+        )}
+      </motion.section>
 
       {/* Домашнее задание в Figma */}
       <motion.section variants={item} className="task-panel" aria-label="Домашнее задание в Figma">
-        <div className="task-head">
-          <div className="stack gap-2">
-            <div className="task-badges">
-              <Badge tone="figma">Figma {lesson.task.tool === 'motion' ? 'Motion' : 'Prototype'}</Badge>
-              <Badge tone={taskProgress?.done ? 'success' : 'outline'}>
-                {taskProgress?.done ? '✓ Задание выполнено' : 'Практика'}
-              </Badge>
-            </div>
-            <p className="editorial-kicker">04 / Практика</p>
-            <h2>Домашнее задание</h2>
-          </div>
-          {taskProgress?.done && (
-            <Button variant="secondary" size="sm" onClick={() => setTaskDone(lesson.id, false)}>
-              Снять отметку
-            </Button>
-          )}
-        </div>
-        <div className="task-body">
-          <div>
-            <h3 className="spec-title">Что сделать</h3>
-            <p className="task-goal">{lesson.task.goal}</p>
-          </div>
-          {lesson.task.toolNote && <p className="task-toolnote small muted">{lesson.task.toolNote}</p>}
-
-          {/* Общая рекомендация ко всем заданиям курса */}
-          <div className="task-interface-note">
-            <b className="small">Лучше всего — на вашем интерфейсе</b>
-            <p className="small">
-              Для лучшей практики желательно использовать ваши текущие интерфейсы и экраны: так приёмы урока сразу
-              встроятся в живой проект, а не останутся упражнением. Своего экрана под рукой нет — повторите пример из
-              демо и перенесите принцип на свою задачу позже.
-            </p>
-          </div>
-
-          <div>
-            <p className="spec-title">Условия и ограничения</p>
-            <ul className="stack gap-2 small task-list">
-              {lesson.task.conditions.map((c, i) => (
-                <li key={i}>
-                  <span className="explain-num task-num" aria-hidden="true">{i + 1}</span>
-                  <span>{c}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="spec-title">План работы</h3>
-            <ol className="stack gap-2 small task-list task-steps">
-              {lesson.task.steps.map((st, i) => (
-                <li key={i}>
-                  <span className="task-step-num" aria-hidden="true">{i + 1}</span>
-                  <span>{st}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="task-actions">
-            <Button variant="secondary" size="sm" onClick={() => setHintOpen((v) => !v)} aria-expanded={hintOpen}>
-              {hintOpen ? 'Скрыть подсказку' : 'Показать подсказку'}
-            </Button>
-          </div>
-
-          <Reveal open={hintOpen}>
-            <div className="card card-pad note-card is-warning">
-              <b className="small">Подсказка</b>
-              <p className="small">{lesson.task.hint}</p>
-            </div>
-          </Reveal>
-
-          {/* Быстрый путь: Figma Agents */}
-          <div className="agent-card">
-            <div className="agent-head">
-              <div className="stack gap-2">
-                <h3 className="small">Пример запроса для Figma Agents</h3>
-                <span className="micro muted">
-                  Если Figma Agent доступен в вашем файле, вставьте запрос как черновик. Затем вручную проверьте состояния и триггеры в Present.
-                </span>
-              </div>
-              <Button variant="secondary" size="sm" onClick={copyAgentsPrompt} aria-label="Скопировать запрос для Figma Agents">
-                {copied ? 'Скопировано ✓' : 'Копировать запрос'}
-              </Button>
-            </div>
-            <p className="agent-note micro">
-              Это примерный промт — его можно и нужно доработать: подставьте свой экран, размеры, длительности и
-              формулировки под вашу задачу.
-            </p>
-            <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
-          </div>
-
-          <div>
-            <h3 className="spec-title">Критерии самопроверки</h3>
-            <ul className="stack gap-2 small task-list">
-              {lesson.task.criteria.map((c, i) => (
-                <li key={i}>
-                  <span className="task-diamond" aria-hidden="true">◆</span>
-                  <span>{c}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="task-complete-row">
-            {taskProgress?.done ? (
-              <span className="badge badge-success">Задание отмечено выполненным</span>
-            ) : (
-              <Button onClick={() => setTaskDone(lesson.id, true)}>
-                Отметить задание выполненным
-              </Button>
+        <SectionHeading title="Домашнее задание" />
+        <Card className="task-sheet">
+          <div className="task-head">
+            <Badge tone="figma">Figma {lesson.task.tool === 'motion' ? 'Motion' : 'Prototype'}</Badge>
+            {taskProgress?.done && (
+              <>
+                <Badge tone="success">Задание выполнено</Badge>
+                <Button variant="secondary" size="sm" onClick={() => setTaskDone(lesson.id, false)}>
+                  Снять отметку
+                </Button>
+              </>
             )}
           </div>
-        </div>
+          <div className="task-body">
+            <div>
+              <Heading level={3} className="spec-title">Что сделать</Heading>
+              <p className="task-goal">{lesson.task.goal}</p>
+            </div>
+            {lesson.task.toolNote && <p className="task-toolnote small muted">{lesson.task.toolNote}</p>}
+
+            {/* Общая рекомендация ко всем заданиям курса */}
+            <Card variant="muted" className="task-interface-note">
+              <b className="small">Лучше всего — на вашем интерфейсе</b>
+              <p className="small">
+                Для лучшей практики желательно использовать ваши текущие интерфейсы и экраны: так приёмы урока сразу
+                встроятся в живой проект, а не останутся упражнением. Своего экрана под рукой нет — повторите пример из
+                демо и перенесите принцип на свою задачу позже.
+              </p>
+            </Card>
+
+            <div>
+              <Heading level={3} className="spec-title">Условия и ограничения</Heading>
+              <ul className="stack gap-2 small task-list">
+                {lesson.task.conditions.map((c, i) => (
+                  <li key={i}>
+                    <span className="explain-num task-num" aria-hidden="true">{i + 1}</span>
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <Heading level={3} className="spec-title">План работы</Heading>
+              <ol className="stack gap-2 small task-list task-steps">
+                {lesson.task.steps.map((st, i) => (
+                  <li key={i}>
+                    <span className="task-step-num" aria-hidden="true">{i + 1}</span>
+                    <span>{st}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="task-actions">
+              <Button variant="secondary" size="sm" onClick={() => setHintOpen((v) => !v)} aria-expanded={hintOpen} aria-controls="task-hint">
+                {hintOpen ? 'Скрыть подсказку' : 'Показать подсказку'}
+              </Button>
+              <Reveal open={hintOpen}>
+                <Card variant="muted" className="note-card">
+                  <b>Подсказка</b>
+                  <p>{lesson.task.hint}</p>
+                </Card>
+              </Reveal>
+            </div>
+
+            {/* Быстрый путь: Figma Agents */}
+            <Card className="agent-card" variant="muted">
+              <div className="agent-head">
+                <div className="stack gap-2">
+                  <Heading level={3}>Пример запроса для Figma Agents</Heading>
+                  <span className="small muted">
+                    Если Figma Agent доступен в вашем файле, вставьте запрос как черновик. Затем вручную проверьте состояния и триггеры в Present.
+                  </span>
+                </div>
+                <Button variant="secondary" size="sm" onClick={copyAgentsPrompt} aria-label="Скопировать запрос для Figma Agents">
+                  {copied ? 'Скопировано ✓' : 'Копировать запрос'}
+                </Button>
+              </div>
+              <p className="agent-note micro">
+                Замените названия экранов, размеры и параметры движения на свои.
+              </p>
+              <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+            </Card>
+
+            <div>
+              <Heading level={3} className="spec-title">Критерии самопроверки</Heading>
+              <ul className="stack gap-2 small task-list">
+                {lesson.task.criteria.map((c, i) => (
+                  <li key={i}>
+                    <span className="task-diamond" aria-hidden="true">◆</span>
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="task-complete-row">
+              {taskProgress?.done ? (
+                <Badge tone="success">Задание отмечено выполненным</Badge>
+              ) : (
+                <Button onClick={() => setTaskDone(lesson.id, true)}>
+                  Отметить задание выполненным
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
       </motion.section>
 
       {/* Завершение урока */}
@@ -314,12 +298,12 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
         <div className="complete-text">
           {status === 'completed' ? (
             <>
-              <b>Урок изучен</b>
+              <Heading level={2}>Урок изучен</Heading>
               <p className="small muted">Можно перечитать материал или отменить отметку.</p>
             </>
           ) : (
             <>
-              <b>Урок изучен?</b>
+              <Heading level={2}>Урок изучен?</Heading>
               <p className="small muted">Демо разобрано, домашнее задание понятно — завершите урок одним нажатием.</p>
             </>
           )}
@@ -341,7 +325,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
             <span className="small">{prev.title}</span>
           </button>
         ) : (
-          <span className="lesson-nav-spacer" />
+          <span className="lesson-nav-spacer" aria-hidden="true" />
         )}
         {next ? (
           <button type="button" className="lesson-nav-card is-next" onClick={() => onOpenLesson(next.id)}>

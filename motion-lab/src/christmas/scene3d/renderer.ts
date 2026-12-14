@@ -45,7 +45,15 @@ void main(){
   vec3 lit=vColor*exposure + vColor * vLit * .25;
   float floorBounce=smoothstep(-.2,.95,vWorld.y)*.048;
   lit+=floorBounce;
+#ifdef SANTA_CABIN
+  float copper=max(0.0,dot(n,normalize(vec3(.58,.47,.74))));
+  float sheen=pow(max(0.0,dot(n,normalize(vec3(.46,.79,.69)))),19.0);
+  lit+=vColor*vec3(.21,.09,.028)*copper+vec3(.13,.077,.034)*sheen;
+  lit+=max(vLit,0.0)*vec3(.17,.10,.045);
+  float fog=smoothstep(20.0,62.0,vDepth)*.46;
+#else
   float fog=smoothstep(12.0,56.0,vDepth)*.94;
+#endif
   if(vLit < 0.0){gl_FragColor=vec4(mix(vColor,uHaze,fog), -vLit*(1.0-fog));return;}
   gl_FragColor=vec4(clamp(mix(lit,uHaze,fog),0.0,1.0),1.0);
 }`;
@@ -101,7 +109,7 @@ export function createRenderer(gl:WebGLRenderingContext,kind:Model,low:boolean):
   const buffers:WebGLBuffer[]=[],progs:WebGLProgram[]=[];
   const release=()=>{ for(const b of buffers)gl.deleteBuffer(b);for(const p of progs)gl.deleteProgram(p); };
   try {
-    const p=program(gl,vr,fr);progs.push(p);
+    const p=program(gl,vr,kind==='santa'?'#define SANTA_CABIN\n'+fr:fr);progs.push(p);
     const placements=['aPos','aNormal','aColor','aLit'].map(k=>gl.getAttribLocation(p,k));
     const read=(x:string)=>gl.getUniformLocation(p,x);
     const u={camera:read('uCamera'),haze:read('uHaze'),move:read('uMove'),eye:read('uEye')};

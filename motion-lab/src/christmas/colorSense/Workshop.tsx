@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
+import { bauble, contact, garland, glow, spruce } from '../winterMaterials';
 
 type Vec = [number, number, number];
 type Face = { points: Vec[]; color: string; layer: number };
-const PAPER = '#ebe5d5', SNOW = '#fcf2dc', PINE = '#28473f', ICE = '#83aaa7', GOLD = '#d9aa6d', NIGHT = '#253e3c';
+const PAPER = '#e0e6f8', SNOW = '#f6f9ff', ICE = '#058e80', GOLD = '#ffc24c', NIGHT = '#713722';
+const trees = [[-8.1,-3.3],[6.8,-2.2],[8.5,2.7],[-8,2.3]];
+const windows = [-7,-2.4,2.2,6.8];
 const mesh: Face[] = [];
 let layer = 0;
 function block(x: number, y: number, z: number, w: number, h: number, d: number, color: string) {
-  const a: Vec = [x,y,z], b: Vec = [x+w,y,z], c: Vec = [x+w,y,z+d], e: Vec = [x,y,z+d];
+  const a: Vec = [x,y,z], c: Vec = [x+w,y,z+d], e: Vec = [x,y,z+d];
   const f: Vec = [x,y+h,z], g: Vec = [x+w,y+h,z], i: Vec = [x+w,y+h,z+d], j: Vec = [x,y+h,z+d];
-  for (const [points,tone] of [[[a,b,c,e],.6],[[f,g,i,j],1.12],[[a,b,g,f],.87],[[b,c,i,g],.72],[[c,e,j,i],.9],[[e,a,f,j],1]] as [Vec[],number][]) {
+  for (const [points,tone] of [[[f,g,i,j],1.12],[[c,e,j,i],.9],[[e,a,f,j],1]] as [Vec[],number][]) {
     mesh.push({points,color:shade(color,tone),layer});
   }
 }
@@ -16,41 +19,43 @@ function shade(hex: string, factor: number) {
   const n = parseInt(hex.slice(1),16);
   return 'rgb('+[16,8,0].map(shift=>Math.round(Math.min(255,((n>>shift)&255)*factor))).join(',')+')';
 }
-function pyramid(x: number,y: number,z: number,w: number,h: number,color: string) {
-  const peak: Vec=[x,y+h,z];
-  const points: Vec[]=[[x-w,y,z-w],[x+w,y,z-w],[x+w,y,z+w],[x-w,y,z+w]];
-  points.forEach((v,i)=>mesh.push({points:[v,points[(i+1)%4],peak],color:shade(color,[.72,1.08,.91,.8][i]),layer}));
-}
-block(-10,-.8,-7,20,.65,14,'#566c62');
-block(-10,-.15,-7,20,.16,14,PAPER);
-for (let i=0;i<15;i++) block(-9.7,-.015,-6.8 + i*.94,19.4,.025,.02,'#a5a798');
+block(-10,-.88,-7,20,.49,14,'#45acce');
 layer=1;
-block(-9.6,0,-6.9,19.2,4.35,.35,'#698477');
-block(-9.7,0,-6.9,.35,4.35,8.2,'#59756d');
-block(-9.72,4.32,-6.95,19.45,.17,.48,SNOW);
-for (const x of [-7,-2.4,2.2,6.8]) {
+block(-10,-.39,-7,20,.4,14,PAPER);
+layer=2;
+block(-7.3,0,-5.95,14.6,.04,10.7,'#dca473');
+layer=3;
+block(-9.6,0,-6.9,19.2,4.35,.35,'#c78150');
+block(-9.7,0,-6.9,.35,4.35,8.2,'#b56745');
+block(-9.72,4.32,-6.95,19.45,.32,.55,SNOW);
+// Put trim after the wall rather than sorting it against the wall midpoint.
+for (const x of windows) {
+  layer=4;
   block(x,1.75,-6.55,2.05,1.55,.11,NIGHT);
+  layer=5;
   block(x+.15,1.88,-6.43,.8,1.3,.06,GOLD);
-  block(x+1.08,1.88,-6.43,.81,1.3,.06,'#e3c08e');
+  block(x+1.08,1.88,-6.43,.81,1.3,.06,'#ffe18c');
+  layer=6;
   block(x-.13,1.65,-6.38,2.33,.12,.17,SNOW);
 }
-layer=2;
-for (const [x,z] of [[-8.1,-3.3],[6.8,-2.2],[8.5,2.7],[-8,2.3]]) {
-  block(x-.1,0,z-.1,.22,.79,.22,'#745643');
-  for(let i=0;i<3;i++) {
-    pyramid(x,.52 + i*.61,z,1.05 - i*.23,1.34,PINE);
-    pyramid(x,.84 + i*.61,z,.78 - i*.19,1.03,SNOW);
-  }
+for (const [x,z] of trees) {
+  layer=14;
   block(x+.72,0,z+.55,.67,.48,.66,iColor(x));
+  layer=15;
   block(x+.99,.48,z+.48,.12,.05,.79,GOLD);
 }
-function iColor(n:number){return n>0?'#ab6254':ICE}
+function iColor(n:number){return n>0?'#db3447':ICE}
 for(const x of [-5.9,4.3]) {
+  layer=16;
+  for(const z of [-2.4,.57])for(const offset of [.14,1.42])block(x+offset,0,z,.14,.6,.14,NIGHT);
+  layer=17;
   block(x,.58,-2.6,1.7,.12,3.4,'#7e5141');
-  for(const z of [-2.4,.57]) block(x+.14,0,z,.14,.6,.14,NIGHT);
-  for(let p=0;p<6;p++) block(x+.14,.71,-2.37+p*.47,1.39,.075,.36,['#a95f56','#d2ae72','#789a97','#a5ac6f','#b67b69','#b0a7b6'][p]);
+  layer=18;
+  for(let p=0;p<6;p++) block(x+.14,.71,-2.37+p*.47,1.39,.075,.36,['#df3a43','#ffb33e','#05aa91','#8bca65','#fd8143','#9c78e2'][p]);
 }
+layer=19;
 block(-2.87,.05,2.61,5.74,.22,1.34,'#c7af86');
+layer=20;
 for(let i=0;i<8;i++) block(-2.57+i*.65,.27,2.83,.5,.13,.86,['#a7584c','#be8557','#d7ad75','#9ca06b','#5d8981','#587891','#8b7594','#b6778e'][i]);
 
 export default function Workshop({ still, low, paused }: { still?: boolean; low?: boolean; paused?: boolean }) {
@@ -60,19 +65,72 @@ export default function Workshop({ still, low, paused }: { still?: boolean; low?
     if (!canvas || !ctx) return;
     let id=0, previous=-Infinity;
     const paint = (time:number) => {
-      const w=canvas.width, h=canvas.height, portrait=w/h<.79;
-      const scale=portrait ? Math.min(w/13.8,h/12.3) : Math.min(w/24,h/13.7);
+      const w=canvas.width, h=canvas.height, portrait=w/h<.85;
+      const scale=portrait ? Math.min(w/21,h/18) : Math.min(w/22,h/16.5);
       const yaw=-.13+(still||low||paused?0:Math.sin(time/4600)*.09), rise=.62;
       const cy=Math.cos(yaw), sy=Math.sin(yaw);
-      const points=(v:Vec) => {const xx=v[0]*cy-v[2]*sy, zz=v[0]*sy+v[2]*cy;return [w*.5+xx*scale,h*(portrait?.38:.57)+(zz*rise-v[1]*.83)*scale,zz+v[1]*rise*.72]};
+      const points=(v:Vec) => {const xx=v[0]*cy-v[2]*sy, zz=v[0]*sy+v[2]*cy;return [w*.5+xx*scale,h*(portrait?.31:.55)+(zz*rise-v[1]*.83)*scale,zz+v[1]*rise*.72]};
       const grade=ctx.createLinearGradient(0,0,w,h);
-      grade.addColorStop(0,'#2d4d47');grade.addColorStop(1,'#839c8d');
+      grade.addColorStop(0,'#918cb5');grade.addColorStop(.47,'#e4e6f4');grade.addColorStop(1,'#a4a4ca');
       ctx.fillStyle=grade;ctx.fillRect(0,0,w,h);
       const faces=mesh.map(({points:p,color,layer})=>{const out=p.map(points);return {out,color,layer,depth:out.reduce((sum,v)=>sum+v[2],0)/out.length};});
       faces.sort((a,b)=>(a.layer-b.layer)||(a.depth-b.depth));
-      for(const {out,color} of faces){
+      const stroke=(a:number[],b:number[],thickness:number,color:string)=>{
+        ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+        ctx.strokeStyle=color;ctx.lineWidth=thickness*scale;ctx.stroke();
+      };
+      ctx.lineJoin='round';ctx.lineCap='round';
+      contact(ctx,w*.5,h*(portrait?.42:.75),scale*14,scale*5);
+      let previousLayer=-1;
+      for(const {out,color,layer} of faces){
+        if(layer!==previousLayer) {
+          if(layer===3) {
+            // Lightly bevel each plank, then anchor furniture with soft shadows.
+            for(let n=0;n<11;n++){
+              const z=-5.95+n*.97;
+              stroke(points([-7.25,.04,z]),points([7.25,.04,z]),.048,'#99513980');
+              stroke(points([-7.25,.04,z+.05]),points([7.25,.04,z+.05]),.038,'#ffe7bba8');
+              if(!low) for(let j=0;j<5;j++){
+                const x=-6.93+j*2.7+.2*Math.cos(n*4+j), zz=z+.2+Math.abs(Math.sin(n+j))*.52;
+                stroke(points([x,.04,zz]),points([x+.7+(j%3)*.65,.04,zz-.025]),.018,'#a6562f55');
+              }
+            }
+            for(const x of [-5,5]){
+              const [tx,ty]=points([x,0,-.8]);contact(ctx,tx,ty+scale*.15,scale*1.95,scale*1.64);
+            }
+          }
+          if(layer===4) {
+            for(let i=1;i<9;i++){
+              const y=i*.48;
+              stroke(points([-9.27,y,-6.55]),points([9.5,y,-6.55]),.047,'#75352277');
+              stroke(points([-9.27,y+.05,-6.55]),points([9.5,y+.05,-6.55]),.04,'#fecd8888');
+            }
+            stroke(points([-9.58,4.53,-6.68]),points([9.54,4.53,-6.68]),.44,'#e5e9ff');
+            stroke(points([-9.58,4.62,-6.68]),points([9.54,4.62,-6.68]),.31,'#fbfcff');
+          }
+          if(layer===14) {
+            for(const x of windows) {
+              const [wx,wy]=points([x+1,2.49,-6.32]);
+              glow(ctx,wx,wy,scale*2,.68);
+              stroke(points([x+.07,2.53,-6.37]),points([x+1.98,2.53,-6.37]),.067,'#934b2d');
+              stroke(points([x+1.01,1.88,-6.37]),points([x+1.01,3.2,-6.37]),.073,'#934b2d');
+              stroke(points([x-.05,1.73,-6.38]),points([x+2.10,1.73,-6.38]),.19,'#fffafa');
+            }
+            for(let i=0;i<4;i++){
+              const x=-9.2+4.65*i;
+              garland(ctx,points([x,4.25,-6.34]),points([x+4.65,4.25,-6.34]),8,scale*.37,scale*.087,still||low||paused?0:time/800);
+            }
+            for(const [x,z] of trees) {
+              const [tx,ty]=points([x,.02,z]);spruce(ctx,tx,ty,scale*(z>0?3.5:3.88),z>0?1:2);
+            }
+          }
+          previousLayer=layer;
+        }
         ctx.beginPath();out.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-        ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+        ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=layer<2?scale*.19:layer<4?scale*.06:scale*.028;ctx.stroke();
+      }
+      for(const [x,z] of trees){
+        const [tx,ty]=points([x+1,.53,z+.85]);bauble(ctx,tx,ty,scale*.118,true);
       }
       if (!low) {
         ctx.fillStyle='#fffae7bc';

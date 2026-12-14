@@ -1,4 +1,5 @@
-import { type Assets, type Metric, dotShade, orbit, project, sprite, star } from './model';
+import { type Assets, type Metric, dotShade, project, sprite, star } from './model';
+import { drawTrain } from './locomotive';
 const TAU=Math.PI*2;
 const ribbons=['#ac5655','#dde5cf','#e6b570','#6f9297'];
 const rad=(v:number)=>v*TAU;
@@ -90,31 +91,6 @@ function smoke(c:CanvasRenderingContext2D,m:Metric,t:number,x:number,z:number,y:
   }
   c.globalAlpha=1;
 }
-function drawTrain(c:CanvasRenderingContext2D,m:Metric,a:Assets,t:number,still:boolean,low:boolean){
-  const angle=(still?1.52:t*.170+1.52), cars=low?2:3;
-  const h=Math.max(15,35*m.sz);
-  const load=(i:number)=>{const u=angle-i*.140,p=orbit(u), [x,y]=project(m,...p);return {x,y,u,i};};
-  const vehicles=Array.from({length:cars+1},(_,i)=>load(i)).sort((a,b)=>a.y-b.y);
-  for(const a0 of vehicles) {
-    const {x,y,u,i}=a0;
-    const [v]=project(m,...orbit(u+.08)), [w]=project(m,...orbit(u-.08));const flip=v<w;
-    if(i>0){
-      const lead=load(i-1);c.beginPath();c.moveTo(x,y-h*.20);c.lineTo(lead.x,lead.y-h*.18);
-      c.lineWidth=Math.max(.7,2*m.sz);c.strokeStyle='#425b63';c.stroke();
-    }
-    dotShade(c,x,y+1,h*.57,h*.084,.20);
-    const name=i?'wagon':'train';
-    if(!sprite(c,a,name,x,y,h*(i?.84:1),flip)) {
-      c.fillStyle=i?'#698e77':'#a8524d';c.fillRect(x-h*.44,y-h*.48,h*.88,h*.42);
-      c.fillStyle='#284756';c.fillRect(x-h*.45,y-h*.13,h*.90,h*.13);
-    }
-    if(i===0&&!still){
-      c.globalAlpha=.55;const x1=x+(flip?-1:1)*h*.41;
-      c.fillStyle='#fff2b6';c.beginPath();c.arc(x1,y-h*.36,Math.max(1.5,2.2*m.sz),0,TAU);c.fill();c.globalAlpha=1;
-      if(!low)smoke(c,m,t,...orbit(u).slice(0,2) as [number,number],.84,4);
-    }
-  }
-}
 function fly(c:CanvasRenderingContext2D,m:Metric,a:Assets,t:number,stage:number,still:boolean){
   const every=stage>=4?30:36, local=still?every*.19:((t+3.1)%every);
   const distance=local/10.7,s=Math.max(12,m.sz*30);
@@ -161,7 +137,7 @@ export const lifeStage=(stars:number)=>phases.filter(x=>stars>=x).length;
 export function paintLife(c:CanvasRenderingContext2D,m:Metric,a:Assets,stars:number,t:number,still:boolean,low:boolean) {
   c.clearRect(0,0,m.w,m.h);
   const stage=lifeStage(stars);
-  drawTrain(c,m,a,t,still,low);
+  drawTrain(c,m,t,still,low);
   for(const w of walkers)if(w.unlock<=stage)walk(c,m,a,w,t,still);
   if(stage>=1)snowball(c,m,a,t,stage,still);
   if(stage>=2)gifting(c,m,a,t,stage,still);

@@ -4,6 +4,12 @@
    ============================================================ */
 
 import { type ReactNode, type CSSProperties } from 'react';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { IconButton } from '@astryxdesign/core/IconButton';
+import { ToggleButton } from '@astryxdesign/core/ToggleButton';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Badge, Button } from '../components/ui/Kit';
 import { type Clock, usePrefersReducedMotion } from './useClock';
 import { sec } from './motion';
 
@@ -38,6 +44,10 @@ export const ResetIcon = ({ size = 15 }: { size?: number }) => (
 
 /* ---------- Сцена ---------- */
 
+export function DemoCard({ children }: { children: ReactNode }) {
+  return <Card className="demo-card">{children}</Card>;
+}
+
 export interface DemoStageProps {
   children: ReactNode;
   /** Подпись в левом верхнем углу сцены */
@@ -57,20 +67,17 @@ export interface DemoStageProps {
 export function DemoStage({ children, caption, hint, status, tall, short, style, className, label }: DemoStageProps) {
   return (
     <div className={`demo-block${className ? ` ${className}` : ''}`}>
-      {caption && <p className="demo-caption">{caption}</p>}
+      {caption && <Heading level={3} className="demo-caption">{caption}</Heading>}
       <div
-        className={`demo-stage${tall ? ' is-tall' : ''}${short ? ' is-short' : ''}`}
-        style={style}
+        className="demo-stage"
         role="group"
         aria-label={label ?? 'Интерактивная демонстрация анимации'}
       >
-        {children}
-        {/* Живой статус демо: постоянный слот снизу по центру —
-            не смещается и не прыгает при обновлении значений */}
+        <div className={`demo-scene${tall ? ' is-tall' : ''}${short ? ' is-short' : ''}`} style={style}>
+          {children}
+        </div>
         {status != null && (
-          <div className="stage-status" aria-hidden="true">
-            <span>{status}</span>
-          </div>
+          <div className="stage-status" aria-hidden="true"><span>{status}</span></div>
         )}
       </div>
       {hint && <p className="demo-desc">{hint}</p>}
@@ -90,24 +97,17 @@ export interface PlaybackBarProps {
 export function PlaybackBar({ clock, noScrub, extra }: PlaybackBarProps) {
   const reduced = usePrefersReducedMotion();
   return (
-    <div className="demo-controls" role="group" aria-label="Управление воспроизведением">
-      <button
-        type="button"
+    <div className="demo-controls playback-bar" role="group" aria-label="Управление воспроизведением">
+      <IconButton
         className="play-btn"
+        label={clock.playing ? 'Пауза' : 'Воспроизвести'}
+        icon={clock.playing ? <PauseIcon /> : <PlayIcon />}
+        variant="primary"
         onClick={clock.toggle}
-        aria-label={clock.playing ? 'Пауза' : 'Воспроизвести'}
-      >
-        {clock.playing ? <PauseIcon /> : <PlayIcon />}
-      </button>
-      <button
-        type="button"
-        className="stage-chip"
-        onClick={clock.replay}
-        style={{ background: 'var(--surface-3)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }}
-        aria-label="Повторить с начала"
-      >
-        <ReplayIcon size={13} /> С начала
-      </button>
+      />
+      <Button variant="secondary" className="playback-replay" onClick={clock.replay} aria-label="Повторить с начала">
+        <span className="demo-button-label"><ReplayIcon /> С начала</span>
+      </Button>
       {!noScrub && (
         <input
           type="range"
@@ -119,15 +119,13 @@ export function PlaybackBar({ clock, noScrub, extra }: PlaybackBarProps) {
           aria-valuetext={`${Math.round(clock.t)} мс из ${Math.round(clock.duration)} мс`}
           onChange={(e) => { clock.pause(); clock.seek(Number(e.target.value)); }}
           aria-label="Перемотка по таймлайну"
-          style={{
-            background: `linear-gradient(to right, var(--accent) ${clock.progress * 100}%, var(--surface-3) ${clock.progress * 100}%)`,
-          }}
+          style={{ '--fill': `${clock.progress * 100}%` } as CSSProperties}
         />
       )}
-      <span className="micro muted playback-time" style={{ fontVariantNumeric: 'tabular-nums', minWidth: 76 }}>
+      <span className="playback-time">
         {(clock.t / 1000).toFixed(2)} / {sec(clock.duration)}
       </span>
-      {reduced && <span className="badge badge-warning" title="Включён режим уменьшения движения">Reduced motion</span>}
+      {reduced && <Badge>Без автозапуска</Badge>}
       {extra}
     </div>
   );
@@ -169,9 +167,7 @@ export function Param({ label, value, min, max, step = 1, unit = '', disabled, o
         aria-label={label}
         aria-valuetext={display}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{
-          background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${fill}%, var(--range-track) ${fill}%, var(--range-track) 100%)`,
-        }}
+        style={{ '--fill': `${fill}%` } as CSSProperties}
       />
     </label>
   );
@@ -188,45 +184,31 @@ export interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
   return (
-    <div className="seg" role="group" aria-label={ariaLabel ?? 'Выбор варианта'}>
+    <SegmentedControl
+      className={`seg seg-${options.length}`}
+      label={ariaLabel ?? 'Выбор варианта'}
+      layout="fill"
+      value={value}
+      onChange={(v) => onChange(v as T)}
+    >
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          className={o.value === value ? 'is-active' : ''}
-          onClick={() => onChange(o.value)}
-          aria-pressed={o.value === value}
-        >
-          {o.label}
-        </button>
+        <SegmentedControlItem key={o.value} value={o.value} label={o.label} />
       ))}
-    </div>
+    </SegmentedControl>
   );
 }
 
 /* ---------- Чип-переключатель сцены ---------- */
 
-export function StageChip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) {
-  return (
-    <button
-      type="button"
-      className={`stage-chip${on ? ' is-on' : ''}`}
-      onClick={onClick}
-      aria-pressed={on}
-      title={title}
-    >
-      {children}
-    </button>
-  );
+export function StageChip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: string; title?: string }) {
+  return <ToggleButton className="stage-chip" isPressed={on} label={children} onPressedChange={onClick} tooltip={title} />;
 }
-
-/* ---------- Кнопка Reset сцены ---------- */
 
 export function StageReset({ onClick, label = 'Сбросить' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" className="stage-chip" onClick={onClick} style={{ marginLeft: 'auto' }}>
-      <ResetIcon size={13} /> {label}
-    </button>
+    <Button variant="secondary" className="stage-reset" onClick={onClick}>
+      <span className="demo-button-label"><ResetIcon /> {label}</span>
+    </Button>
   );
 }
 

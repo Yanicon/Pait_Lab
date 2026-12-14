@@ -1,3 +1,4 @@
+import "../styles/games.css";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { bindAction } from './engine';
@@ -5,7 +6,7 @@ import { WINTER, drawSnow, drawWinterSky, hudText, makeSnow, type Flake } from '
 import type { Frame } from './engine';
 
 type StageProps = {
-  title: string; status: string; buttonLabel: string; canvasRef: RefObject<HTMLCanvasElement>;
+  title: string; status: string; buttonLabel: string; canvasRef: RefObject<HTMLCanvasElement | null>;
   action: () => void; controls?: ReactNode; onDirection?: (direction: -1 | 1) => void; actionEnabled?: boolean;
 };
 

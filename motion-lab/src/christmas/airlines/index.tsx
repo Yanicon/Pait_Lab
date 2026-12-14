@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
 import { GAMES_URL } from '../../games/winterRoutes';
 import type { ChristmasGameProps } from '../contract';
 import { GameArt, GameButton, Meter, Stars } from '../kit';
 import { BIOMES, MISSIONS, PRICES, RELEASE_DISTANCE, START, STEP, biomeAt, createRun, ground, isObstacle, makeTrack, powerVelocity, reward, slideEfficiency, speedCap, tick, tryJump, type Biome, type Run, type UpgradeId } from './physics';
 import { batSkin, draw, type ScenePhase } from './painter';
 import { createVolume } from './volume';
+import '../game-ui.css';
 import './airlines.css';
 
 const styles = new Intl.NumberFormat('ru-RU');
@@ -261,31 +263,33 @@ export default function Airlines(props:ChristmasGameProps) {
       <canvas className="ai-canvas" aria-hidden="true" ref={canvas}/>
       <canvas className="ai-volume" aria-hidden="true" ref={volumeCanvas}/>
     </div>
-    {!panel&&<header className="ai-head">
-      <div className="ai-label"><span>{s.endless?'БЕСКОНЕЧНЫЙ РЕЖИМ':'КАМПАНИЯ'}</span><strong>Рейс {String(version).padStart(2,'0')}</strong></div>
+    {!panel&&<div className="ai-top">
+    <header className="ai-head">
+      <div className="ai-label play-surface"><span>{s.endless?'Бесконечный режим':'Кампания'}</span><strong>Рейс {String(version).padStart(2,'0')}</strong></div>
       <nav className="ai-tools" aria-label="Лётное меню">
         <GameButton aria-label="Открыть ангар" data-flight-opener="hangar" disabled={!between} onClick={()=>togglePanel('hangar')}>Ангар</GameButton>
         <GameButton aria-label="Открыть миссии" data-flight-opener="missions" onClick={()=>togglePanel('missions',Math.max(0,next<0?9:next))}>Миссии</GameButton>
-        <GameButton aria-label="Открыть мастерскую" data-flight-opener="shop" disabled={!between} onClick={()=>togglePanel('shop')}>Мастерская <span className="ai-wallet">{n(p.coins)}</span></GameButton>
-        <GameButton className="ai-help" aria-label="Как играть" data-flight-opener="help" onClick={()=>togglePanel('help')}>?</GameButton>
+        <GameButton aria-label="Открыть мастерскую" data-flight-opener="shop" disabled={!between} onClick={()=>togglePanel('shop')} endContent={<span className="ai-wallet">{n(p.coins)}</span>}>Мастерская</GameButton>
+        <GameButton className="ai-help" aria-label="Как играть" data-flight-opener="help" onClick={()=>togglePanel('help')} iconOnly icon={<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="10" cy="10" r="8"/><path d="M7.5 7.7a2.5 2.5 0 1 1 4.1 1.8c-1 .9-1.6 1-1.6 2.1M10 14v.1"/></svg>} />
       </nav>
-    </header>}
-    {!panel&&<div className="ai-hud" aria-label="Показатели полёта">
-      <div><span>ДАЛЬНОСТЬ</span><strong>{n(r?.x??0)} м</strong></div>
-      <div><span>СКОРОСТЬ</span><strong>{n((r?.vx??0)*3.6)} км/ч</strong></div>
-      <div><span>МОНЕТЫ</span><strong>{n(r?.stats.coins??0)}</strong></div>
-      <div><span>ПРЫЖКИ</span><strong>{r?.charges??3}/3</strong>{r?.cooldown&&activeFlight(s.phase)?<progress aria-label="Восстановление прыжка" max={.7} value={.7-r.cooldown}/>:null}</div>
-      <div className="ai-hud-track"><span>{s.endless?'БЕСКОНЕЧНЫЙ РЕЖИМ':biomeAt(r?.x??0).name.toUpperCase()}</span><strong>{s.endless?n(p.endlessDistance)+' м · рекорд':(r?.release?'В РЕЛИЗЕ':'ДО PRODUCTION: '+n(Math.max(0,5000-(r?.x??0)))+' м')}</strong></div>
-    </div>}
-    {!panel&&s.phase!=='pause'&&<div className="ai-cues">
+    </header>
+    <div className="ai-hud play-surface" aria-label="Показатели полёта">
+      <div><span>Дальность</span><strong>{n(r?.x??0)} м</strong></div>
+      <div><span>Скорость</span><strong>{n((r?.vx??0)*3.6)} км/ч</strong></div>
+      <div><span>Монеты</span><strong>{n(r?.stats.coins??0)}</strong></div>
+      <div><span>Прыжки</span><strong>{r?.charges??3}/3</strong>{r?.cooldown&&activeFlight(s.phase)?<progress aria-label="Восстановление прыжка" max={.7} value={.7-r.cooldown}/>:null}</div>
+      <div className="ai-hud-track"><span>{s.endless?'Бесконечный режим':biomeAt(r?.x??0).name}</span><strong>{s.endless?n(p.endlessDistance)+' м · рекорд':(r?.release?'В релизе':'До релиза: '+n(Math.max(0,RELEASE_DISTANCE-(r?.x??0)))+' м')}</strong></div>
+    </div>
+    {s.phase!=='pause'&&<div className="ai-cues">
       {r?.shield ? <span className="ai-shield">Щит · {Math.ceil(r.shield)} с</span>:null}
       {r?.release&&s.phase==='finished'?<span className="ai-shield ai-finish">PRODUCTION · RELEASE</span>:null}
     </div>}
+    </div>}
     {!panel&&s.phase==='pause'&&<section className="ai-pause-overlay" aria-label="Пауза">
-      <div className="ai-pause-card"><p className="ai-eyebrow">ПОЛЁТ ПРИОСТАНОВЛЕН</p><h2>Пауза</h2>
+      <div className="ai-pause-card play-surface"><p className="ai-eyebrow">Figma Airlines</p><h2>Пауза</h2>
         <div className="ai-actions"><GameButton primary onClick={toggle}>Продолжить</GameButton><GameButton onClick={()=>reset(s.endless)}>Прервать без награды</GameButton></div></div>
     </section>}
-    {!panel&&s.phase!=='pause'&&<footer className="ai-controls" data-flight={compact}>
+    {!panel&&s.phase!=='pause'&&<footer className="ai-controls play-surface" data-flight={compact}>
       <div className="ai-aim">
         {s.phase==='aim'||s.phase==='power'?<>
           <Meter label={s.phase==='aim'?'Угол':'Сила удара'} value={Math.round(measure*100)} max={100}
@@ -296,19 +300,21 @@ export default function Airlines(props:ChristmasGameProps) {
       <div className="ai-actions">
         {s.phase==='finished'&&ended&&<GameButton onClick={()=>openPanel('result')}>Итог</GameButton>}
         <GameButton primary disabled={actionsBlocked} onClick={action}>{keyName}</GameButton>
-        <GameButton aria-label="Пауза" onClick={toggle} disabled={s.phase==='finished'||props.paused}><span aria-hidden="true">Ⅱ</span> <kbd>Esc</kbd></GameButton>
+        <GameButton aria-label="Пауза" onClick={toggle} disabled={s.phase==='finished'||props.paused}
+          icon={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg>}>Esc</GameButton>
       </div>
     </footer>}
     {panel&&<dialog ref={pane} className="ai-overlay" aria-label={panel==='shop'?'Мастерская улучшений':menuName[panel]} onCancel={e=>{e.preventDefault();openPanel(null);}}>
-      <div className="ai-sheet">
-        <header><div><p className="ai-eyebrow">FIGMA AIRLINES / {panel==='result'&&ended?.newRecord?'НОВЫЙ РЕКОРД':'ПОЛЁТ ДО PRODUCTION'}</p><h2 ref={panelTitle} tabIndex={-1}>{menuName[panel]}</h2></div>
-          <GameButton aria-label={panel==='shop'?'Закрыть мастерскую':'Закрыть '+menuName[panel].toLowerCase()} onClick={()=>openPanel(null)}>×</GameButton></header>
+      <div className="ai-sheet play-surface">
+        <header><div><p className="ai-eyebrow">{panel==='result'&&ended?.newRecord?'Новый рекорд':'Figma Airlines'}</p><h2 ref={panelTitle} tabIndex={-1}>{menuName[panel]}</h2></div>
+          <GameButton subtle iconOnly aria-label={panel==='shop'?'Закрыть мастерскую':'Закрыть '+menuName[panel].toLowerCase()} onClick={()=>openPanel(null)}
+            icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>} /></header>
         <div className="ai-sheet-body" key={panel+'-'+page}>
           {panel==='shop'&&(()=>{const u=UPGRADE[page]??UPGRADE[0],lvl=upgrades[u.id],price=PRICES[lvl+1]??0,max=lvl>=10;
             return <article className="ai-upgrade"><div className="ai-product">{u.id==='power'?<GameArt className="ai-bat-art" name={'bat-'+batSkin(lvl)} alt={BATS[batSkin(lvl)]}/>:<ShopIcon id={u.id} rank={lvl}/>}</div>
               <div><p className="ai-eyebrow">УРОВЕНЬ {lvl} / 10 · БАЛАНС {n(p.coins)}</p><h3>{u.name}</h3>
                 <p className="ai-detail">{u.describe}</p><p className="ai-value">{u.format(lvl)}{max?' · MAX':' → '+u.format(lvl+1)}</p>
-                <GameButton disabled={max||p.coins<price} onClick={()=>{if(props.buy(u.id)){props.sound('purchase');setFeedback(u.name+': уровень '+(lvl+1));}}}>{max?'Максимум':'Улучшить · '+n(price)}</GameButton>
+                <GameButton primary disabled={max||p.coins<price} onClick={()=>{if(props.buy(u.id)){props.sound('purchase');setFeedback(u.name+': уровень '+(lvl+1));}}}>{max?'Максимум':'Улучшить · '+n(price)}</GameButton>
                 {feedback&&<p className="ai-note" role="status">{feedback}</p>}
               </div></article>})()}
           {panel==='help'&&<article className="ai-copy"><p className="ai-eyebrow">ИНСТРУКТАЖ {page+1} / 4</p><h3>{RULES[page][0]}</h3><p>{RULES[page][1]}</p></article>}
@@ -320,7 +326,7 @@ export default function Airlines(props:ChristmasGameProps) {
           </article>}
           {panel==='hangar'&&(page===0?<article className="ai-copy"><p className="ai-eyebrow">РЕЙСЫ</p><h3>Выбрать режим</h3>
             <p>Кампания: {n(p.bestDistance)} м. Бесконечный рейс: {endlessUnlocked?n(p.endlessDistance)+' м':'откроется после первого релиза'}.</p>
-            <div className="ai-actions"><GameButton disabled={!s.endless||!between} onClick={()=>reset(false)}>Кампания</GameButton><GameButton disabled={!endlessUnlocked||s.endless||!between} onClick={()=>reset(true)}>Бесконечный полёт</GameButton></div>
+            <div className="ai-actions"><GameButton aria-pressed={!s.endless} disabled={!s.endless||!between} onClick={()=>reset(false)}>Кампания</GameButton><GameButton aria-pressed={s.endless} disabled={!endlessUnlocked||s.endless||!between} onClick={()=>reset(true)}>Бесконечный полёт</GameButton></div>
           </article>:page===1?<article className="ai-copy"><p className="ai-eyebrow">СКИН МАКЕТА</p><h3>{SKINS[skin]}</h3><p>Доступно {group+1} из {SKINS.length}. На физику полёта не влияет.</p>
             <div className="ai-actions ai-skins">{SKINS.map((k,i)=><GameButton aria-pressed={i===skin} key={k} disabled={i>group||!between} onClick={()=>{setSkin(i);props.saveDraft({skin:i});props.sound('select');}}>{k}</GameButton>)}</div>
           </article>:page===2?<article className="ai-copy"><p className="ai-eyebrow">МАКЕТ</p><h3>FINAL_final_v{version}.fig</h3>
@@ -330,8 +336,8 @@ export default function Airlines(props:ChristmasGameProps) {
           {panel==='result'&&ended&&<article className="ai-results">
             {page===0?<><p>Награда: <strong>{n(ended.payout.total)} монет</strong>. Собрано: {n(ended.run.stats.coins)} + {n(ended.payout.distanceCoins)} за дальность{ended.payout.record?' + '+ended.payout.record+' за рекорд':''}.</p>
               <p>{ended.run.release?'Макет у разработки. И да, уже есть небольшая правочка.':ended.run.lastCause+'.'}</p></>:null}
-            {page<2?<dl className="ai-result-stats">{resultRows.slice(page*4,page*4+4).map(([v,x])=><div key={v}><dt>{v}</dt><dd>{x}</dd></div>)}</dl>:<div className="ai-copy"><p className="ai-eyebrow">ЗВЁЗДЫ МИССИИ</p><h3>{MISSIONS[hitStars[page-2].i][0]}</h3><Stars count={hitStars[page-2].value}/></div>}
-            <div className="ai-actions"><GameButton primary onClick={()=>reset(s.endless)}>Ещё попытка</GameButton><GameButton onClick={()=>openPanel('shop')}>Прокачать</GameButton><a className="x-button" href={GAMES_URL}>На карту</a></div>
+            {page<2?<dl className="ai-result-stats play-stats">{resultRows.slice(page*4,page*4+4).map(([v,x])=><div key={v}><dt>{v}</dt><dd>{x}</dd></div>)}</dl>:<div className="ai-copy"><p className="ai-eyebrow">ЗВЁЗДЫ МИССИИ</p><h3>{MISSIONS[hitStars[page-2].i][0]}</h3><Stars count={hitStars[page-2].value}/></div>}
+            <div className="ai-actions"><GameButton primary onClick={()=>reset(s.endless)}>Ещё попытка</GameButton><GameButton onClick={()=>openPanel('shop')}>Прокачать</GameButton><Button size="lg" variant="secondary" className="x-button" href={GAMES_URL} label="На карту" /></div>
           </article>}
         </div>
         <nav className="ai-pager" aria-label="Страницы лётного меню"><GameButton aria-label="Предыдущая страница" disabled={page<=0} onClick={()=>setPage(v=>Math.max(0,v-1))}>←</GameButton>

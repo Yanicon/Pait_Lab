@@ -7,8 +7,9 @@
    ============================================================ */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FC } from 'react';
+import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset, PlayIcon } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset, PlayIcon } from './ui';
 import { clamp01, easeInOut, easeOut, easeOutBack, itemProgress, type EasingFn } from './motion';
 
 /* ---------- 4.1 Morph — menu → close ---------- */
@@ -59,7 +60,7 @@ export const DemoT4Morph: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Морфинг menu → close"
         hint="Крайние линии поворачиваются, средняя исчезает."
@@ -75,7 +76,7 @@ export const DemoT4Morph: FC = () => {
             style={{
               width: 68,
               height: 68,
-              borderRadius: 0,
+              borderRadius: 'var(--ui-control)',
               border: '1px solid var(--stage-border)',
               background: 'var(--stage-surface)',
               color: 'var(--stage-text)',
@@ -110,9 +111,9 @@ export const DemoT4Morph: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <button type="button" className="stage-chip" onClick={play} aria-label="Проиграть переход автоматически">
-          <PlayIcon size={13} /> Проиграть
-        </button>
+        <Button className="demo-action" onClick={play} aria-label="Проиграть переход автоматически">
+          <span className="demo-button-label"><PlayIcon size={13} /> Проиграть</span>
+        </Button>
         <Param
           label="Длительность"
           value={duration}
@@ -134,7 +135,7 @@ export const DemoT4Morph: FC = () => {
         />
         <StageReset onClick={reset} />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -148,7 +149,7 @@ export const DemoT4Stroke: FC = () => {
   const [lengths, setLengths] = useState<{ circle: number; check: number } | null>(null);
   const circleRef = useRef<SVGCircleElement | null>(null);
   const checkRef = useRef<SVGPathElement | null>(null);
-  const clock = useClock(duration, { autoplay: true, loop: false });
+  const clock = useClock(duration, { autoplay: true, loop: false, poster: 1 });
 
   // Длину пути знает только браузер: измеряем после монтирования, до первой отрисовки
   useLayoutEffect(() => {
@@ -177,7 +178,8 @@ export const DemoT4Stroke: FC = () => {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 20,
+          gap: 16,
+          width: 'min(92%, 380px)',
           opacity: focused ? 1 : 0.85,
           transition: 'opacity 260ms ease',
         }}
@@ -227,7 +229,7 @@ export const DemoT4Stroke: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Прорисовка контура · stroke-dashoffset"
         hint="Передвиньте маркер времени, чтобы сравнить направление штрихов."
@@ -269,7 +271,7 @@ export const DemoT4Stroke: FC = () => {
           onChange={setDirFocus}
         />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -311,7 +313,7 @@ export const DemoT4Heart: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Состояние иконки"
         hint={liked ? 'Снимите отметку и сравните обратный переход.' : 'Нажмите иконку: контур наполнится цветом'}
@@ -435,7 +437,7 @@ export const DemoT4Heart: FC = () => {
           Искры
         </StageChip>
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -470,7 +472,7 @@ export const DemoT4OutlineFilled: FC = () => {
         : `Заливка: ${d} мс. Масштаб: ${driftMs} мс.`;
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Контур → заполненная"
         hint={hint}
@@ -550,7 +552,7 @@ export const DemoT4OutlineFilled: FC = () => {
           format={(v) => `${Math.round(v)} мс`}
         />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -634,7 +636,7 @@ export const DemoT4System: FC = () => {
       : 'Разные длительности, кривые и направления: набор распадается на шум';
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Набор иконок: единый язык против хаоса"
         hint={hint}
@@ -642,12 +644,12 @@ export const DemoT4System: FC = () => {
         status={`${mode === 'unified' ? 'режим A · единый язык' : 'режим B · хаос'} · t = ${(clock.t / 1000).toFixed(2)} с`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ display: 'flex', gap: 26 }}>
+          <div className="system-icons">
             {SYSTEM_ICONS.map((icon, i) => (
               <div key={icon.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
                 <div
                   className="stage-card"
-                  style={{ width: 122, height: 112, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 >
                   <svg
                     width={42}
@@ -664,10 +666,11 @@ export const DemoT4System: FC = () => {
                     <path d={icon.d} />
                   </svg>
                 </div>
-                <span className="stage-readout" style={{ maxWidth: 132, textAlign: 'center' }}>
+                <span className="stage-readout">
+                  <span>{mode === 'unified' ? base : chaos[i].dur} мс</span>
                   {mode === 'unified'
-                    ? `${base} мс · ease-out · scale + opacity`
-                    : `${chaos[i].dur} мс · ${KIND_LABELS[chaos[i].kind]}`}
+                    ? <><span>ease-out</span><span>scale + opacity</span></>
+                    : <span>{KIND_LABELS[chaos[i].kind]}</span>}
                 </span>
               </div>
             ))}
@@ -675,9 +678,9 @@ export const DemoT4System: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <button type="button" className="stage-chip" onClick={launch} aria-label="Анимировать все иконки одновременно">
-          <PlayIcon size={13} /> Анимировать все
-        </button>
+        <Button className="demo-action" onClick={launch} aria-label="Анимировать все иконки одновременно">
+          <span className="demo-button-label"><PlayIcon size={13} /> Анимировать все</span>
+        </Button>
         <Segmented
           ariaLabel="Режим набора"
           options={[
@@ -698,6 +701,6 @@ export const DemoT4System: FC = () => {
           disabled={mode === 'chaos'}
         />
       </div>
-    </div>
+    </DemoCard>
   );
 };

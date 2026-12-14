@@ -1,82 +1,94 @@
-/* ============================================================
-   PAIT Lab — Design Tokens
-   Эстетика: Brutalist / Raw (Working Format × Bandcamp)
-   по методологии Frontend-Design-SKILLS-for-AI.
+/*
+ * PAIT Lab UI foundation. Shared by welcome, course, winter town and games.
+ * Works of art, demo subjects and interactive scene materials use a separate
+ * palette. For semantic usage and the visual gate see DESIGN-SYSTEM.md.
+ */
+:root, [data-astryx-theme] {
+  --ui-paper: var(--color-background-body, #f1f1f1);
+  --ui-surface: var(--color-background-surface, #fff);
+  --ui-well: var(--color-background-muted, #f1f1f1);
+  --ui-ink: var(--color-text-primary, #1b1b1b);
+  --ui-strong: var(--color-text-primary, #1b1b1b);
+  --ui-muted: var(--color-text-secondary, #474747);
+  --ui-line: var(--color-border, #00000014);
+  --ui-edge: var(--color-border-emphasized, #d4d4d4);
+  --ui-accent: var(--color-background-gray, #e2e2e2);
+  --ui-accent-edge: var(--color-border-emphasized, #d4d4d4);
+  --ui-focus: var(--focus-outline-color, #0067ce);
+  --ui-success: var(--color-text-success, #2f7d33);
+  --ui-success-bg: var(--color-background-green, #bce0bb);
+  --ui-success-edge: var(--color-border-green, #aad4a9);
+  --ui-error: var(--color-text-error, #c0262c);
+  --ui-error-bg: var(--color-background-red, #ffc4be);
+  --ui-error-edge: var(--color-border-red, #ffaea7);
+  --ui-note: var(--color-text-yellow, #4b3900);
+  --ui-note-bg: var(--color-background-yellow, #fae19e);
+  --ui-note-edge: var(--color-border-yellow, #e3c36c);
+  --ui-stage: #18181e;
+  --ui-stage-grid: #59596d40;
+  --ui-card: var(--radius-container, 12px);
+  --ui-control: var(--radius-element, 10px);
+  --ui-tag: var(--radius-inner, 6px);
+  --ui-control-min: 44px;
+  --ui-panel-pad: clamp(16px, 2.1vw, 28px);
+  --ui-gutter: clamp(16px, 3.2vw, 52px);
+  --ui-content-width: 1590px;
+  --ui-overlay-shadow: 0 16px 48px #17171429;
 
-   Правила, зашитые в токены:
-   - Бумага #f6f4ef и чистый белый; чернила #0a0a0a.
-   - ОДИН акцент — электрический красно-оранжевый #ff3b00,
-     используется как знак препинания, не как фон.
-   - Острые углы: радиусы 0. Пилюля — только функциональная
-     (слайдеры, точки-маркеры).
-   - Градиентов нет. Стекла нет (backdrop-filter запрещён).
-   - Тени нет — структуру несут жёсткие линии 1.5–2px.
-     Исключения: модалка/тост (жёсткая офсет-тень).
-   - Типографика: Unbounded — дисплейный шрифт заголовков,
-     Inter/Golos — текст, IBM Plex Mono — метаданные капсом.
-   - Тёмные демо-сцены — чёрные «платы» #0a0a0a с сеткой.
-   ============================================================ */
+  /* Semantic aliases for shared utilities and existing scene markup. */
+  --bg: var(--ui-paper);
+  --bg-elevated: var(--ui-surface);
+  --bg-alt: var(--ui-well);
+  --surface: var(--ui-surface);
+  --surface-sunken: var(--ui-well);
+  --surface-2: var(--ui-well);
+  --surface-3: var(--ui-well);
+  --text: var(--ui-ink);
+  --text-secondary: var(--ui-strong);
+  --text-tertiary: var(--ui-muted);
+  --ink-muted: var(--ui-strong);
+  --ink-subtle: var(--ui-muted);
+  --accent: var(--color-accent, #1b1b1b);
+  --accent-strong: var(--ui-ink);
+  --accent-soft: var(--ui-accent);
+  --accent-grad: var(--accent);
+  --border: var(--ui-line);
+  --border-strong: var(--ui-edge);
+  --hairline: var(--ui-line);
+  --rule: var(--ui-ink);
+  --success: var(--ui-success);
+  --success-soft: var(--ui-success-bg);
+  --error: var(--ui-error);
+  --error-soft: var(--ui-error-bg);
+  --warning: var(--ui-note);
+  --warning-soft: var(--ui-note-bg);
+  --range-track: var(--ui-line);
+  --r-sm: var(--ui-tag);
+  --r-md: var(--ui-control);
+  --r-lg: var(--ui-card);
+  --r-xl: var(--ui-card);
+  --r-pill: 999px;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: var(--ui-overlay-shadow);
+  --shadow-accent: none;
 
-:root {
-  /* ---------- Поверхности ---------- */
-  --bg: #f6f4ef;                   /* тёплая бумага */
-  --bg-elevated: #ffffff;
-  --bg-alt: #edeae2;               /* секционные плоскости */
-  --surface: #ffffff;
-  --surface-sunken: #edeae2;
-  --surface-2: #edeae2;            /* совместимость со старыми стилями */
-  --surface-3: #edeae2;            /* совместимость со старыми стилями */
-
-  /* ---------- Краска ---------- */
-  --text: #0a0a0a;
-  --text-secondary: #3d3d38;
-  --text-tertiary: #66665e;        /* микроподписи, 4.9:1 на бумаге */
-  --ink-muted: #3d3d38;
-  --ink-subtle: #66665e;
-
-  /* ---------- Акцент: электрический красный ---------- */
-  --accent: #ff3b00;               /* заливки, крупные элементы */
-  --accent-strong: #cc2f00;        /* текст акцентом на светлом, hover */
-  --accent-soft: rgba(255, 59, 0, 0.08);
-  --accent-grad: #ff3b00;          /* легаси-токен: плоская краска */
-
-  /* ---------- Линии: жёсткие ---------- */
-  --border: rgba(10, 10, 10, 0.18);
-  --border-strong: rgba(10, 10, 10, 0.6);
-  --hairline: rgba(10, 10, 10, 0.14);
-  --rule: #0a0a0a;                 /* конструктивные линии 1.5–2px */
-
-  /* ---------- Семантика ---------- */
-  --success: #0a8a4a;
-  --success-soft: rgba(10, 138, 74, 0.1);
-  --error: #d32000;
-  --error-soft: rgba(211, 32, 0, 0.09);
-  --warning: #8a4d00;
-  --warning-soft: rgba(255, 159, 10, 0.16);
-
-  /* ---------- Тёмная сцена демо («плата») ---------- */
-  --stage-bg: #0a0a0a;
-  --stage-grid: rgba(244, 241, 235, 0.05);
+  /* Scene subjects have explicit, isolated accents. */
+  --stage-bg: var(--ui-stage);
+  --stage-grid: var(--ui-stage-grid);
   --stage-text: #f4f1eb;
   --stage-muted: rgba(244, 241, 235, 0.62);
   --stage-accent: #ff3b00;
   --stage-surface: rgba(244, 241, 235, 0.07);
   --stage-border: rgba(244, 241, 235, 0.18);
 
-  /* ---------- Слайдеры ---------- */
-  --range-track: rgba(10, 10, 10, 0.2);
-
-  /* ---------- Типографика ----------
-     Display: Unbounded (как в логотипе PAIT) — только заголовки.
-     Text: Inter Variable / Golos Text — основной текст.
-     Mono: IBM Plex Mono — метаданные, индексы, капс-подписи. */
-  --font: 'Inter Variable', 'Inter', 'Golos Text Variable', 'Golos Text',
+  --font: Figtree, 'Golos Text Variable', 'Inter Variable',
           -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial,
           sans-serif;
-  --font-display: 'Unbounded Variable', 'Unbounded', 'Inter', sans-serif;
+  --font-display: var(--font);
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  /* Unbounded шире и выше Inter — размеры заголовков умеренные */
+  /* App scale retains a readable Cyrillic fallback for titles and learning content. */
   --fs-hero: clamp(2.05rem, 4.4vw, 3.15rem);
   --fs-h1: clamp(1.65rem, 3vw, 2.15rem);
   --fs-h2: clamp(1.28rem, 2.2vw, 1.55rem);
@@ -92,23 +104,10 @@
   --track-caps: 0.08em;
 
   /* ---------- Интервалы ---------- */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
-  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
-
-  /* ---------- Радиусы: RAW — острые углы ----------
-     Пилюля остаётся только для функциональных форм:
-     бегунок слайдера, точки-маркеры, переключатель. */
-  --r-sm: 0px;
-  --r-md: 0px;
-  --r-lg: 0px;
-  --r-xl: 0px;
-  --r-pill: 999px;
-
-  /* ---------- Тени: жёсткая офсет-тень только у плавающих слоёв ---------- */
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: 8px 8px 0 rgba(10, 10, 10, 1);
-  --shadow-accent: none;
+  --sp-1: var(--spacing-1, 4px); --sp-2: var(--spacing-2, 8px);
+  --sp-3: var(--spacing-3, 12px); --sp-4: var(--spacing-4, 16px);
+  --sp-5: var(--spacing-6, 24px); --sp-6: var(--spacing-8, 32px);
+  --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
 
   /* ---------- Motion ---------- */
   --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
@@ -120,6 +119,6 @@
 
   /* ---------- Layout ---------- */
   --container: 1200px;
-  --nav-h: 62px;
-  --topbar-h: 62px;
+  --topbar-h: clamp(64px, 6vw, 80px);
+  --nav-h: var(--topbar-h);
 }

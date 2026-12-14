@@ -1,3 +1,4 @@
+import { bulb, contact, ellipse, glow, spruce } from '../winterMaterials';
 import { BIOMES, OBSTACLES, biomeAt, chunk, ground, isObstacle, surfaceAt, type Biome, type Item, type Run, type Track } from './physics';
 export type ScenePhase='aim'|'power'|'launch'|'airborne'|'bounce'|'slide'|'pause'|'finished';
 const TAU=Math.PI*2;
@@ -126,36 +127,63 @@ function pickup(c:CanvasRenderingContext2D,item:Item,x:number,y:number,t:number,
   c.restore();
 }
 function skyline(c:CanvasRenderingContext2D,w:number,h:number,floor:number,view:number,b:Biome,t:number,reduced:boolean,low:boolean) {
-  const g=c.createLinearGradient(0,0,0,floor);g.addColorStop(0,b.sky);g.addColorStop(.9,b.horizon);c.fillStyle=g;c.fillRect(0,0,w,h);
-  const sunX=w*.77-view*.05%Math.max(1,w*.26);
-  el(c,sunX,h*.23,Math.min(w,h)*.085,Math.min(w,h)*.085,'#f7d8a4ab');
+  const departure=b.from===0;
+  const g=c.createLinearGradient(0,0,0,floor);
+  g.addColorStop(0,departure?'#928ebc':b.sky);g.addColorStop(.9,departure?'#efeaf7':b.horizon);
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  const sunX=w*.77-view*.05%Math.max(1,w*.26),sunY=h*.23,r=Math.min(w,h)*.07;
+  glow(c,sunX,sunY,r*2.9,.45);
+  const sun=c.createLinearGradient(0,sunY-r,0,sunY+r);
+  sun.addColorStop(0,'#fffdec');sun.addColorStop(1,'#ffde82');
+  ellipse(c,sunX,sunY,r,r,sun);
   for(let j=0;j<(low?3:6);j++){
     const x=((j*w*.23-view*.13-(reduced?0:t*4))%(w+220)+(w+220))%(w+220)-100,y=h*(.16+(j%3)*.06);
     el(c,x,y,39,7,'#fff7e867');el(c,x+14,y-4,24,10,'#fff7e84d');
   }
+  // Rounded snow drifts sit behind the whole miniature, not through its roof.
+  const gap=Math.min(340,Math.max(150,h*.36)),d=view*.12,first=Math.floor(d/gap);
+  for(let i=first-1;i<=first+w/gap+2;i++){
+    const x=i*gap-d, size=h*(.22+Math.abs(Math.sin(i*2.2))*.14);
+    const hill=c.createLinearGradient(x-gap*.76,0,x+gap*.82,0);
+    hill.addColorStop(0,'#fffefe');hill.addColorStop(.28,'#edf2ff');
+    hill.addColorStop(.72,departure?'#b9bfdf':b.mount);hill.addColorStop(1,departure?'#989ac4':b.mount);
+    c.beginPath();c.moveTo(x-gap,floor);
+    c.bezierCurveTo(x-gap*.7,floor-size*.35,x-gap*.33,floor-size,x,floor-size);
+    c.bezierCurveTo(x+gap*.31,floor-size,x+gap*.56,floor-size*.51,x+gap,floor);
+    c.closePath();c.fillStyle=hill;c.fill();
+  }
   const plate=art('biome-'+BIOMES.indexOf(b));
+  const alpha=c.globalAlpha;
   if(plate.complete&&plate.naturalWidth){
-    const sw=Math.max(w*.83,560),sh=sw*plate.naturalHeight/plate.naturalWidth,z=(view*.15%sw+sw)%sw;
-    const alpha=c.globalAlpha;c.globalAlpha=alpha*.86;
-    for(let i=0;i<Math.ceil(w/sw)+1;i++)c.drawImage(plate,i*sw-z,floor-sh*.86,sw,sh);
-    c.globalAlpha=alpha;
-  }
-  for(const [idx,p] of (plate.complete&&plate.naturalWidth?[.28]:[.15,.28]).entries()){
-    const k=view*p;const vertices=[0,floor+65,0,floor-16];
-    for(let i=0;i<=w+10;i+=8){const x=i+k;const peak=Math.abs(Math.sin(x*.006+idx*.9))*.66+Math.abs(Math.cos(x*.0123))*.22;
-      vertices.push(i,floor-(h*(idx?.28:.49))*peak);}
-    vertices.push(w+10,floor+70);poly(c,idx?b.trees+'80':b.mount,vertices);
-  }
-  for(const [idx,p] of [.35,.65].entries()) {
-    const gap=idx?64:48, d=view*p, c0=Math.floor(d/gap);
-    for(let i=c0-1;i<c0+w/gap+2;i++){
-      const x=i*gap-d, size=(idx?44:28)+Math.abs(Math.sin(i*31.7))*26;
-      const yy=floor+5+(idx?11:-20)+Math.sin(i*16.1)*12;
-      if(idx&&(b.from===750||b.from===1500||b.from===3500)&&i%4===0)building(c,x,yy,.44,t,b.from===1500?'legacy':'office');
-      else if(idx&&b.from===2500&&i%3===0)poly(c,b.mount,[x-29,yy,x-8,yy-44,x+9,yy-36,x+30,yy]);
-      else if(!idx||i%4===1||!sprite(c,'pine',x,yy-size*.50,size*.92,size*1.14))fir(c,x,yy,size,b.trees,idx===1&&i%4===1,t);
+    const sw=Math.max(280,Math.min(620,h*.82)),sh=sw*plate.naturalHeight/plate.naturalWidth;
+    const parallax=view*.22,first=Math.floor(parallax/sw);
+    // Mirror alternate tiles at their own edges. Both snow profiles meet
+    // exactly, including as the camera crosses the origin at launch.
+    for(let i=first;i<=first+Math.ceil(w/sw);i++){
+      const left=Math.round(i*sw-parallax),right=Math.round((i+1)*sw-parallax);
+      c.save();
+      c.translate(i%2?right:left,floor-sh*.94);
+      if(i%2)c.scale(-1,1);
+      c.drawImage(plate,0,0,right-left,sh);
+      c.restore();
     }
   }
+  for(const [idx,p] of [.35,.65].entries()) {
+    const gap=idx?93:54,d=view*p,c0=Math.floor(d/gap);
+    c.globalAlpha=alpha*(idx?.83:.44);
+    for(let i=c0-1;i<c0+w/gap+2;i++){
+      const x=i*gap-d, size=(idx?47:22)+Math.abs(Math.sin(i*31.7))*26;
+      const yy=floor+(idx?-4:-32)+Math.sin(i*16.1)*12;
+      if(idx&&(b.from===750||b.from===1500||b.from===3500)&&i%4===0)building(c,x,yy,.44,t,b.from===1500?'legacy':'office');
+      else if(idx&&b.from===2500&&i%3===0)poly(c,b.mount,[x-29,yy,x-8,yy-44,x+9,yy-36,x+30,yy]);
+      else if(!idx||i%4!==1||!sprite(c,'pine',x,yy-size*.50,size*.92,size*1.14))spruce(c,x,yy,size,!idx?0:i%3===0?2:1);
+    }
+  }
+  c.globalAlpha=alpha;
+  // Atmospheric perspective keeps the silhouettes of interactive items clear.
+  const frost=c.createLinearGradient(0,floor-105,0,floor+4);
+  frost.addColorStop(0,'#edf2ff00');frost.addColorStop(.75,'#eef4ffa6');frost.addColorStop(1,'#eef4ff');
+  c.fillStyle=frost;c.fillRect(0,floor-105,w,h-floor+105);
 }
 export type Frame={volumetric?:boolean;ctx:CanvasRenderingContext2D;w:number;h:number;camera:number;viewY:number;pp:number;t:number;phase:ScenePhase;age:number;angle:number;quality:number;run:Run|null;track:Track;upgrades:{power:number};skin:number;reduced:boolean;low:boolean;blend?:number;prior?:Biome;x:number;y:number;vx:number;vy:number;sliding:boolean};
 export function draw(f:Frame) {
@@ -167,10 +195,14 @@ export function draw(f:Frame) {
   const vertices=[0,h+2,0,yy(ground(camera))];
   for(let p=0;p<=w+8;p+=5) vertices.push(p,yy(ground(camera+p/pp)));
   vertices.push(w+8,h+2);poly(c,level.snow,vertices);
+  const snow=c.createLinearGradient(0,floor,0,floor+h*.28);
+  snow.addColorStop(0,level.from===0?'#fbfdff':level.snow);
+  snow.addColorStop(.22,'#eef3ff');snow.addColorStop(1,level.from===0?'#bdc9eb':level.snow);
+  c.fillStyle=snow;c.fill();
   const start=Math.floor(camera/12)-1;
   for(let i=start;i<=start+w/(12*pp)+3;i++){
     const a=12*i,b=a+12, y0=yy(ground(a)),y1=yy(ground(b));
-    const s=surfaceAt(a), shade=s==='ice'?'#c5dae5':s==='wetSnow'?'#aabfc4':s==='legacy'?'#b0a7a5':level.snow;
+    const s=surfaceAt(a), shade=s==='ice'?'#c5dae5':s==='wetSnow'?'#aabfc4':s==='legacy'?'#b0a7a5':level.from===0?'#fbfdff':level.snow;
     poly(c,shade,[xx(a),y0,xx(b),y1,xx(b),y1+pp*.77,xx(a),y0+pp*.77]);
     if(s==='ice')line(c,'#edf5f5',1,[xx(a+2),y0+pp*.45,xx(b-2),y1+pp*.3]);
     else if(i%3===0)el(c,xx(a+5),y0+pp*(.6+i%4),Math.min(18,pp*(1.9+(i%3))),1.4,'#a4bdc743');
@@ -178,9 +210,11 @@ export function draw(f:Frame) {
   if(f.x<38){
     const gy=yy(ground(-6));
     const prop=w<500?108:154;
+    contact(c,xx(-14),gy+3,prop*.7,prop*.14);
     if(!sprite(c,'airfield',xx(-14),gy-prop*.31,prop,prop*.81))building(c,xx(-14),gy-2,.98,t,'office');
     poly(c,'#748991',[xx(-19),gy-4,xx(8),gy-4,xx(11),gy+3,xx(-19),gy+3]);
     line(c,SILVER,2,[xx(-15),gy-2,xx(-4),gy-2]);line(c,SILVER,2,[xx(-2),gy-2,xx(3),gy-2]);
+    for(const n of [-18,-11,-6,5,8])bulb(c,xx(n),gy+3,Math.max(1.3,Math.min(2.4,pp*.25)));
     const impactAge=f.quality>=.95&&f.age>.22?.22+Math.max(0,f.age-.30):f.age;
     const ag=f.phase==='launch'?Math.min(1,impactAge/.35):0;
     pilot(c,xx(-3),gy-25,39,f.phase==='launch'?(-2.2+ag*2.35):(-2.01+(reduced?0:Math.sin(t*.8)*.04)),t,batSkin(f.upgrades.power),reduced);

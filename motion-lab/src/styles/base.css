@@ -30,11 +30,23 @@ body {
   flex-direction: column;
 }
 
+/* Astryx Theme adds a wrapper; preserve the app flex chain for the fullscreen map. */
+#root > [data-astryx-theme] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: inherit;
+  min-width: 0;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+  font-family: var(--font);
+}
+
 h1, h2, h3, h4, p {
   margin: 0;
 }
 
-h1, h2, h3 {
+:is(h1, h2, h3):not(.astryx-heading) {
   font-family: var(--font-display);
   font-weight: 600;
   line-height: var(--lh-tight);
@@ -42,31 +54,31 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
-h4 {
+h4:not(.astryx-heading) {
   font-weight: 600;
 }
 
-p {
+p:not(.astryx-text) {
   text-wrap: pretty;
 }
 
-a {
+a:not(.astryx-button, .astryx-link) {
   color: var(--text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
-a:hover {
+a:not(.astryx-button, .astryx-link):hover {
   color: var(--accent-strong);
 }
 
-img, svg {
+img, svg:not([class*="astryx-"]) {
   display: block;
   max-width: 100%;
 }
 
-button {
+button:not(.astryx-button, .astryx-icon-button) {
   font-family: inherit;
   cursor: pointer;
 }
@@ -81,10 +93,15 @@ ul, ol {
   padding: 0;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
+/* Astryx components draw their own focus ring; add one only to native chrome. */
+:focus-visible:not(:where(
+  [class*="astryx-button"], .astryx-icon-button, [class*="astryx-link"],
+  [class*="astryx-text-input"], .astryx-dropdown-menu, .astryx-dialog-header,
+  [class*="astryx-checkbox"], [class*="astryx-switch"],
+  .pait-dialog :is(h1,h2), .pait-field input
+)) {
+  outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
-  border-radius: 0;
 }
 
 ::selection {
@@ -109,13 +126,7 @@ ul, ol {
   width: 100%;
   max-width: var(--container);
   margin: 0 auto;
-  padding: 0 clamp(20px, 4vw, 48px);
-}
-
-@media (max-width: 640px) {
-  .container {
-    padding: 0 20px;
-  }
+  padding-inline: var(--ui-gutter);
 }
 
 /* Моно-метаданные: индексы, счётчики, подписи */
@@ -164,3 +175,15 @@ ul, ol {
 }
 .small { font-size: var(--fs-small); }
 .micro { font-size: var(--fs-micro); }
+
+.studio-loading {
+  width: min(calc(100% - 2 * var(--sp-4)), 20rem);
+  margin: auto;
+  padding: var(--sp-4);
+  border-radius: var(--ui-card);
+  background: var(--ui-surface);
+}
+
+/* Lazy route host stays the same size until its scene is ready. */
+.game-host { flex: 1; min-height: 100dvh; min-width: 0; }
+.game-loading { display: grid; place-items: center; min-height: 60vh; padding: var(--sp-4); }

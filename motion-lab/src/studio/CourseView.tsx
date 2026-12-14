@@ -4,106 +4,53 @@
    Клик по уроку открывает его рядом с меню программы.
    ============================================================ */
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Card } from '@astryxdesign/core/Card';
+import { Icon } from '@astryxdesign/core/Icon';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import type { Lesson } from '../types/course';
 import { ALL_LESSONS, lessonsByTopic } from '../data/course';
 import { TOPICS } from '../data/topics';
 import { useProgress } from '../progress/ProgressContext';
 import { nextLessonToContinue } from '../progress/adapters/localProgress';
-import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/Kit';
-import {
-  fadeUp,
-  hoverPress,
-  springSoft,
-} from '../motion/presets';
-
+import { CourseArt, CourseFacts } from './CourseArt';
 interface CourseViewProps {
   onOpenLesson: (id: string) => void;
 }
 
-/** Строка одного урока в программе */
-function LessonRow({
-  lesson,
-  index,
-  onOpen,
-}: {
-  lesson: Lesson;
-  index: number;
-  onOpen: (id: string) => void;
-}) {
+
+function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: (id: string) => void }) {
   const { progress } = useProgress();
-  const reduced = useReducedMotion();
   const isDone = !!progress.completedLessons[lesson.id];
-  const task = progress.tasks[lesson.id];
-  const visited =
-    progress.lastLessonId === lesson.id || !!task?.done;
+  const visited = progress.lastLessonId === lesson.id || !!progress.tasks[lesson.id]?.done;
+  const status = isDone ? 'Урок завершён' : visited ? 'Урок начат' : 'Урок не начат';
 
   return (
-    <motion.li variants={fadeUp}>
-      <motion.button
+    <li>
+      <button
         type="button"
         className={`lesson-row${isDone ? ' is-done' : ''}`}
         onClick={() => onOpen(lesson.id)}
-        whileHover={reduced ? undefined : { x: 3 }}
-        whileTap={reduced ? undefined : hoverPress}
-        transition={springSoft}
       >
-        <span className="lesson-row-num" aria-hidden="true">
+        <Text className="lesson-row-num" type="supporting" hasTabularNumbers aria-hidden="true">
           {String(lesson.globalNumber).padStart(2, '0')}
-        </span>
-        <span className="lesson-row-main">
-          <span className="lesson-row-title">{lesson.title}</span>
-          <span className="lesson-row-goal">{lesson.goal}</span>
-        </span>
-        <span
-          className={`row-dot${isDone ? ' is-done' : visited ? ' is-visited' : ''}`}
-          aria-label={isDone ? 'Урок завершён' : visited ? 'Урок начат' : 'Урок не начат'}
-        >
-          {isDone && (
-            <motion.svg
-              viewBox="0 0 12 12"
-              initial={{ scale: 0.4, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.9 }}
-              aria-hidden="true"
-            >
-              <path
-                d="M2.6 6.3 L5 8.7 L9.4 3.6"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </motion.svg>
-          )}
-        </span>
-        <span className="lesson-row-meta micro muted">урок {index + 1}/5</span>
-      </motion.button>
-    </motion.li>
+        </Text>
+        <Text className="lesson-row-title" weight="medium">{lesson.title}</Text>
+        <span className="visually-hidden">{status}</span>
+        <Icon
+          icon={isDone ? 'success' : visited ? 'clock' : 'chevronRight'}
+          size="sm"
+          color={isDone ? 'success' : 'secondary'}
+          aria-hidden="true"
+        />
+      </button>
+    </li>
   );
 }
 
-const THEMES: Record<string, string> = {
-  basics: 'Position', curves: 'Easing', buttons: 'Feedback',
-  icons: 'Morph', blocks: 'Stagger', transitions: 'Continuity',
-};
-
-export function EditorialArt({ variant = 'course' }: { variant?: 'course' | 'gate' }) {
-  return (
-    <figure className={'editorial-art editorial-art--' + variant} aria-label="Абстрактный этюд о движении">
-      <img src={import.meta.env.BASE_URL + 'editorial/kinetic-study.svg'} alt="" width="1600" height="850" fetchPriority="high" />
-      <span className="editorial-art-cross" aria-hidden="true">+</span>
-      <figcaption className="editorial-art-caption">
-        <span>PAIT LAB / KINETIC STUDIES</span>
-        <span>FRAME 01 — 06</span>
-      </figcaption>
-    </figure>
-  );
-}
-
-function TopicArtwork({ type, number }: { type: string; number: number }) {
+function TopicArtwork({ type }: { type: string }) {
   const shape = type === 'basics' ? <>
     <path d="M37 139H263M66 31v117m168-117v117" className="topic-guide" />
     <circle cx="78" cy="111" r="31" opacity=".22" /><circle cx="135" cy="78" r="39" opacity=".42" /><circle cx="204" cy="101" r="46"/>
@@ -133,20 +80,20 @@ function TopicArtwork({ type, number }: { type: string; number: number }) {
     <path d="M150 91h53m-53 12h34" stroke="var(--cover-bg)" strokeWidth="3" strokeLinecap="round"/>
     <path d="m237 54 25 0-9-9m9 9-9 9" stroke="currentColor" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
   </>;
-  return <div className={'topic-visual editorial-cover cover-' + type} aria-hidden="true">
-    <span className="topic-art-kicker">{String(number).padStart(2,'0')} / MOTION PRINCIPLES</span>
-    <svg viewBox="0 0 300 180" role="presentation" fill="currentColor">{shape}</svg>
-    <span className="topic-art-word">{THEMES[type]}</span>
-  </div>;
+  return (
+    <div className={'topic-visual cover-' + type} aria-hidden="true">
+      <svg viewBox="0 0 300 180" role="presentation" fill="currentColor">{shape}</svg>
+    </div>
+  );
 }
 
 export function CourseView({ onOpenLesson }: CourseViewProps) {
-  const { user } = useAuth();
   const { progress } = useProgress();
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
-  const pct = Math.round((doneTotal / ALL_LESSONS.length) * 100);
-  const lastVisited = progress.lastLessonId && ALL_LESSONS.find(l => l.id === progress.lastLessonId && !progress.completedLessons[l.id]);
-  const continueLesson = lastVisited || nextLessonToContinue(ALL_LESSONS, progress);
+  const courseComplete = doneTotal === ALL_LESSONS.length;
+  const continueLesson = nextLessonToContinue(ALL_LESSONS, progress);
+  const cta = courseComplete ? 'Повторить курс' :
+    !progress.lastLessonId && doneTotal === 0 ? 'Начать первый урок' : 'Продолжить обучение';
   const topics = TOPICS.map((topic, index) => {
     const lessons = lessonsByTopic(topic.id);
     return { topic, index, lessons, done: lessons.filter(l => progress.completedLessons[l.id]).length, total: lessons.length };
@@ -154,55 +101,47 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
 
   return (
     <div className="course">
-      <section className="hero editorial-hero" aria-label="Обзор курса">
-        <div className="editorial-hero-line">
-          <span>Практикум для дизайнеров</span>
-          <span>01 — 06 / 30 уроков</span>
+      <Card className="hero" role="region" aria-label="Обзор курса" padding={0}>
+        <div className="hero-copy">
+          <CourseFacts />
+          <Heading level={1} type="display-1" weight="semibold" className="hero-title" id="course-title" tabIndex={-1}>
+            Движение в интерфейсах
+          </Heading>
+          <Text as="p" type="large" weight="normal" color="secondary" className="hero-lead">
+            Изучайте анимацию на живых примерах, повторяйте её в Figma и переносите в свои проекты.
+          </Text>
+          {continueLesson && (
+            <Button size="lg" className="course-primary" onClick={() => onOpenLesson(continueLesson.id)}>
+              {cta}
+            </Button>
+          )}
         </div>
-        <h1 className="hero-title" id="course-title" tabIndex={-1}>Движение<br />в интерфейсах.</h1>
-        <div className="editorial-hero-intro">
-          <p className="hero-lead">Изучайте анимацию на живых примерах, повторяйте её в Figma и переносите в свои проекты.</p>
-          {continueLesson && <Button size="lg" className="editorial-primary" onClick={() => onOpenLesson(continueLesson.id)}>
-            {!progress.lastLessonId && doneTotal === 0 ? 'Начать первый урок' : 'Продолжить обучение'} <span aria-hidden="true">↗</span>
-          </Button>}
-        </div>
-        <EditorialArt />
-        <div className="editorial-hero-line editorial-art-line">
-          <span>STUDY 01 <b>Кинетическая композиция</b></span>
-          <span>Позиция · скорость · кривая</span>
-        </div>
-      </section>
+        <CourseArt />
+      </Card>
 
       <section className="program" id="program" tabIndex={-1} aria-labelledby="program-title">
         <div className="program-head">
-          <div>
-            <p className="editorial-kicker">01 / Программа</p>
-            <h2 id="program-title">Коллекция уроков</h2>
-          </div>
-          <div className="editorial-progress">
-            <div className="editorial-progress-copy">
-              <span>{user?.name ? 'Прогресс · ' + user.name : 'Ваш прогресс'}</span>
-              <strong>{String(doneTotal).padStart(2,'0')}<span>/{ALL_LESSONS.length}</span></strong>
-            </div>
-            <progress aria-label="Общий прогресс курса" value={pct} max={100} />
-          </div>
+          <Heading level={2} id="program-title">Программа курса</Heading>
+          <ProgressBar className="course-progress" label="Ваш прогресс" value={doneTotal} max={ALL_LESSONS.length}
+            hasValueLabel formatValueLabel={(value, max) => `${value} из ${max}`} />
         </div>
-        <div className="program-list editorial-topic-grid">
+        <div className="program-list">
           {topics.map(({ topic, index, lessons, done, total }) => (
-            <article key={topic.id} className="topic" aria-label={topic.title}>
-              <TopicArtwork type={topic.id} number={index + 1} />
+            <Card key={topic.id} role="article" className="topic" aria-label={topic.title} padding={4}>
+              <TopicArtwork type={topic.id} />
               <header className="topic-head">
-                <div className="topic-info">
-                  <p className="topic-eyebrow micro">Тема {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')} уроков</p>
-                  <h3 className="topic-title">{topic.title}</h3>
-                  <p className="topic-desc small">{topic.description}</p>
+                <div className="topic-meta">
+                  <Text type="supporting">Тема {index + 1}</Text>
+                  <Badge label={`${done} из ${total}`} variant={done === total ? 'success' : 'neutral'}
+                    aria-label={`Завершено уроков: ${done} из ${total}`} />
                 </div>
-                <span className="editorial-topic-count" aria-label={`Завершено уроков: ${done} из ${total}`}>{done}/{total}</span>
+                <Heading level={3} className="topic-title">{topic.title}</Heading>
+                <Text as="p" color="secondary" className="topic-desc">{topic.description}</Text>
               </header>
               <ol className="topic-lessons">
-                {lessons.map(l => <LessonRow key={l.id} lesson={l} index={l.index - 1} onOpen={onOpenLesson} />)}
+                {lessons.map(l => <LessonRow key={l.id} lesson={l} onOpen={onOpenLesson} />)}
               </ol>
-            </article>
+            </Card>
           ))}
         </div>
       </section>

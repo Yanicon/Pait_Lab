@@ -1,4 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { GameButton } from '../kit';
+import { LAP_SECONDS } from './railPath';
 import { actorCount, lifeStage, paintLife } from './animation';
 import { lots, metric, paintBase, project, type Assets, type Destination, type Metric } from './model';
 import './town-map.css';
@@ -22,7 +25,7 @@ type Props={
 const fallback=import.meta.env.BASE_URL+'christmas/art/world.webp';
 const fallbackImage=typeof document==='undefined'?fallback:new URL(fallback,document.baseURI).href;
 const local=(name:string)=>import.meta.env.BASE_URL+'christmas/art/'+name+'.webp';
-const artNames=['elf','courier','designer','reindeer','conductor','developer','test-elf','support','analyst','snowman','gift','decor-3','train','wagon','santa','sleigh'];
+const artNames=['elf','courier','designer','reindeer','conductor','developer','test-elf','support','analyst','snowman','gift','decor-3','santa','sleigh'];
 const points:Destination[]=['santa','first','second','flight'];
 const PHASE_WORDS=['Снежное утро','Первые огни','Ярмарка открыта','Город собирается','Праздничные улицы','Центральная площадь','Золотой Новый год'];
 const limit=(n:number)=>Math.min(120,Math.max(0,Number.isFinite(n)?Math.floor(n):0));
@@ -37,17 +40,17 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
   const earned=limit(stars), stage=lifeStage(earned), next=milestone[stage];
   useEffect(()=>{if(lowGraphics)setPlazaReady(false);},[lowGraphics]);
   const names:Record<Destination,{name:string;cap:string}>={
-    santa:{name:'Дом Санты',cap:'В ГОСТИ'},
-    first:{name:gameNames?.first??'Первая мастерская',cap:'НАЙДИ ОТТЕНОК'},
-    second:{name:gameNames?.second??'Вторая мастерская',cap:'ПОВТОРИ ЦВЕТ'},
-    flight:{name:'Figma Airlines',cap:'ЗАПУСТИ МАКЕТ'},
+    santa:{name:'Дом Санты',cap:'В гости'},
+    first:{name:gameNames?.first??'Первая мастерская',cap:'Найдите оттенок'},
+    second:{name:gameNames?.second??'Вторая мастерская',cap:'Повторите цвет'},
+    flight:{name:'Figma Airlines',cap:'Запустите макет'},
   };
   useEffect(()=>{
     const view=panel.current,mesh=base.current,life=actors.current;
     if(!view||!mesh||!life)return;
     const c=mesh.getContext('2d',{alpha:false}), ctx=life.getContext('2d');
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let frame=0,last=0,painted=0,lastPaint=-Infinity,angle=0;
+    let frame=0,last=0,painted=0,lastPaint=-Infinity,angle=Math.floor((clock.current+.57)/LAP_SECONDS);
     let visible=true,done=false, m:Metric=metric(1,1),audio:AudioContext|undefined;
     const assets:Assets={};
     const still=()=>reducedMotion||media.matches||paused;
@@ -79,7 +82,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
       if(time-lastPaint>=(lowGraphics?45:31)||!on){
         paintLife(ctx,m,assets,earned,clock.current,!on,lowGraphics);lastPaint=time;
         if(++painted%8===0)view!.dataset.cityFrames=String(painted);
-        const lap=Math.floor((clock.current+.57)/36.96);
+        const lap=Math.floor((clock.current+.57)/LAP_SECONDS);
         if(lap!==angle&&clock.current>10){angle=lap;tone();}
       }
       if(on)start();
@@ -91,7 +94,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
       setViewport(prev=>prev.w===w&&prev.h===h?prev:m);
       if(!c||!ctx)return;
       const baseDpr=Math.min(devicePixelRatio||1,lowGraphics?1.15:1.75,Math.sqrt((lowGraphics?730_000:1_900_000)/(w*h)));
-      const movingDpr=Math.min(devicePixelRatio||1,lowGraphics?.78:1.02,Math.sqrt((lowGraphics?480_000:1_000_000)/(w*h)));
+      const movingDpr=Math.min(devicePixelRatio||1,lowGraphics?1.12:1.5,Math.sqrt((lowGraphics?620_000:1_700_000)/(w*h)));
       for(const [target,ct,dpr] of [[mesh,c,baseDpr],[life,ctx,movingDpr]] as const) {
         target.width=Math.max(1,Math.round(w*dpr));target.height=Math.max(1,Math.round(h*dpr));
         ct.setTransform(target.width/w,0,0,target.height/h,0,0);ct.imageSmoothingEnabled=true;ct.imageSmoothingQuality='high';
@@ -134,28 +137,38 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     <canvas ref={base} className="town-ground" aria-hidden="true"/>
     {canvas&&!lowGraphics&&<PlazaFallback onFail={()=>setPlazaReady(false)}><Suspense><Plaza3D metric={viewport} stage={stage} animate={!reducedMotion&&!paused} onReady={setPlazaReady}/></Suspense></PlazaFallback>}
     <canvas ref={actors} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
-    <div className="town-city-tag" aria-hidden="true"><i/>СЕВЕРНЫЙ ОКРУГ</div>
     <div className="town-destinations">
       {points.map((id,i)=>{
         const d=lots[id], n=names[id], [x,y]=project(viewport,d.x,d.z,.053);
         return <button key={id} type="button" className="town-pin" onClick={()=>travel(id)}
           data-destination={id} aria-label={n.name} style={{'--town-x':x+'px','--town-y':y+'px'} as CSSProperties}>
-          <span className="town-pin-dot" aria-hidden="true">{i+1}</span><span className="town-place"><small>{n.cap}</small><strong>{n.name}</strong></span>
-          <span className="town-pin-arrow" aria-hidden="true">→</span>
+          <span className="town-pin-dot" aria-hidden="true">{i+1}</span>
+          <span className="town-place"><strong>{n.name}</strong><small>{n.cap}</small></span>
+          <svg className="town-pin-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6"/>
+          </svg>
         </button>;
       })}
     </div>
     <div className="town-progress-panel">
       <div className="town-status-content">
-        <span className="town-status-overline">ГЛАВНАЯ ПЛОЩАДЬ</span>
         <span className="town-progress-name">{PHASE_WORDS[stage]}</span>
-        <small className="town-next-star">{next===undefined?'Площадь украшена':'До нового этапа: '+(next-earned)+' ★'}</small>
+        <small className="town-next-star">{next===undefined?'Площадь украшена':'До нового этапа: '+(next-earned)+'\u00a0★'}</small>
       </div>
-      <svg className="town-star-badge" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3 6.43 7.15.93-5.22 4.93 1.38 7.05-6.3-3.52-6.32 3.52 1.38-7.05-5.23-4.93L9 8.23z"/></svg>
-      <strong className="town-progress-count" aria-label={earned+' из 120 звёзд'}>{earned}<small> / 120</small></strong>
-      {!reducedMotion&&<button className="town-pause" type="button" aria-label={paused?'Возобновить анимацию города':'Приостановить анимацию города'}
-        onClick={()=>setPaused(v=>!v)} aria-pressed={paused}>{paused?'▶':'Ⅱ'}</button>}
-      <progress className="town-progress-bar" value={earned} max={120} aria-label="Украшение главной ёлки"/>
+      <strong className="town-progress-count" aria-label={earned+' из 120 звёзд'}>
+        <svg className="town-star-badge" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 1.8l3 6.43 7.15.93-5.22 4.93 1.38 7.05-6.3-3.52-6.32 3.52 1.38-7.05-5.23-4.93L9 8.23z"/>
+        </svg>
+        <span>{earned}<small> / 120</small></span>
+      </strong>
+      {!reducedMotion&&<GameButton iconOnly className="town-pause"
+        aria-label={paused?'Возобновить анимацию города':'Приостановить анимацию города'}
+        onClick={()=>setPaused(v=>!v)} aria-pressed={paused}
+        icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d={paused?'M7 4v16l13-8Z':'M6 4h4v16H6zM14 4h4v16h-4z'}/>
+        </svg>} />}
+      <ProgressBar className="town-progress-bar" value={earned} max={120} isLabelHidden label="Украшение главной ёлки"/>
     </div>
   </section>;
 }

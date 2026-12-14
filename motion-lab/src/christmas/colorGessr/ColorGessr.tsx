@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { createChristmasAudio } from '../audio'
 import Observatory from './Observatory'
 import { hexToHsv, hsvToHex, judge, normalizeHex, palette, ROUND_COUNT, ROUND_MS, type ColorRound, type HSV } from './color'
+import { GameButton } from '../kit'
+import '../game-ui.css'
 import './gessr.css'
 
 type Props = {
@@ -19,7 +21,7 @@ const clamp=(v:number)=>Math.min(100,Math.max(0,v))
 
 function Samples({round}:{round:ColorRound}) {
   return <div className="cg-samples">
-    {[[round.target,'Загаданный цвет'],[round.guess,'Ваш ответ']].map(([color,label]) =>
+    {[[round.target,'Загаданный цвет'],[round.guess,'Твой ответ']].map(([color,label]) =>
       <div key={label} className="cg-sample">
         <span className="cg-patch" style={color ? {background:color} : undefined}/>
         <span className="cg-sample-label">{label}<b>{color ?? 'Пропуск'}</b></span>
@@ -120,37 +122,45 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
   return <section className="cg-root" data-phase={phase} data-practice={practice}>
     <Observatory still={reducedMotion||lowGraphics||isPaused}/>
     <div className="cg-vignette" aria-hidden="true"/>
-    <div className="cg-head">
-      <div><p className="cg-kicker">ЗИМНЯЯ ОБСЕРВАТОРИЯ · 03</p><h2 className="cg-game-name">COLOR GESSR</h2></div>
-      {(phase==='pick'||phase==='compare')&&<div className="cg-counter">
+    {(phase==='pick'||phase==='compare')&&<div className="cg-head play-surface">
+      <div className="cg-counter">
         <span>Раунд <b>{Math.min(ROUND_COUNT,rounds.length+(phase==='pick'?1:0))} / {ROUND_COUNT}</b></span>
         <span className={!practice&&ms<=10000&&phase==='pick'?'cg-urgent':''}>{practice?'Без таймера':<>Время <b>{String(Math.ceil(ms/1000)).padStart(2,'0')} с</b></>}</span>
         <span>Очки <b>{fmt(score)}</b></span>
-      </div>}
-    </div>
+      </div>
+    </div>}
 
     {phase==='pick'&&<div className="cg-target">
       <span>Образец обсерватории</span><div className="cg-target-color" style={{background:target}} role="img" aria-label="Загаданный цвет"/>
     </div>}
 
-    <div className={'cg-dock'+(phase==='pick'?' cg-dock-pick':'')} aria-label="Пульт обсерватории">
+    <div className={'cg-dock play-dock play-surface'+(phase==='pick'?' cg-dock-pick':'')} aria-label="Пульт обсерватории">
       {phase==='ready'&&<>
-        <p className="cg-kicker">ПОЛЕВАЯ КАЛИБРОВКА</p><h2>Поймай цвет на глаз</h2>
-        <p>Повтори образец с помощью палитры. На каждый из 15 раундов даётся минута.</p>
-        <div className="cg-footer"><span>Рекорд <b>{fmt(best)} / 15 000</b></span><button className="cg-primary" onClick={()=>start()}>Начать наблюдение</button></div>
-        <button className="cg-practice" onClick={()=>start(true)}>Тренировка без таймера</button>
+        <p className="play-kicker">Обсерватория</p>
+        <h2>Поймай цвет на глаз</h2>
+        <p>Повтори образец с помощью палитры, ползунков или HEX-кода. Чем точнее совпадение, тем больше очков.</p>
+        <dl className="play-stats">
+          <div><dt>Раунды</dt><dd>{ROUND_COUNT}</dd></div>
+          <div><dt>На раунд</dt><dd>{ROUND_MS / 1000} с</dd></div>
+          <div><dt>Максимум</dt><dd>15 000</dd></div>
+        </dl>
+        <p className="cg-footer play-footnote">Рекорд <b>{fmt(best)} / 15 000</b></p>
+        <div className="play-actions">
+          <GameButton className="cg-primary" primary onClick={()=>start()}>Начать наблюдение</GameButton>
+          <GameButton className="cg-practice" onClick={()=>start(true)}>Тренировка без таймера</GameButton>
+        </div>
       </>}
       {phase==='pick'&&<>
         <div className="cg-pick-head">
           <div className="cg-switch" role="group" aria-label="Способ подбора">
-            <button type="button" ref={pick} aria-pressed={activePanel==='palette'} onClick={()=>setActivePanel('palette')}>Палитра</button>
-            <button type="button" aria-pressed={activePanel==='sliders'} onClick={()=>setActivePanel('sliders')}>Ползунки</button>
+            <GameButton ref={pick} aria-pressed={activePanel==='palette'} onClick={()=>setActivePanel('palette')}>Палитра</GameButton>
+            <GameButton aria-pressed={activePanel==='sliders'} onClick={()=>setActivePanel('sliders')}>Ползунки</GameButton>
           </div>
           <div className="cg-guess" style={{background:selected}} role="img" aria-label={'Предпросмотр ответа '+selected}/>
         </div>
         <div className="cg-pick-body">
           {activePanel==='palette'? <button type="button" className="cg-color-field" style={{'--cg-hue':hsv[0]} as CSSProperties}
-            aria-label={`Насыщенность ${Math.round(hsv[1])} процентов, яркость ${Math.round(hsv[2])} процентов. Меняйте стрелками.`}
+            aria-label={`Насыщенность ${Math.round(hsv[1])} процентов, яркость ${Math.round(hsv[2])} процентов. Меняй стрелками.`}
             onKeyDown={fieldKeys} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);fieldPointer(e)}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))fieldPointer(e)}}>
               <span className="cg-thumb" style={{left:hsv[1]+'%',top:100-hsv[2]+'%'}}/>
             </button>:<div className="cg-sliders">
@@ -161,27 +171,27 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
         </div>
         <form className="cg-footer" onSubmit={e=>{e.preventDefault();if(!isPaused&&normalized)finishRound(normalized)}}>
           <label className="cg-hex">HEX <input aria-label="HEX" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={isInvalid} aria-describedby={isInvalid?'cg-hex-error':undefined} value={hex??guess} onChange={e=>{const code=e.target.value;setHex(code);const v=normalizeHex(code);if(v)setHSV(hexToHsv(v))}}/></label>
-          <button type="submit" className="cg-primary" disabled={isInvalid||isPaused}>Подтвердить</button>
+          <GameButton type="submit" primary className="cg-primary" disabled={isInvalid||isPaused}>Подтвердить</GameButton>
         </form>
-        {isInvalid&&<p id="cg-hex-error" className="cg-hex-error" role="status">Введите 3 или 6 цифр от 0 до 9 или букв A–F.</p>}
+        {isInvalid&&<p id="cg-hex-error" className="cg-hex-error" role="status">Введи 3 или 6 символов: цифры 0–9 или буквы A–F.</p>}
       </>}
       {phase==='compare'&&resultRound&&<>
         <h2 tabIndex={-1} ref={heading}>{resultRound.guess?'Сверка образцов':'Время вышло'}</h2>
         <Samples round={resultRound}/>
         <div className="cg-footer"><span className="cg-scoreline"><b>+{fmt(resultRound.score)}</b> очков{resultRound.deltaE!==null&&<> · <abbr title="Перцептивное различие CIEDE2000">ΔE</abbr> {fmt(resultRound.deltaE)}</>}</span>
-          <button className="cg-primary" onClick={advance}>{rounds.length===ROUND_COUNT?'Итоги':'Далее →'}</button>
+          <GameButton primary className="cg-primary" onClick={advance}>{rounds.length===ROUND_COUNT?'Итоги':'Далее →'}</GameButton>
         </div>
       </>}
       {phase==='summary'&&<>
         <h2 tabIndex={-1} ref={heading}>{fmt(score)} <small>/ 15 000</small></h2>
         <p className="cg-stats">Точность <b>{fmt(score/150)}%</b> · Среднее <b>{fmt(score/ROUND_COUNT)}</b><br/>Лучший <b>{fmt(Math.max(...rounds.map(r=>r.score)))}</b> · Худший <b>{fmt(Math.min(...rounds.map(r=>r.score)))}</b></p>
         <nav className="cg-history" aria-label="История раундов">
-          <button aria-label="Предыдущий раунд" disabled={history===0} onClick={()=>setHistory(i=>i-1)}>←</button>
+          <GameButton aria-label="Предыдущий раунд" disabled={history===0} onClick={()=>setHistory(i=>i-1)}>←</GameButton>
           <span aria-live="polite">Раунд {history+1} / {ROUND_COUNT} · {fmt(rounds[history].score)} очков</span>
-          <button aria-label="Следующий раунд" disabled={history+1>=ROUND_COUNT} onClick={()=>setHistory(i=>i+1)}>→</button>
+          <GameButton aria-label="Следующий раунд" disabled={history+1>=ROUND_COUNT} onClick={()=>setHistory(i=>i+1)}>→</GameButton>
         </nav>
         <Samples round={rounds[history]}/>
-        <div className="cg-footer"><span>{practice?'Без рейтинга':<>Рекорд <b>{fmt(Math.max(best,score))}</b></>}</span><button className="cg-primary" onClick={()=>start(practice)}>Играть снова</button></div>
+        <div className="cg-footer"><span>{practice?'Без рейтинга':<>Рекорд <b>{fmt(Math.max(best,score))}</b></>}</span><GameButton primary className="cg-primary" onClick={()=>start(practice)}>Играть снова</GameButton></div>
       </>}
     </div>
   </section>

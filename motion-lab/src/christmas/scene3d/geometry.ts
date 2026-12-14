@@ -193,15 +193,48 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
     }
   } else {
     // Rooms are open-front dollhouses: visible side and rear volumes, not an image plane.
-    const col=kind==='santa'?pal.wall:pal.blue;
-    s.box(0,2,-4.7,18,4.1,.38,col);
-    s.box(-8.8,2,-1,.37,4.1,7.8,kind==='santa'?pal.pine:pal.steel);
-    for(let i=0;i<19;i++)s.box(i-9,-.002,-.5,.025,.014,9,pal.wood);
-    s.box(0,.32,-4.45,17.6,.20,.14,pal.wood);
+    const isCabin=kind==='santa';
+    const col=isCabin?'#bf895f':pal.blue;
+    s.box(0,isCabin?3.2:2,-4.7,18,isCabin?6.5:4.1,.38,col);
+    s.box(-8.8,isCabin?3.2:2,-1,.37,isCabin?6.5:4.1,7.8,isCabin?'#356a62':pal.steel);
+    if(isCabin){
+      // Carved planks with chamfer catches, butt joints and short wood fibers.
+      const boards=['#c88a59','#b77a4a','#c58453','#bf804b','#cc925d','#b0754b'];
+      for(let i=0;i<18;i++){
+        const x=i-8.5, offset=(i%2)*2.1;
+        s.box(x,-.01,.60,.986,.035,17,boards[i%boards.length]);
+        for(let j=0;j<5;j++){
+          const z=-5.45+j*3.1+offset;
+          if(z>8.5)continue;
+          s.box(x,.01,z,.964,.006,.014,'#86532e');
+          s.box(x-.24,.011,z+.55,.011,.004,1.08,boards[(i+2)%boards.length]);
+          if(!low)s.box(x+.15,.011,z+.94,.009,.004,.72,boards[(i+4)%boards.length]);
+        }
+      }
+      for(let i=0;i<14;i++){
+        const y=.18+i*.435;
+        s.box(0,y,-4.485,17.90,.421,.08,boards[(i+2)%boards.length]);
+        if(i%2===0)s.box(-8.58,y,-1,.05,.024,7.5,'#4e8174');
+        for(const x of [-7.8,-3.25,1.30,5.86]) if(!low){
+          s.box(x+(i%3)*.65,y+.09,-4.435,1.38,.012,.013,boards[(i+4)%boards.length]);
+          s.box(x+(i%4)*.47,y-.077,-4.435,.73,.01,.013,boards[(i+1)%boards.length]);
+        }
+      }
+      for(const x of [-8.41,8.41])s.box(x,3.15,-4.41,.26,6.40,.17,'#845335');
+      s.box(0,4.14,-4.36,17.3,.24,.21,'#936140');
+      s.shadow(-3.3,-1.80,4.05,2.1,.29,.031,'#6d3843');
+    }else{
+      for(let i=0;i<19;i++)s.box(i-9,-.002,-.5,.025,.014,9,pal.wood);
+    }
+    s.box(0,.32,-4.385,17.6,.20,.14,pal.wood);
     for(let i=0;i<5;i++){
-      const x=(i-2)*3.1;window(s,x,2.74,-4.46,1.85,1.25);
-      s.box(x,2.04,-4.29,2.04,.074,.45,pal.snow);
-      s.shadow(x+.12,-2.36,1.76,1.02,.37,.025,'#f3c987');
+      const x=(i-2)*3.1;window(s,x,2.74,-4.39,1.85,1.25);
+      s.box(x,2.04,-4.23,2.04,.074,.45,pal.snow);
+      s.shadow(x+.12,-2.36,1.76,1.02,isCabin?.51:.37,.025,'#ffe1a0');
+      if(isCabin){
+        s.box(x-.43,2.96,-4.30,.036,.34,.009,'#fff5cf',.78);
+        s.box(x-.37,2.89,-4.298,.025,.18,.009,'#ffe6b4',.59);
+      }
     }
     for(let i=0;i<5;i++){
       const x=-7.55+i*3.77;

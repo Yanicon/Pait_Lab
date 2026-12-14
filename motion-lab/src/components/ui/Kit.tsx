@@ -3,14 +3,29 @@
    ============================================================ */
 
 import {
-  forwardRef,
+  Children,
+  isValidElement,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
-  useEffect,
-  useRef,
-  useState,
 } from 'react';
+import { Button as AstryxButton } from '@astryxdesign/core/Button';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Card as AstryxCard } from '@astryxdesign/core/Card';
+import { Badge as AstryxBadge } from '@astryxdesign/core/Badge';
+import { ProgressBar as AstryxProgressBar } from '@astryxdesign/core/ProgressBar';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Switch as AstryxSwitch } from '@astryxdesign/core/Switch';
+import { VStack } from '@astryxdesign/core/Layout';
+
+export function visibleText(content: ReactNode): string {
+  return Children.toArray(content).map(child => {
+    if (typeof child === 'string' || typeof child === 'number') return String(child);
+    if (!isValidElement<{ children?: ReactNode; 'aria-hidden'?: boolean | string }>(child)
+      || child.props['aria-hidden'] === true || child.props['aria-hidden'] === 'true') return '';
+    return visibleText(child.props.children);
+  }).join('').trim();
+}
 
 /* ---------- Кнопка ---------- */
 
@@ -21,53 +36,68 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode;
 }
 
-export function Button({ variant = 'primary', size = 'md', loading, className, children, disabled, ...rest }: ButtonProps) {
-  const sizeCls = size === 'md' ? '' : `btn-${size}`;
+export function Button({
+  variant = 'primary', size = 'md', loading, className, children, disabled,
+  title, 'aria-label': explicitLabel, ...rest
+}: ButtonProps) {
+  const sizeCls = size === 'md' ? '' : ` btn-${size}`;
   return (
-    <button
-      type="button"
-      className={`btn btn-${variant}${sizeCls ? ' ' + sizeCls : ''}${className ? ' ' + className : ''}`}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
+    <AstryxButton
       {...rest}
+      label={explicitLabel ?? visibleText(children)}
+      variant={variant === 'danger' ? 'destructive' : variant}
+      size={size}
+      tooltip={title}
+      className={`btn pait-button${sizeCls}${className ? ' ' + className : ''}`}
+      isDisabled={disabled}
+      isLoading={loading}
     >
-      {loading && <span className="btn-spinner" aria-hidden="true" />}
       {children}
-    </button>
+    </AstryxButton>
   );
 }
 
 /* ---------- Поле ввода ---------- */
 
-export interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
+export interface FieldProps extends Pick<InputHTMLAttributes<HTMLInputElement>,
+  'id' | 'placeholder' | 'onChange' | 'onKeyDown' | 'autoFocus' | 'autoComplete' |
+  'spellCheck' | 'maxLength' | 'name' | 'required' | 'disabled'> {
+  ref?: React.Ref<HTMLInputElement>;
   label: string;
+  value: string;
   error?: string | null;
   hint?: string | null;
   success?: string | null;
 }
 
-export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { label, error, hint, success, id, ...rest },
-  ref
-) {
-  const inputId = id ?? `f-${label.replace(/\s+/g, '-').toLowerCase()}`;
-  const msg = error ? (
-    <span className="field-message is-error" role="alert">{error}</span>
-  ) : success ? (
-    <span className="field-message is-success">{success}</span>
-  ) : hint ? (
-    <span className="field-message is-hint">{hint}</span>
-  ) : (
-    <span className="field-message" />
-  );
+export function Field({
+  ref, label, error, hint, success, autoFocus, spellCheck, name, required,
+  disabled, maxLength, onChange, ...rest
+}: FieldProps) {
+  // Astryx omits maxLength from the convenience property list. The native
+  // attribute still applies to its input, preserving existing type/paste UX.
+  const nativeConstraint = { maxLength };
   return (
-    <div className={`field${error ? ' field-error' : ''}`}>
-      <label className="field-label" htmlFor={inputId}>{label}</label>
-      <input ref={ref} id={inputId} className="field-input" aria-invalid={!!error || undefined} {...rest} />
-      {msg}
-    </div>
+    <TextInput
+      {...rest}
+      {...nativeConstraint}
+      ref={ref}
+      label={label}
+      description={hint ?? undefined}
+      status={error ? { type: 'error', message: error } : success ? { type: 'success', message: success } : undefined}
+      size="lg"
+      width="100%"
+      containerClassName="pait-field"
+      controlClassName="pait-field-control"
+      hasAutoFocus={autoFocus}
+      hasSpellCheck={spellCheck === undefined ? undefined : spellCheck === true || spellCheck === "true"}
+      htmlName={name}
+      isRequired={required}
+      isDisabled={disabled}
+      onChange={(_, event) => onChange?.(event)}
+    />
   );
-});
+}
 
 /* ---------- Карточка ---------- */
 
@@ -87,31 +117,31 @@ export function Card({
   style?: React.CSSProperties;
 }) {
   return (
-    <div
-      className={`card${hover ? ' card-hover' : ''}${pad ? ' card-pad' : padLg ? ' card-pad-lg' : ''}${className ? ' ' + className : ''}`}
+    <AstryxCard
+      className={`card pait-card${hover ? ' card-hover' : ''}${className ? ' ' + className : ''}`}
+      padding={pad ? 6 : padLg ? 8 : 0}
       style={style}
     >
       {children}
-    </div>
+    </AstryxCard>
   );
 }
 
 /* ---------- Бейдж ---------- */
 
+const badgeVariants = {
+  neutral: 'neutral', accent: 'neutral', success: 'success', warning: 'warning',
+  error: 'error', outline: 'neutral', figma: 'purple',
+} as const;
+
 export function Badge({
   tone = 'neutral',
   children,
-  title,
 }: {
-  tone?: 'neutral' | 'accent' | 'success' | 'warning' | 'error' | 'outline' | 'figma';
+  tone?: keyof typeof badgeVariants;
   children: ReactNode;
-  title?: string;
 }) {
-  return (
-    <span className={`badge badge-${tone}`} title={title}>
-      {children}
-    </span>
-  );
+  return <AstryxBadge variant={badgeVariants[tone]} label={children} className={`badge pait-badge badge-${tone}`} />;
 }
 
 /* ---------- Статус урока ---------- */
@@ -125,19 +155,13 @@ export function StatusBadge({ status }: { status: 'not-started' | 'in-progress' 
 /* ---------- Прогресс-бар ---------- */
 
 export function ProgressBar({ value, max = 100, label }: { value: number; max?: number; label?: string }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
-  return (
-    <div
-      className="progress-track"
-      role="progressbar"
-      aria-valuenow={pct}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={label ?? 'Прогресс'}
-    >
-      <div className="progress-fill" style={{ width: `${pct}%` }} />
-    </div>
-  );
+  return <AstryxProgressBar
+    className="pait-progress"
+    value={Math.max(0, Math.min(value, max))}
+    max={max > 0 ? max : 100}
+    label={label ?? 'Прогресс'}
+    isLabelHidden
+  />;
 }
 
 /* ---------- Кольцо прогресса ---------- */
@@ -198,82 +222,27 @@ export function ProgressRing({
 /* ---------- Переключатель ---------- */
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className={`switch${on ? ' is-on' : ''}`}
-      onClick={() => onChange(!on)}
-      aria-label={label}
-    />
-  );
+  return <AstryxSwitch value={on} label={label} onChange={onChange} />;
 }
 
 /* ---------- Модальное окно ---------- */
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-}: {
+export function Modal({ open, onClose, title, children }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
 }) {
-  const [closing, setClosing] = useState(false);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
-    };
-    document.addEventListener('keydown', onKey);
-    panelRef.current?.querySelector<HTMLElement>('button, input, a')?.focus();
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const handleClose = () => {
-    if (closing) return;
-    setClosing(true);
-    window.setTimeout(() => {
-      setClosing(false);
-      onClose();
-    }, 280);
-  };
-
-  if (!open && !closing) return null;
-
+  const onOpenChange = (next: boolean) => { if (!next) onClose(); };
   return (
-    <div
-      className={`modal-overlay${closing ? ' modal-closing' : ''}`}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-    >
-      <div className={`modal-panel${closing ? ' modal-closing' : ''}`} ref={panelRef}>
-        <div className="stack gap-4">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <h3 style={{ fontSize: 'var(--fs-h3)' }}>{title}</h3>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleClose} aria-label="Закрыть">
-              Закрыть
-            </button>
-          </div>
-          {children}
-        </div>
-      </div>
-    </div>
+    <Dialog isOpen={open} onOpenChange={onOpenChange} purpose="form" className="pait-dialog" width="32rem">
+      <VStack gap={4}>
+        <DialogHeader title={title} hasDivider className="pait-dialog-heading" endContent={
+          <AstryxButton variant="ghost" label="Закрыть" onClick={onClose} className="pait-button" />
+        } />
+        {children}
+      </VStack>
+    </Dialog>
   );
 }
 

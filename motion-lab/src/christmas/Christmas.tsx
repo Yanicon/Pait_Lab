@@ -1,10 +1,13 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, leaveLetter, unwrapParcel, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
-import { GameArt, GameButton, GameDialog, Meter, Panel } from './kit';
+import { GameArt, GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
 import Scene3D from './scene3d';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
@@ -17,6 +20,24 @@ const ColorSense = lazy(() => import('./colorSense/ColorSense'));
 const ColorGessr = lazy(() => import('./colorGessr/ColorGessr'));
 const Airlines = lazy(() => import('./airlines'));
 const format = new Intl.NumberFormat('ru');
+const plurals = new Intl.PluralRules('ru');
+function quantity(n:number, forms:[string,string,string]) {
+  const form=plurals.select(n);
+  return format.format(n)+'\u00a0'+forms[form==='one'?0:form==='few'?1:2];
+}
+const answers = (n:number) => quantity(n,['ответ','ответа','ответов']);
+const points = (n:number) => quantity(n,['очко','очка','очков']);
+function Arrow({back=false}:{back?:boolean}) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" aria-hidden="true">
+    <path d={back?'M20 12H4M11 5l-7 7 7 7':'m9 6 6 6-6 6'}/>
+  </svg>;
+}
+function Check() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>;
+}
+
 const AIR_AWARDS=ACHIEVEMENTS.filter(r=>r.game==='airlines');
 type Overlay = 'menu'|'settings'|'progress'|'ratings'|'awards'|'help'|null;
 
@@ -27,12 +48,14 @@ class GameError extends Component<{ children: ReactNode },{ failed:boolean }> {
 }
 function SettingsPanel({settings,change,reduced}:{settings:Settings;change:(patch:Partial<Settings>)=>void;reduced:boolean}) {
   return <div className="x-settings">
-    <label>Игровые звуки<input type="checkbox" checked={settings.sound} onChange={e=>change({sound:e.target.checked})}/></label>
-    <label>Зимняя музыка<input type="checkbox" checked={settings.music} onChange={e=>change({music:e.target.checked})}/></label>
-    <label>Декоративное движение<input type="checkbox" checked={settings.motion} onChange={e=>change({motion:e.target.checked})}/></label>
-    <label>Качество декора<select value={settings.quality} onChange={e=>change({quality:e.target.value as Settings['quality']})}>
-      <option value="auto">Авто</option><option value="low">Пониженное</option><option value="high">Полное</option>
-    </select></label>
+    <CheckboxInput label="Игровые звуки" value={settings.sound} onChange={sound=>change({sound})}/>
+    <CheckboxInput label="Зимняя музыка" value={settings.music} onChange={music=>change({music})}/>
+    <CheckboxInput label="Декоративное движение" value={settings.motion} onChange={motion=>change({motion})}/>
+    <label className="x-settings-quality">Качество декора
+      <select value={settings.quality} onChange={e=>change({quality:e.target.value as Settings['quality']})}>
+        <option value="auto">Авто</option><option value="low">Пониженное</option><option value="high">Полное</option>
+      </select>
+    </label>
     <p className="x-small">{reduced?'Системное ограничение движения включено. ':''}Звук запускается после взаимодействия.</p>
   </div>;
 }
@@ -45,13 +68,13 @@ const RANKS = {all:'Город',sense:'Color Sense',gessr:'Color Gessr',airlines
 function Ratings({profile}:{profile:string}) {
   const [tab,setTab]=useState<TownRanking>('all'),[page,setPage]=useState(0);
   const list=townLeaderboard(tab), count=3;
-  const unit={all:' ★',sense:' ответов',gessr:' очков',airlines:' м'}[tab];
+  const score={all:(n:number)=>format.format(n)+' ★',sense:answers,gessr:points,airlines:(n:number)=>format.format(n)+' м'}[tab];
   return <><p className="x-small">Результаты профилей в этом браузере.</p>
     <div className="x-ranking-tabs" role="group" aria-label="Категории рейтинга">
-      {(Object.keys(RANKS) as TownRanking[]).map(id=><GameButton key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setPage(0);}}>{RANKS[id]}</GameButton>)}
+      {(Object.keys(RANKS) as TownRanking[]).map(id=><GameButton key={id} icon={tab===id?<Check/>:undefined} aria-pressed={tab===id} onClick={()=>{setTab(id);setPage(0);}}>{RANKS[id]}</GameButton>)}
     </div>
     {!list.length?<p>Пока нет результатов.</p>:<ol className="x-ranking">{list.slice(page*count,(page+1)*count).map((row,i)=><li value={page*count+i+1} key={row.profileId}>
-      <b>{row.name}</b>{row.profileId===profile?' (вы)':''} · {format.format(row.score)}{unit}
+      <div><span><b>{row.name}</b>{row.profileId===profile?' (вы)':''}</span><strong>{score(row.score)}</strong></div>
     </li>)}</ol>}
     <Pager page={page} count={Math.ceil(list.length/count)} onPage={setPage}/>
   </>;
@@ -68,7 +91,11 @@ function Awards({progress,book,summary}:{progress:ChristmasProgress;book:TownBoo
   return <><p>{items.filter(i=>i.earned).length} / {items.length} получено</p><div className="x-awards">{items.slice(page*limit,(page+1)*limit).map((r,i)=><article key={page*limit+i} data-earned={r.earned}><b>{r.name}</b><p>{r.condition}</p><small>{r.earned?'Получено':'Не получено'}</small></article>)}</div>
     <Pager page={page} count={Math.ceil(items.length/limit)} onPage={setPage}/></>;
 }
-function downloadTownDiploma(name:string){
+function downloadTownDiploma(name:string, source:HTMLElement){
+  // This SVG is standalone: resolve the scoped, active theme before serializing.
+  const palette=getComputedStyle(source);
+  const color=(key:string)=>palette.getPropertyValue('--ui-'+key).trim();
+  const ink=color('ink');
   const doc=document.implementation.createDocument('http://www.w3.org/2000/svg','svg');
   const root=doc.documentElement;
   root.setAttribute('viewBox','0 0 1000 640');root.setAttribute('width','1000');root.setAttribute('height','640');
@@ -78,14 +105,14 @@ function downloadTownDiploma(name:string){
     if(content)el.textContent=content;
     root.append(el);
   };
-  node('rect',{width:'1000',height:'640',fill:'#f7f7f1'});
-  node('rect',{x:'32',y:'32',width:'936',height:'576',rx:'12',fill:'none',stroke:'#171714','stroke-width':'2'});
-  node('rect',{x:'420',y:'166',width:'160',height:'160',rx:'12',fill:'#e6f4a8'});
+  node('rect',{width:'1000',height:'640',fill:color('surface')});
+  node('rect',{x:'32',y:'32',width:'936',height:'576',rx:'12',fill:'none',stroke:color('edge'),'stroke-width':'2'});
+  node('rect',{x:'420',y:'166',width:'160',height:'160',rx:'12',fill:color('well')});
   const label=(content:string,y:number,size:number,weight:string)=>{
-    node('text',{x:'500',y:String(y),'text-anchor':'middle','font-family':'system-ui,sans-serif','font-size':String(size),'font-weight':weight,fill:'#171714'},content);
+    node('text',{x:'500',y:String(y),'text-anchor':'middle','font-family':'system-ui,sans-serif','font-size':String(size),'font-weight':weight,fill:ink},content);
   };
   label('PAIT LAB / ЗИМНИЙ ГОРОД',103,24,'650');label('★',284,90,'750');label('Золотой диплом',404,52,'750');
-  label(name,484,name.length>25?33:42,'700');label('Все 120 звёзд · Город украшен',552,24,'550');
+  label(name,484,Math.min(42,Math.floor(830/Math.max(1,Array.from(name).length))),'700');label('Все 120 звёзд · Город украшен',552,24,'550');
   const file=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],{type:'image/svg+xml'}));
   const link=document.createElement('a');link.href=file;link.download='PAIT-Lab-Zimniy-Gorod.svg';link.click();
   setTimeout(()=>URL.revokeObjectURL(file),2000);
@@ -102,16 +129,15 @@ function SantaHouse({mail,parcel,onLetter,onParcel,motion,low}:{mail:TownBook['m
     <div className="town-house-layout">
       <div className="town-house-illustration" aria-hidden="true"><GameArt name="santa" eager/></div>
       <article className="town-house-card">
-        <p className="x-kicker">Почта Зимнего города</p>
         <h2 id="town-house-title">Письмо Санте</h2>
-        <p>Оставьте пожелание городу. Санта заберёт его перед вылетом.</p>
+        <p className="town-letter-intro">Выберите пожелание для города. Санта ответит на ваше письмо.</p>
         <div className="town-letters" role="group" aria-label="Выберите пожелание">
-          {letters.map(x=><GameButton key={x.id} aria-pressed={x.id===mail} onClick={()=>onLetter(x.id)}>{x.label}</GameButton>)}
+          {letters.map(x=><GameButton key={x.id} aria-pressed={x.id===mail} endContent={x.id===mail?<Check/>:undefined} onClick={()=>onLetter(x.id)}>{x.label}</GameButton>)}
         </div>
-        <p className="town-letter-reply" role="status">{letter?.reply??'Выберите пожелание, чтобы получить ответ.'}</p>
+        <p className="town-letter-reply" role="status">{letter?.reply??'Здесь появится ответ Санты.'}</p>
         <div className="town-parcel">
           <GameArt name="gift" eager/>
-          {parcel?<p role="status"><strong>Подарок открыт.</strong> Внутри снежинка для макета!</p>:<GameButton onClick={onParcel}>Открыть подарок</GameButton>}
+          {parcel?<p role="status"><strong>Подарок открыт.</strong> Внутри снежинка для макета!</p>:<GameButton primary onClick={onParcel}>Открыть подарок</GameButton>}
         </div>
       </article>
     </div>
@@ -125,8 +151,8 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const [toast,setToast]=useState('');
   const [hidden,setHidden]=useState(()=>document.hidden);
   const systemReduced=Boolean(useReducedMotion());
-  const current=useRef(progress), currentBook=useRef(book), toastTimer=useRef<ReturnType<typeof setTimeout>>();
-  const audio=useRef<ReturnType<typeof createChristmasAudio>>();
+  const current=useRef(progress), currentBook=useRef(book), toastTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
+  const audio=useRef<ReturnType<typeof createChristmasAudio>>(undefined);
   if(!audio.current)audio.current=createChristmasAudio();
   const game=route.screen==='game'?route.game:null;
   const scene=game?TOWN_LOCATIONS[game]:null;
@@ -186,12 +212,13 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={()=>audio.current?.gesture()} onKeyDownCapture={()=>audio.current?.gesture()} aria-labelledby="x-page-title">
     <header className="x-imm-top">
-      <a className="x-button x-imm-back" href={game?GAMES_URL:COURSE_URL} aria-label={game?'К карте':'PAIT Lab'}>← <span>{game?'К карте':'PAIT Lab'}</span></a>
-      <div className="x-imm-route"><small>{scene?.site??'PAIT LAB / ЗИМНИЙ СЕЗОН'}</small>
+      <Button className="x-button x-imm-back" variant="secondary" size="lg" href={game?GAMES_URL:COURSE_URL}
+        label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
+      <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
-        {game&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:'/'+TOWN_MAX}</span></span>}
-        <GameButton className="x-menu-toggle" onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
+        {game&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:' / '+TOWN_MAX}</span></span>}
+        <GameButton primary className="x-menu-toggle" aria-haspopup="dialog" aria-expanded={Boolean(overlay)} onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
       </nav>
     </header>
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
@@ -205,29 +232,35 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       </Suspense></GameError></div>
     </div>
     {toast&&<span className="x-sr" role="status">{toast}</span>}
-    {overlay&&<GameDialog className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}>
+    {overlay&&<GameDialog className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}
+      onBack={overlay==='menu'?undefined:()=>setOverlay('menu')}>
       {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>★ {summary.stars} / {TOWN_MAX}</span></p>
         <div className="x-imm-menu-grid">
-          <GameButton onClick={()=>setOverlay('settings')}>Настройки</GameButton>
-          <GameButton onClick={()=>setOverlay('progress')}>Мой прогресс</GameButton>
-          <GameButton onClick={()=>setOverlay('awards')}>Достижения</GameButton>
-          <GameButton onClick={()=>setOverlay('ratings')}>Рейтинг</GameButton>
-          <GameButton onClick={()=>setOverlay('help')}>Помощь</GameButton>
-          {summary.perfect&&<GameButton onClick={()=>downloadTownDiploma(name)}>Скачать диплом</GameButton>}
+          <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('settings')}>Настройки</GameButton>
+          <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('progress')}>Мой прогресс</GameButton>
+          <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('awards')}>Достижения</GameButton>
+          <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('ratings')}>Рейтинг</GameButton>
+          <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('help')}>Помощь</GameButton>
+          {summary.perfect&&<GameButton primary onClick={e=>downloadTownDiploma(name,e.currentTarget)}>Скачать диплом</GameButton>}
         </div><p className="x-small">Результаты сохраняются для профиля в этом браузере.</p></>}
-      {overlay!=='menu'&&<GameButton className="x-imm-menu-back" onClick={()=>setOverlay('menu')}>← Меню</GameButton>}
       {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={systemReduced} change={patch=>syncFlight(storeSettings(profile,patch))}/>}
       {overlay==='ratings'&&<Ratings profile={profile}/>}
       {overlay==='awards'&&<Awards progress={progress} book={book} summary={summary}/>}
       {overlay==='progress'&&<div className="town-menu-progress">
-        <Meter label="Color Sense" value={summary.sense} max={45} valueLabel={summary.sense+' / 45 ★ · '+format.format(book.sense.best)+' ответов'}/>
-        <Meter label="Color Gessr" value={summary.gessr} max={45} valueLabel={summary.gessr+' / 45 ★ · '+format.format(book.gessr.best)+' очков'}/>
-        <Meter label="Figma Airlines" value={summary.airlines} max={30} valueLabel={summary.airlines+' / 30 ★ · '+format.format(Math.floor(Math.max(progress.bestDistance,progress.endlessDistance)))+' м'}/>
-        {summary.sense<45&&<p className="x-small">Color Sense: следующая цель — {Math.ceil((summary.sense+1)*SENSE_TARGET/45)} точных ответов за игру.</p>}
-        {summary.gessr<45&&<p className="x-small">Color Gessr: следующая цель — {summary.gessr===0?1:Math.ceil((summary.gessr+1)*GESSR_TARGET/45)} очков за игру.</p>}
+        <ProgressBar label="Color Sense" value={summary.sense} max={45} hasValueLabel
+          formatValueLabel={()=>summary.sense+' / 45 ★ · '+answers(book.sense.best)}/>
+        <ProgressBar label="Color Gessr" value={summary.gessr} max={45} hasValueLabel
+          formatValueLabel={()=>summary.gessr+' / 45 ★ · '+points(book.gessr.best)}/>
+        <ProgressBar label="Figma Airlines" value={summary.airlines} max={30} hasValueLabel
+          formatValueLabel={()=>summary.airlines+' / 30 ★ · '+format.format(Math.floor(Math.max(progress.bestDistance,progress.endlessDistance)))+' м'}/>
+        {(summary.sense<45||summary.gessr<45)&&<div className="town-next-goals">
+          <strong>Чтобы получить следующую звезду</strong>
+          {summary.sense<45&&<p>Color Sense: {answers(Math.ceil((summary.sense+1)*SENSE_TARGET/45))} за игру.</p>}
+          {summary.gessr<45&&<p>Color Gessr: {points(summary.gessr===0?1:Math.ceil((summary.gessr+1)*GESSR_TARGET/45))} за игру.</p>}
+        </div>}
         <p className="x-small">{summary.perfect?'Город украшен полностью.':summary.archive?'В архиве прежних игр: '+summary.archive+' ★.':'Звёзды за рекорды украшают город.'}</p>
       </div>}
-      {overlay==='help'&&<><p>На карте четыре дороги: к Санте, двум цветовым играм и аэродрому.</p><p>Звёзды за лучшие результаты наряжают ёлку и оживляют город. Слабая попытка не отнимает звёзд. В меню во время игры таймер стоит.</p><p>Сбавить декоративное движение и выключить звуки можно в настройках.</p></>}
+      {overlay==='help'&&<><p>На карте четыре дороги: к Санте, двум цветовым играм и аэродрому.</p><p>Звёзды за лучшие результаты наряжают ёлку и оживляют город. Слабая попытка не отнимает звёзд. В меню во время игры таймер стоит.</p><p>В настройках можно отключить декоративное движение и звуки.</p></>}
     </GameDialog>}
   </section>;
 }

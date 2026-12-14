@@ -3,13 +3,19 @@
 
    Каркас: фиксированная шапка (логотип, прогресс, никнейм) и
    два вида в одном окне — «Программа» и «Урок». У открытого
-   урока справа живёт меню программы, которое заполняется по
+   урока слева находится меню программы, которое заполняется по
    мере выполнения уроков. На мобильном меню превращается в
    выдвижную шторку.
    ============================================================ */
 
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Avatar } from '@astryxdesign/core/Avatar';
+import { Button as AstryxButton } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu';
+import { Icon } from '@astryxdesign/core/Icon';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
 import { ALL_LESSONS, getLesson } from '../data/course';
 import { useProgress } from '../progress/ProgressContext';
@@ -20,57 +26,45 @@ import { COURSE_URL, GAMES_URL, useAppHash, useGamesRoute } from '../games/winte
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
-import '../styles/awwwards.css';
+import '../styles/editorial-home.css';
 import {
-  hoverPress,
-  springSoft,
   viewVariants,
   viewVariantsReduced,
 } from '../motion/presets';
 
 const WinterGames = lazy(() => import('../games/WinterGames').then(module => ({ default: module.WinterGames })));
 
-function initialsOf(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase() ?? '')
-      .join('') || '?'
-  );
-}
-
 /* Витрины веб-анимации: куда смотреть, чтобы набирать глаз на движение */
 const SHOWCASE_LINKS = [
   {
     name: 'Awwwards',
     url: 'https://www.awwwards.com',
-    note: 'Главная витрина мира: сайт дня, недели и месяца с живыми кейсами',
+    note: 'Сайты с наградами и разборы интерактивных проектов.',
   },
   {
     name: 'Godly',
     url: 'https://godly.website',
-    note: 'Коллекция поразительной веб-анимации и необычных решений',
+    note: 'Коллекция сайтов с необычной навигацией и анимацией.',
   },
   {
     name: 'Minimal Gallery',
     url: 'https://minimal.gallery',
-    note: 'Минимализм и точная микродинамика — движение ровно в меру',
+    note: 'Минималистичные интерфейсы с деликатной анимацией.',
   },
   {
     name: 'Land-book',
     url: 'https://land-book.com',
-    note: 'Галерея лендингов: удобно изучать секции, переходы и появления',
+    note: 'Лендинги, на которых можно изучать переходы между секциями.',
   },
   {
     name: 'The FWA',
     url: 'https://thefwa.com',
-    note: 'Одна из старейших витрин цифровых кейсов и экспериментов',
+    note: 'Эксперименты с графикой и интерактивными форматами.',
   },
   {
     name: 'Codrops',
     url: 'https://tympanus.net/codrops',
-    note: 'Разборы интерактивных эффектов с живыми демо и кодом',
+    note: 'Интерактивные эффекты с примерами и исходным кодом.',
   },
 ];
 
@@ -83,15 +77,14 @@ export function Studio() {
   const hash = useAppHash();
   const openLessonId = /^#\/lesson\/([a-z0-9-]+)\/?$/.exec(hash)?.[1];
   const courseHref = (id: string) => '#/lesson/' + id;
-  const [menuOpen, setMenuOpen] = useState(false); // выпадающее меню пользователя
   const [renameOpen, setRenameOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false); // мобильная шторка с программой
   const [nickname, setNickname] = useState('');
   const [nicknameError, setNicknameError] = useState<string | null>(null);
-  const userMenuRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
-  const gamesLinkRef = useRef<HTMLAnchorElement>(null);
+  // Astryx Button forwards its ref to the anchor when href is present.
+  const gamesLinkRef = useRef<HTMLButtonElement>(null);
   const wasInGames = useRef(false);
   const pendingCourseFocus = useRef(false);
   const gamesRoute = useGamesRoute();
@@ -99,7 +92,6 @@ export function Studio() {
   useLayoutEffect(() => {
     if (inGames) {
       clear();
-      setMenuOpen(false);
       setDrawerOpen(false);
       setRenameOpen(false);
     } else if (wasInGames.current) {
@@ -143,38 +135,6 @@ export function Studio() {
     pendingCourseFocus.current = false;
   };
 
-  // Клавиатурная навигация и возврат фокуса меню профиля.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const trigger = userMenuRef.current?.querySelector<HTMLButtonElement>('.user-chip');
-    const items = Array.from(userMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]') ?? []);
-    items[0]?.focus({ preventScroll:true });
-    const onDown = (e: MouseEvent) => {
-      if (!userMenuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-        trigger?.focus();
-      } else if (['ArrowDown','ArrowUp','Home','End'].includes(e.key) && items.length) {
-        e.preventDefault();
-        const current = items.indexOf(document.activeElement as HTMLButtonElement);
-        const index = e.key==='Home'?0:e.key==='End'?items.length-1:
-          (current + (e.key==='ArrowDown'?1:-1) + items.length) % items.length;
-        items[index]?.focus();
-      } else if (e.key==='Tab') {
-        setMenuOpen(false);
-        trigger?.focus();
-      }
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menuOpen]);
-
   // Native modal focus handling keeps the rest of the page out of Tab order.
   useLayoutEffect(() => {
     if (!drawerOpen) return;
@@ -196,7 +156,7 @@ export function Studio() {
     };
   }, [drawerOpen]);
 
-  // При смене никнейма шторку и меню закрываем
+  // При открытии формы начинаем с активного профиля.
   useEffect(() => {
     if (!renameOpen) return;
     setNickname(user?.name ?? '');
@@ -215,7 +175,7 @@ export function Studio() {
 
   if (gamesRoute) {
     return <main className="game-host" id="main-content">
-      <Suspense fallback={<p className="editorial-game-loading" role="status">Загружаем новогодний мир…</p>}>
+      <Suspense fallback={<p className="game-loading" role="status">Загружаем новогодний мир…</p>}>
         <WinterGames route={gamesRoute} />
       </Suspense>
     </main>;
@@ -225,104 +185,50 @@ export function Studio() {
     <div className="studio editorial-site">
       {/* Фиксированная шапка */}
       <header className="topbar">
-        <div className="topbar-inner">
+        <div className="shell-rail topbar-inner">
           <button type="button" className="topbar-logo" onClick={backToCourse} aria-label="PAIT Lab — к странице уроков">
             <BrandLockup />
           </button>
 
           <div className="topbar-side">
-            <span className="topbar-progress" title="Прогресс курса">
-              <span className="topbar-progress-num">
-                <b>{String(doneTotal).padStart(2, '0')}</b>/{ALL_LESSONS.length}
+            <Text className="topbar-progress" type="supporting" hasTabularNumbers>
+              <span className="topbar-progress-label">Пройдено </span>
+              {doneTotal} из {ALL_LESSONS.length}
+              <span className="visually-hidden"> уроков</span>
+            </Text>
+            <AstryxButton ref={gamesLinkRef} className="winter-button pait-button" href={GAMES_URL}
+              variant="secondary" size="lg" label="Зимние игры">
+              <span className="winter-content">
+                <svg className="winter-button-flake" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
+                    <path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17" />
+                    <path d="m9 4 3 2 3-2M9 20l3-2 3 2M4 10l3-1.5V5m13 5-3-1.5V5M4 14l3 1.5V19m13-5-3 1.5V19" />
+                  </g>
+                </svg>
+                <span className="winter-label">Зимние игры</span>
               </span>
-              <span className="topbar-track" aria-hidden="true">
-                <motion.span
-                  className="topbar-fill"
-                  initial={false}
-                  animate={{ width: `${(doneTotal / ALL_LESSONS.length) * 100}%` }}
-                  transition={springSoft}
-                />
-              </span>
-            </span>
-
-            {/* Зимние игры — новогодняя кнопка рядом с профилем */}
-            <a ref={gamesLinkRef} className="winter-button" href={GAMES_URL}
-              aria-label="Зимние игры">
-
-              <svg
-                className="winter-button-flake"
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                aria-hidden="true"
-              >
-                <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
-                  <path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5l-15.6 11" />
-                  <path d="M12 5.5l2.5-2M12 5.5L9.5 3.5M12 18.5l2.5 2M12 18.5l-2.5 2" />
-                </g>
-              </svg>
-              <span>Зимние игры</span>
-            </a>
-
-            <div className="user-zone" ref={userMenuRef}>
-              <motion.button
-                type="button"
-                className="user-chip"
-                id="course-profile-trigger"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label={user?.name ? 'Профиль: ' + user.name : 'Профиль'}
-                aria-expanded={menuOpen}
-                aria-haspopup="menu"
-                onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setMenuOpen(true);}}}
-                whileTap={reduceMotion ? undefined : hoverPress}
-                transition={springSoft}
-              >
-                <span className="avatar" aria-hidden="true">{initialsOf(user?.name ?? '')}</span>
-                <span className="user-chip-name">{user?.name}</span>
-                <span className={`user-chip-caret${menuOpen ? ' is-open' : ''}`} aria-hidden="true">▾</span>
-              </motion.button>
-
-              <AnimatePresence>
-                {menuOpen && (
-                  <motion.div
-                    className="user-menu"
-                    role="menu"
-                    aria-labelledby="course-profile-trigger"
-                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                    transition={springSoft}
-                  >
-                    <p className="user-menu-name micro muted" aria-hidden="true">{user?.name}</p>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      tabIndex={-1}
-                      className="user-menu-item"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setRenameOpen(true);
-                      }}
-                    >
-                      Сменить профиль
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      tabIndex={-1}
-                      className="user-menu-item is-danger"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        signOut();
-                        toast('Вы вышли — сессия забыта, прогресс остался', 'info');
-                      }}
-                    >
-                      Выйти
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            </AstryxButton>
+            <DropdownMenu
+              alignment="end"
+              menuWidth={232}
+              renderTrigger={trigger => (
+                <button type="button" className="user-chip" aria-label={`Профиль: ${user?.name}`} {...trigger}>
+                  <Avatar name={user?.name} size={28} tooltip={false} aria-hidden="true" />
+                  <Text className="user-chip-name" weight="medium" maxLines={1} hasTruncateTooltip={false}>
+                    {user?.name}
+                  </Text>
+                  <Icon icon="chevronDown" size="sm" className="user-chip-caret" aria-hidden="true" />
+                </button>
+              )}
+            >
+              <DropdownMenuGroup title={<Text display="block" type="supporting" className="user-menu-name">{user?.name}</Text>}>
+                <DropdownMenuItem className="user-menu-item" label="Сменить профиль" onClick={() => setRenameOpen(true)} />
+                <DropdownMenuItem className="user-menu-item" label="Выйти" onClick={() => {
+                  signOut();
+                  toast('Вы вышли. Прогресс сохранён в этом браузере.', 'info');
+                }} />
+              </DropdownMenuGroup>
+            </DropdownMenu>
           </div>
         </div>
         {lesson && (
@@ -336,14 +242,14 @@ export function Studio() {
               aria-controls={drawerOpen ? 'mobile-course-dialog' : undefined}
               onClick={() => setDrawerOpen(true)}
             >
-              <span aria-hidden="true">☰</span> Содержание курса
+              <Icon icon="menu" size="sm" color="inherit" aria-hidden="true" /> Содержание курса
             </button>
           </div>
         )}
       </header>
 
       {/* Основное содержимое: программа или урок */}
-      <main className="studio-main" id="main-content">
+      <main className="shell-rail studio-main" id="main-content">
         <AnimatePresence mode="wait" initial={false}>
           {lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">
@@ -385,65 +291,52 @@ export function Studio() {
       )}
 
       <footer className="footer" id="inspiration">
-        <div className="footer-showcase">
+        <div className="shell-rail footer-showcase">
           <div className="footer-showcase-head">
-            <div><p className="editorial-kicker">02 / Источники</p><h2 className="footer-showcase-title">Где искать вдохновение</h2></div>
-            <span className="footer-showcase-note">
-              Откроются в новой вкладке — смотрите, как движутся живые сайты
-            </span>
+            <Heading level={2} className="footer-showcase-title">Где искать вдохновение</Heading>
+            <Text color="secondary" className="footer-showcase-note">Ссылки откроются в новой вкладке.</Text>
           </div>
           <ul className="footer-links">
             {SHOWCASE_LINKS.map((s) => (
               <li key={s.url}>
                 <a className="footer-link" href={s.url} target="_blank" rel="noopener noreferrer">
-                  <span className="footer-link-name">
-                    {s.name}
-                    <svg
-                      className="footer-link-arrow"
-                      width="10"
-                      height="10"
-                      viewBox="0 0 10 10"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M1.5 8.5L8.5 1.5M8.5 1.5H3M8.5 1.5V7"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        fill="none"
-                      />
-                    </svg>
-                  </span>
-                  <span className="footer-link-note">{s.note}</span>
+                  <Card className="footer-link-body" padding={4}>
+                    <div className="footer-link-head">
+                      <Text className="footer-link-name" weight="semibold">{s.name}</Text>
+                      <Icon icon="externalLink" size="sm" color="secondary" aria-hidden="true" />
+                    </div>
+                    <Text as="p" className="footer-link-note" color="secondary">{s.note}</Text>
+                  </Card>
                 </a>
               </li>
             ))}
           </ul>
-        </div>
-        <div className="footer-inner">
-          <span>PAIT Lab — интерактивная платформа по анимации в интерфейсах</span>
-          <span>6 тем · 30 уроков · прогресс хранится в вашем браузере</span>
+          <div className="footer-inner">
+            <Text type="supporting">PAIT Lab · Анимация в интерфейсах</Text>
+            <Text type="supporting">Прогресс сохраняется в этом браузере.</Text>
+          </div>
         </div>
       </footer>
 
-      {/* Смена никнейма */}
+      {/* Переключение локального профиля */}
       <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Сменить профиль">
-        <form onSubmit={event=>{event.preventDefault();submitRename();}}>
-        <Field
-          label="Никнейм профиля"
-          value={nickname}
-          error={nicknameError}
-          hint="У каждого ника свой прогресс в этом браузере. Чтобы вернуться к прежнему прогрессу, введите прежний ник."
-          maxLength={24}
-          autoFocus
-          onChange={(e) => {
-            setNickname(e.target.value);
-            if (nicknameError) setNicknameError(null);
-          }}
-        />
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <Button variant="ghost" onClick={() => setRenameOpen(false)}>Отмена</Button>
-          <Button type="submit">Открыть профиль</Button>
-        </div>
+        <form onSubmit={event => { event.preventDefault(); submitRename(); }}>
+          <Field
+            label="Никнейм профиля"
+            value={nickname}
+            error={nicknameError}
+            hint="Введите прежний никнейм, чтобы вернуться к своему прогрессу, или новый, чтобы начать с нуля."
+            maxLength={24}
+            autoFocus
+            onChange={(e) => {
+              setNickname(e.target.value);
+              if (nicknameError) setNicknameError(null);
+            }}
+          />
+          <div className="profile-actions">
+            <Button variant="ghost" onClick={() => setRenameOpen(false)}>Отмена</Button>
+            <Button type="submit">Открыть профиль</Button>
+          </div>
         </form>
       </Modal>
     </div>

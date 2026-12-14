@@ -14,7 +14,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import { DemoStage, Param, Segmented, StageChip } from './ui';
+import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeOut, easeOutBack, lerp } from './motion';
 
 /* ---------- Общие помощники ---------- */
@@ -79,24 +79,14 @@ export const DemoT3HoverPress: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Состояния кнопки в реальном времени"
         hint="Наведите курсор и нажмите кнопку · клавиша Tab переводит фокус"
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
         status={`transform: ${transform} · ${dur} мс`}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 56,
-            flexWrap: 'wrap',
-            width: '100%',
-            padding: '0 24px',
-          }}
-        >
+        <div className="button-inspector">
           <button
             type="button"
             className="demo-btn"
@@ -127,7 +117,7 @@ export const DemoT3HoverPress: FC = () => {
                 className="state-row"
                 style={{
                   background: r.on ? 'rgba(255, 59, 0, 0.14)' : 'transparent',
-                  borderRadius: 8,
+                  borderRadius: 'var(--ui-tag)',
                   padding: '5px 10px',
                   transition: 'background 120ms',
                 }}
@@ -144,7 +134,7 @@ export const DemoT3HoverPress: FC = () => {
         <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => v.toFixed(2)} />
         <Param label="Длительность отклика" value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -189,7 +179,7 @@ export const DemoT3Feedback: FC = () => {
   const feedbackDur = dur / 2;
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Отклик на нажатие"
         hint="Нажмите кнопку. Счётчик работает даже без анимации."
@@ -200,7 +190,7 @@ export const DemoT3Feedback: FC = () => {
           className="demo-btn"
           onClick={handleClick}
           style={{
-            minWidth: 220,
+            minWidth: 'min(220px, 100%)',
             transform: pulsing ? 'scale(0.94)' : 'scale(1)',
             filter: pulsing ? 'brightness(1.4)' : 'brightness(1)',
             transition: `transform ${feedbackDur}ms ${STANDARD_EASE}, filter ${feedbackDur}ms ${STANDARD_EASE}, background 160ms`,
@@ -211,11 +201,11 @@ export const DemoT3Feedback: FC = () => {
             <span key={r.id} className="ripple" style={{ left: r.x, top: r.y, animationDuration: `${dur}ms` }} />
           ))}
         </button>
-        <div style={{ position: 'absolute', right: 18, top: 14, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+        <div className="button-readout">
           <span className="stage-readout" aria-live="polite" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Нажатий: {count}
           </span>
-          {mode === 'none' && <span className="badge badge-warning">Действие без отклика — «мёртвая» кнопка</span>}
+          {mode === 'none' && <span className="button-warning">Действие без отклика — «мёртвая» кнопка</span>}
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -231,7 +221,7 @@ export const DemoT3Feedback: FC = () => {
         />
         <Param label="Длительность отклика" value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -270,7 +260,7 @@ export const DemoT3Loading: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Loading: блокировка и честное ожидание"
         hint="Нажмите кнопку, затем во время отправки попробуйте нажать снова"
@@ -283,7 +273,7 @@ export const DemoT3Loading: FC = () => {
           disabled={loading && lock === 'on'}
           aria-busy={loading}
           style={{
-            minWidth: 210, opacity: 1,
+            minWidth: 'min(210px, 100%)', opacity: 1,
             background: loading ? '#174b85' : '#005dbb',
             boxShadow: loading ? '0 4px 12px rgba(94, 92, 230, 0.25)' : '0 8px 20px rgba(94, 92, 230, 0.28)',
             transition: `background ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}, transform ${dur}ms ${STANDARD_EASE}, opacity 160ms`,
@@ -298,7 +288,7 @@ export const DemoT3Loading: FC = () => {
             'Отправить форму'
           )}
         </button>
-        <div style={{ position: 'absolute', right: 18, top: 14, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+        <div className="button-readout">
           <span className="stage-readout" aria-live="polite" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Отправок: {sent}
             {dupes > 0 ? ` · дубликатов: ${dupes}` : ''}
@@ -308,7 +298,7 @@ export const DemoT3Loading: FC = () => {
               Последняя операция: {lastMs} мс
             </span>
           )}
-          {dupes > 0 && <span className="badge badge-warning">Дубликаты: кнопку нажали во время отправки</span>}
+          {dupes > 0 && <span className="button-warning">Дубликаты: кнопку нажали во время отправки</span>}
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -323,7 +313,7 @@ export const DemoT3Loading: FC = () => {
         />
         <Param label="Длительность перехода" value={dur} min={100} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -381,13 +371,13 @@ export const DemoT3SuccessError: FC = () => {
   ];
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Три канала результата: иконка · текст · цвет"
         hint="Запустите операцию дважды: сначала увидите успех, затем ошибку. После каждого результата кнопка вернётся в исходное состояние."
         label="Демонстрация показа результата операции иконкой, текстом и цветом"
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 56, flexWrap: 'wrap', width: '100%', padding: '0 24px' }}>
+        <div className="button-inspector">
           <button
             type="button"
             className="demo-btn"
@@ -395,7 +385,7 @@ export const DemoT3SuccessError: FC = () => {
             disabled={op !== 'idle'}
             aria-busy={op === 'loading'}
             style={{
-              minWidth: 230, opacity: 1,
+              minWidth: 'min(230px, 100%)', opacity: 1,
               background: bg,
               transform: isResult ? 'scale(1.04)' : 'scale(1)',
               boxShadow: isResult
@@ -432,7 +422,7 @@ export const DemoT3SuccessError: FC = () => {
                 className="state-row"
                 style={{
                   background: c.on ? 'rgba(255, 59, 0, 0.14)' : 'transparent',
-                  borderRadius: 8,
+                  borderRadius: 'var(--ui-tag)',
                   padding: '5px 10px',
                   transition: 'background 120ms',
                 }}
@@ -443,14 +433,14 @@ export const DemoT3SuccessError: FC = () => {
             ))}
           </div>
         </div>
-        <div style={{ position: 'absolute', right: 18, top: 14, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+        <div className="button-readout">
           <span className="stage-readout" aria-live="polite">
             {stateText}
           </span>
           <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Операций: {runs}
           </span>
-          {mode === 'color' && isResult && <span className="badge badge-warning">По одному цвету трудно отличить результаты</span>}
+          {mode === 'color' && isResult && <span className="button-warning">По одному цвету трудно отличить результаты</span>}
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -465,7 +455,7 @@ export const DemoT3SuccessError: FC = () => {
         />
         <Param label="Длительность смены состояния" value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 };
 
@@ -592,7 +582,7 @@ export const DemoT3Micro: FC = () => {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Нажатие → отклик → результат"
         hint="Нажмите сердце, затем снимите лайк повторным кликом"
@@ -708,6 +698,6 @@ export const DemoT3Micro: FC = () => {
           Разлёт искр
         </StageChip>
       </div>
-    </div>
+    </DemoCard>
   );
 };

@@ -1,7 +1,7 @@
 /* ============================================================
    Motion Lab — меню программы курса (ЛЕВАЯ колонка урока).
 
-   Swiss-аккордеон: каждая тема — отдельная раскрывающаяся
+   Аккордеон: каждая тема — отдельная раскрывающаяся
    плашка, по умолчанию СВЕРНУТА. По клику раскрывается список
    уроков темы (пружинная анимация высоты), чтобы выбрать урок.
    Тема с открытым уроком раскрывается автоматически.
@@ -9,8 +9,10 @@
    подсвечивается пилюлей (layoutId), прогресс растёт на глазах.
    ============================================================ */
 
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { Button, ProgressBar } from '../components/ui/Kit';
+import { Text } from '@astryxdesign/core/Text';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { TOPICS } from '../data/topics';
 import { lessonsByTopic } from '../data/course';
@@ -64,7 +66,20 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
 
   const allLessons: Lesson[] = TOPICS.flatMap((t) => lessonsByTopic(t.id));
   const doneTotal = allLessons.filter((l) => progress.completedLessons[l.id]).length;
-  const pct = allLessons.length ? Math.round((doneTotal / allLessons.length) * 100) : 0;
+  const reduce = useReducedMotion();
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Scroll only the syllabus, not the page, when moving between chapters.
+  const revealActive = () => {
+    const body = bodyRef.current;
+    const current = body?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!current || !body) return;
+    const box = body.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.top < box.top || item.bottom > box.bottom) {
+      body.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+    }
+  };
 
   const activeTopicId = allLessons.find((l) => l.id === activeId)?.topicId ?? null;
 
@@ -80,6 +95,11 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
     setOpenTopics((prev) => (prev.has(activeTopicId) ? prev : new Set([...prev, activeTopicId])));
   }, [activeTopicId]);
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(revealActive);
+    return () => cancelAnimationFrame(frame);
+  }, [activeId]);
+
   const toggleTopic = (topicId: string) => {
     setOpenTopics((prev) => {
       const next = new Set(prev);
@@ -93,31 +113,18 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
     <div className="outline" role="navigation" aria-label="Программа курса">
       <div className="outline-head">
         <div className="outline-head-row">
-          <p className="outline-title">Программа</p>
+          <Text type="large" className="outline-title">Программа</Text>
           {onClose && (
-            <button type="button" className="outline-close" onClick={onClose} aria-label="Закрыть содержание">
+            <Button className="outline-close" variant="secondary" onClick={onClose} aria-label="Закрыть содержание">
               Закрыть
-            </button>
+            </Button>
           )}
         </div>
-        <p className="outline-count">
-          <b>{String(doneTotal).padStart(2, '0')}</b>
-          <span aria-hidden="true"> / </span>
-          {allLessons.length} пройдено
-        </p>
-        <div
-          className="outline-track"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Общий прогресс курса"
-        >
-          <motion.div className="outline-fill" animate={{ width: `${pct}%` }} transition={springSoft} />
-        </div>
+        <p className="outline-count">Пройдено {doneTotal} из {allLessons.length}</p>
+        <ProgressBar value={doneTotal} max={allLessons.length} label="Общий прогресс курса" />
       </div>
 
-      <div className="outline-body">
+      <div className="outline-body" ref={bodyRef}>
         {TOPICS.map((topic, ti) => {
           const lessons = lessonsByTopic(topic.id);
           const done = lessons.filter((l) => progress.completedLessons[l.id]).length;
@@ -140,10 +147,12 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
                 <motion.span
                   className="outline-acc-chevron"
                   animate={{ rotate: isOpen ? 180 : 0 }}
-                  transition={springSoft}
+                  transition={reduce ? { duration: 0 } : springSoft}
                   aria-hidden="true"
                 >
-                  ▼
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </motion.span>
               </button>
 
@@ -154,7 +163,8 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.3, ease: easeStandard }}
+                    transition={{ duration: reduce ? 0 : 0.24, ease: easeStandard }}
+                    onAnimationComplete={topic.id === activeTopicId ? revealActive : undefined}
                     style={{ overflow: 'hidden' }}
                   >
                     {lessons.map((l) => {
@@ -173,14 +183,14 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
                           >
                             {isActive && (
                               <motion.span
-                                layoutId="outline-active-pill"
+                                layoutId={reduce ? undefined : onClose ? 'drawer-active' : 'outline-active'}
                                 className="outline-pill"
-                                transition={springSoft}
+                                transition={reduce ? { duration: 0 } : springSoft}
                                 aria-hidden="true"
                               />
                             )}
                             <StatusDot done={isDone} visited={visited} />
-                            <span className="outline-num">{l.globalNumber}</span>
+                            <span className="outline-num">{String(l.globalNumber).padStart(2, '0')}</span>
                             <span className="outline-label">{l.title}</span>
                           </button>
                         </li>

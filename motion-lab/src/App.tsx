@@ -14,7 +14,10 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ProgressProvider } from './progress/ProgressContext';
 import { ToastProvider } from './components/ui/Toast';
 import { Gate } from './studio/Gate';
-import { Studio } from './studio/Studio';
+import { lazy, Suspense } from 'react';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+
+const Studio = lazy(() => import('./studio/Studio').then(({ Studio }) => ({ default: Studio })));
 
 function Root() {
   const { user } = useAuth();
@@ -31,7 +34,11 @@ function Root() {
           transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}
           style={{ minHeight: 'inherit', display: 'flex', flexDirection: 'column', flex: 1 }}
         >
-          <Studio />
+          <Suspense fallback={<div className="studio-loading" role="status">
+            <ProgressBar isIndeterminate label="Открываем PAIT Lab" />
+          </div>}>
+            <Studio />
+          </Suspense>
         </motion.div>
       ) : (
         <motion.div

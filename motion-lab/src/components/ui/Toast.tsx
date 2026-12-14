@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dotColor: Record<ToastItem['tone'], string> = {
     success: 'var(--success)',
     error: 'var(--error)',
-    info: 'var(--accent-2)',
+    info: 'var(--color-text-info, var(--ui-focus))',
   };
 
   return (

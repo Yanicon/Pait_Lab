@@ -59,17 +59,28 @@ try{
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')));
  const distance=async()=>parseInt(await page.locator('.ai-hud > div').first().locator('strong').textContent(),10);
  await runUntil(async()=>await distance()>=38,120,25);
- const d=await distance();assert.ok(d>=38);
+ assert.ok(await distance()>=38);
  await page.keyboard.press('Escape');
  await runUntil(async()=>await game.getAttribute('data-phase')==='pause',6,16);
+ const pausedDistance=await distance();
  await page.waitForTimeout(450);
- assert.equal(await distance(),d);
+ assert.equal(await distance(),pausedDistance,'paused flight holds its distance');
  await page.keyboard.press('Escape');
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')),6,16);
- const beforeHidden=await distance();
- await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+ await runUntil(async()=>await distance()>pausedDistance,40,25);
+ // Capture the aircraft and hide the tab atomically. The HUD is throttled
+ // during flight, so read its exact distance when React commits the pause.
+ const frozenPosition=await page.evaluate(()=>{
+   const position=document.querySelector('.ai-volume').style.transform;
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+   return position;
+ });
+ await page.locator('.x-christmas[data-inactive="true"]').waitFor({state:'attached'});
+ const frozenDistance=await distance();
  await page.waitForTimeout(480);
- assert.equal(await distance(),beforeHidden,'hidden tab does not advance flight');
+ assert.equal(await distance(),frozenDistance,'hidden tab does not advance flight');
+ assert.equal(await page.locator('.ai-volume').evaluate(el=>el.style.transform),frozenPosition,'aircraft stays in place while hidden');
  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
 
  await page.keyboard.press('Space');

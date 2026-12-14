@@ -1,86 +1,145 @@
+/* Scenic canvas below the controls. PAIT's theme only colors the interface. */
 .winter-town {
-  position:relative; isolation:isolate; display:block; width:100%;height:100%;min-height:0;
-  overflow:hidden;margin:0; color:#171714;background:#cbdde1 var(--town-fallback) center/cover no-repeat;
-  font-family:var(--font,system-ui,sans-serif);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ui-ink);
+  background: #cbdde1 var(--town-fallback) center / cover no-repeat;
+  font-family: var(--font);
 }
-.town-ground,.town-actors,.town-destinations {position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;}
-.town-ground {z-index:0}.town-actors{z-index:1}.town-destinations{z-index:3}
-.winter-town[data-city-renderer=raster] :is(.town-ground,.town-actors) {visibility:hidden;}
+.town-ground, .town-actors, .town-destinations {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.town-ground { z-index: 0; }
+.town-plaza3d { position: absolute; z-index: 1; pointer-events: none; display: block; }
+.town-actors { z-index: 2; }
+.town-destinations { z-index: 3; }
+.winter-town[data-city-renderer=raster] :is(.town-ground,.town-actors) { visibility: hidden; }
 .winter-town::after {
-  content:""; position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:linear-gradient(180deg,#324b6022,transparent 23% 73%,#253b411f);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, #324b6022, transparent 23% 73%, #253b411f);
 }
-.town-pin {
-  display:inline-flex;align-items:center;gap:6px; justify-content:space-between;pointer-events:auto;
-  position:absolute;left:var(--town-x);top:calc(var(--town-y) + 10px); transform:translateX(-50%);
-  min-height:40px;max-width:min(210px,29vw);white-space:normal;
-  padding:4px 8px 4px 6px;border-radius:8px;
-  color:#171714;background:#fdfdf9;border:1px solid #d6d6cc;box-shadow:0 5px 16px #2b465044;
-  font:700 clamp(.73rem,1.2vw,.92rem)/1.07 var(--font,system-ui,sans-serif);
-  transition:transform 150ms ease-out, background-color 150ms ease-out; cursor:pointer;
-}
-.town-pin:hover{background:#e6f4a8;transform:translate(-50%,-4px);}
-.town-pin:focus-visible,.town-pause:focus-visible{outline:2px solid #171714;outline-offset:3px;}
-.town-pin-dot{
-  display:grid;place-items:center;flex:none;border-radius:6px;width:23px;aspect-ratio:1;
-  background:#e6f4a8;color:#202720;font:750 .65rem/1 var(--font-mono,monospace);
-}
-.town-place {display:grid;gap:1px;text-align:start;min-width:0;}
-.town-place small {
-  color:#5b6254;font:650 clamp(.52rem,.73vw,.61rem)/1.18 var(--font-mono,monospace);
-  white-space:nowrap;letter-spacing:.03em;
-}
-.town-place strong {font-weight:760;text-wrap:pretty;overflow-wrap:normal;}
-.town-pin-arrow{opacity:.74;font-size:.81rem;padding-left:1px;}
-.town-city-tag {
-  position:absolute;z-index:2;top:max(13px,env(safe-area-inset-top));left:clamp(10px,3vw,32px);
-  display:flex;align-items:center;gap:6px; font:700 .62rem/1 var(--font-mono,monospace);
-  color:#2f4d57;letter-spacing:.12em;
-}
-.town-city-tag i {display:block;width:8px;aspect-ratio:1;background:#e6f4a8;border:1px solid #42545173;border-radius:50%;}
-.town-progress-panel {
-  position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:4;
-  display:grid; grid-template-columns:minmax(0,1fr) 21px auto 28px; gap:5px 8px;align-items:center;
-  min-width:min(250px,calc(100% - 14px));max-width:calc(100% - 14px);padding:8px 10px 7px;
-  background:#fdfdf9;color:#171714;border:1px solid #d6d6cc;border-radius:12px;box-shadow:0 7px 23px #263e453f;
-}
-.town-status-content {display:grid;gap:2px;}
-.town-status-overline{font:650 .59rem/1 var(--font-mono,monospace);letter-spacing:.05em;color:#5a6456;}
-.town-progress-name {font:750 clamp(.75rem,1.4vw,.95rem)/1 var(--font,system-ui,sans-serif);}
-.town-progress-count {font:750 .88rem/1 var(--font-mono,monospace);white-space:nowrap;}
-.town-progress-count small {font-size:.69rem;color:#596354;}
-.town-star-badge {height:18px;width:18px;fill:#d7ad62;stroke:#8b6b3b;stroke-width:.7;}
-.town-pause {width:27px;height:27px; padding:0;border-radius:6px;border:1px solid #d6d6cc; background:#f7f7f1;color:#171714;cursor:pointer;line-height:1;}
-.town-pause:hover{background:#e6f4a8}
-.town-progress-bar {grid-column:1/-1;width:100%;height:4px;appearance:none;border:0;border-radius:5px;overflow:hidden;background:#e1e4dc;}
-.town-progress-bar::-webkit-progress-bar {background:#e1e4dc}
-.town-progress-bar::-webkit-progress-value {background:#658a59}
-.town-progress-bar::-moz-progress-bar {background:#658a59}
-@media (max-width:540px){
-  .town-pin {min-height:37px;gap:4px;max-width:35vw;padding:4px 5px;top:calc(var(--town-y) + 5px);}
-  .town-pin-dot {width:17px;font-size:.56rem;}
-  .town-pin-arrow {display:none;}
-  .town-pin:has(strong:empty){min-width:82px;}
-  .town-place strong {font-size:clamp(.65rem,2.7vw,.78rem);line-height:1.06;}
-  .town-progress-panel {bottom:max(6px,env(safe-area-inset-bottom));}
-  .town-city-tag {left:8px;top:9px;font-size:.50rem;}
-}
-@media (max-height:490px) and (orientation:landscape){
-  .town-pin {min-height:30px;top:calc(var(--town-y) + 3px);padding-block:3px;}
-  .town-pin-dot {width:18px;}
-  .town-place small {font-size:.49rem;}
-  .town-progress-panel{padding:5px 8px;bottom:5px;}
-  .town-status-overline{display:none;}
-}
-@media (prefers-reduced-motion:reduce){.town-pin{transition:none;}}
 
-.town-plaza3d {position:absolute;z-index:1;pointer-events:none;display:block}
-.town-actors {z-index:2}
-.town-next-star {color:#56564d;font-size:.66rem;line-height:1.08}
-@media (max-width:380px){.town-place small{font-size:.49rem}.town-pin {max-width:38vw}}
-@media (max-height:286px){.town-next-star{display:none}.town-progress-panel{bottom:3px}.town-pin{min-height:26px}}
-@media(max-height:286px){
-  .town-progress-panel{padding:3px 6px;min-width:0;gap:3px 5px}
-  .town-progress-name{font-size:.68rem}
-  .town-status-overline{display:none}
+/* Pins follow the lot projection. Keep the four labels equally sized. */
+.town-pin {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  pointer-events: auto;
+  position: absolute;
+  left: var(--town-x);
+  top: calc(var(--town-y) + var(--sp-2));
+  transform: translateX(-50%);
+  min-height: var(--ui-control-min);
+  width: min(196px, 30vw);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--ui-control);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  box-shadow: var(--ui-overlay-shadow);
+  font: 600 var(--fs-small)/1.2 var(--font);
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out;
+  cursor: pointer;
 }
+.town-pin:hover { background: var(--ui-paper); border-color: var(--ui-edge); }
+.town-pin:active { background: var(--ui-accent); }
+.town-pin-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--ui-tag);
+  width: 26px;
+  aspect-ratio: 1;
+  background: var(--ui-well);
+  font-size: var(--fs-micro);
+}
+.town-place { display: grid; flex: 1; gap: 2px; text-align: start; min-width: 0; }
+.town-place small { color: var(--ui-muted); font: 450 var(--fs-micro)/1.2 var(--font); }
+.town-place strong { font-weight: 650; }
+.town-pin-arrow { color: var(--ui-muted); flex: none; }
+.town-progress-panel {
+  position: absolute;
+  bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: column;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+  width: min(380px, calc(100% - 2 * var(--sp-4)));
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-card);
+  box-shadow: var(--ui-overlay-shadow);
+}
+.town-progress-panel:has(.town-pause) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.town-status-content { display: grid; gap: var(--sp-1); }
+.town-progress-name { font: 650 var(--fs-small)/1.2 var(--font); }
+.town-next-star { color: var(--ui-muted); font-size: var(--fs-micro); line-height: 1.2; }
+.town-progress-count {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+  font: 670 var(--fs-body)/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.town-progress-count small { font-size: var(--fs-small); color: var(--ui-muted); font-weight: 500; }
+.town-star-badge { height: 18px; width: 18px; fill: currentColor; }
+.town-progress-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+@media (max-width: 680px) {
+  .town-pin {
+    padding: var(--sp-1) var(--sp-2);
+    gap: var(--sp-1);
+    width: min(164px, 39vw);
+    top: calc(var(--town-y) + var(--sp-1));
+  }
+  .town-pin:is([data-destination=santa], [data-destination=second]) { left: min(26vw, var(--town-x)); }
+  .town-pin:is([data-destination=first], [data-destination=flight]) { left: max(74vw, var(--town-x)); }
+  .town-pin .town-pin-arrow { display: none; }
+  .town-place strong { font-size: .8125rem; }
+  .town-pin-dot { width: 22px; }
+  .town-progress-panel { gap: var(--sp-2); padding: var(--sp-3); }
+}
+@media (max-width: 430px) {
+  .town-pin { width: 41vw; }
+  .town-pin-dot { display: none; }
+  .town-progress-panel {
+    width: calc(100% - 2 * var(--sp-2));
+    padding: var(--sp-2);
+    bottom: max(var(--sp-2), env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 490px) {
+  .town-pin { top: calc(var(--town-y) + var(--sp-1)); padding-block: var(--sp-1); }
+  .town-progress-panel { padding: var(--sp-2); bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
+}
+@media (max-height: 380px) {
+  .town-pin, .town-progress-panel .town-pause { min-height: 36px; }
+  .town-pin { width: min(158px, 39vw); }
+  .town-place small, .town-pin .town-pin-arrow { display: none; }
+  .town-progress-panel { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
+}
+@media (max-height: 310px) {
+  .town-next-star { display: none; }
+  .town-progress-panel { padding-block: 0; }
+  .town-progress-panel .town-pause, .town-pin { min-height: 32px; height: 32px; }
+  .town-progress-name { font-size: var(--fs-micro); }
+}
+.winter-town[data-city-motion=reduced] .town-pin { transition: none; }

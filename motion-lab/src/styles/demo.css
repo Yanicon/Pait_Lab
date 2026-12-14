@@ -18,9 +18,9 @@
 .stage-card {
   background: var(--stage-surface);
   border: 1px solid var(--stage-border);
-  border-radius: 0;
+  border-radius: var(--ui-control);
   color: var(--stage-text);
-  padding: 14px 18px;
+  padding: var(--sp-4);
 }
 
 /* След траектории */
@@ -28,13 +28,14 @@
   position: absolute;
   width: 6px;
   height: 6px;
-  border-radius: 0;
+  border-radius: 50%;
   background: rgba(255, 59, 0, 0.42);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
 /* Линейка таймлайна кривых */
+.curve-graph text { font-size: 13px; }
 .curve-axis {
   stroke: rgba(255, 255, 255, 0.18);
   stroke-width: 1;
@@ -47,7 +48,7 @@
 
 .curve-path {
   fill: none;
-  stroke: #ff3b00;
+  stroke: var(--stage-accent);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
@@ -68,11 +69,13 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1.5px solid var(--stage-text);
-  border-radius: 0;
+  border: 1px solid var(--stage-text);
+  min-height: var(--ui-control-min);
+  max-width: 100%;
+  border-radius: var(--ui-control);
   font-weight: 600;
   font-size: 0.95rem;
-  padding: 15px 30px;
+  padding: var(--sp-3) var(--sp-4);
   color: var(--stage-text);
   background: transparent;
   transition: transform 160ms var(--ease-standard), background 160ms var(--ease-standard),
@@ -83,7 +86,7 @@
 }
 
 .demo-btn:focus-visible {
-  outline: 2px solid rgba(255, 59, 0, 0.85);
+  outline: 2px solid var(--stage-text);
   outline-offset: 3px;
 }
 
@@ -95,7 +98,7 @@
 .demo-btn .demo-spin {
   width: 16px;
   height: 16px;
-  border-radius: 0;
+  border-radius: 50%;
   border: 2px solid rgba(244, 241, 235, 0.35);
   border-top-color: var(--stage-text);
   animation: spin 0.8s linear infinite;
@@ -142,21 +145,21 @@
 .state-row .led {
   width: 8px;
   height: 8px;
-  border-radius: 0;
+  border-radius: 50%;
   background: rgba(244, 241, 235, 0.18);
   transition: background 120ms, box-shadow 120ms;
 }
 
 .state-row .led.on {
-  background: #ff3b00;
+  background: var(--stage-accent);
   box-shadow: none;
 }
 
 /* Мини-экран для переходов (тема 6) */
 .mini-screen {
   width: 200px;
-  height: 340px;
-  border-radius: 0;
+  height: 352px;
+  border-radius: var(--ui-card);
   background: #141416;
   border: 1px solid var(--stage-border);
   box-shadow: none;
@@ -172,11 +175,11 @@
   width: min(320px, 100%);
 }
 
-.demo-stage:has(.mini-screen.is-wide) {
+.demo-scene:has(.mini-screen.is-wide) {
   padding-inline: var(--sp-3);
 }
 
-.demo-stage:has(.mini-screen.is-wide) > :first-child {
+.demo-scene:has(.mini-screen.is-wide) > :first-child {
   min-width: 0;
   width: 100%;
 }
@@ -213,9 +216,10 @@
 .mini-item {
   background: var(--stage-surface);
   border: 1px solid var(--stage-border);
-  border-radius: 0;
-  padding: 10px 12px;
-  font-size: 0.78rem;
+  border-radius: var(--ui-control);
+  padding: var(--sp-2) var(--sp-3);
+  min-height: var(--ui-control-min);
+  font-size: var(--fs-small);
   color: var(--stage-text);
   cursor: pointer;
   text-align: left;
@@ -240,7 +244,76 @@
   width: min(300px, 88%);
   background: #1c1c1e;
   border: 1px solid var(--stage-border);
-  border-radius: 0;
+  border-radius: var(--ui-card);
   padding: 20px;
   color: var(--stage-text);
+}
+
+/* Keep controls and readouts inside the scene at phone widths. */
+.stage-track { width: calc(100% - var(--sp-5)); position: relative; height: 200px; }
+.stage-track-keys { width: calc(100% - var(--sp-6)); height: 240px; }
+.button-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-5) var(--sp-7);
+  width: 100%;
+  padding: 0 var(--sp-3);
+}
+.demo-scene:has(.button-readout) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(148px, 1fr) auto;
+  gap: var(--sp-4);
+  justify-items: center;
+  padding-block: var(--sp-5) var(--sp-4);
+}
+.button-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding-inline: var(--sp-3);
+  text-align: center;
+}
+.button-warning { flex-basis: 100%; font-size: var(--fs-micro); color: var(--stage-text); }
+.system-icons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100% - var(--sp-5), 452px);
+  gap: var(--sp-4);
+}
+.system-icons .stage-card { width: 100%; max-width: 124px; aspect-ratio: 1.1; padding: var(--sp-2); }
+.system-icons .stage-readout { display: grid; text-align: center; text-wrap: balance; }
+.flip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  width: min(500px, 94%);
+}
+.flip-grid .stage-card { padding: var(--sp-3); }
+.navigation-example {
+  width: min(100% - var(--sp-6), 440px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-5);
+}
+.navigation-legend { display: grid; gap: var(--sp-3); }
+.modal-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.modal-actions button { min-height: var(--ui-control-min); min-width: max-content; white-space: nowrap; }
+@container demo (max-width: 500px) {
+  .navigation-example { flex-direction: column; }
+  .navigation-legend { grid-template-columns: 1fr 1fr; gap: var(--sp-2); text-align: center; }
+  .navigation-legend .stage-readout:nth-child(n+3) { grid-column: 1 / -1; justify-self: center; }
+  .system-icons { gap: var(--sp-2); }
+  .system-icons .stage-card { aspect-ratio: 1; }
+  .flip-grid { gap: var(--sp-1); width: calc(100% - var(--sp-3)); }
+  .flip-grid .stage-card { padding: var(--sp-2) var(--sp-1); }
+  .curve-graph text { font-size: 18px; }
+}
+@container demo (max-width: 375px) {
+  .curve-graph text { font-size: 24px; }
 }

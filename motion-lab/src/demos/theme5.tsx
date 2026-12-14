@@ -5,8 +5,9 @@
    ============================================================ */
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset } from './ui';
 import { clamp01, itemProgress, easeOut, linear } from './motion';
 
 /* ---------- 5.1 Появление карточки (t5-appear) ---------- */
@@ -17,7 +18,7 @@ export function DemoT5CardAppear() {
   const [mode, setMode] = useState<AppearMode>('both');
   const [distance, setDistance] = useState(16);
   const [duration, setDuration] = useState(320);
-  const clock = useClock(duration + 400, { autoplay: true, loop: false });
+  const clock = useClock(duration + 400, { autoplay: true, loop: false, poster: 1 });
 
   const isFly = mode === 'fly';
   const dist = isFly ? 140 : distance;
@@ -29,14 +30,14 @@ export function DemoT5CardAppear() {
   const scale = isFly ? 0.85 + 0.15 * e : 1;
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage
         caption="Появление карточки"
         hint={isFly ? '«Вылет»: линейная кривая и scale 0.85 — заметьте удар в финале' : 'Пунктирная рамка — финальное место карточки'}
         status={isFly ? 'дистанция 140 px · scale 0.85 · linear' : `translateY ${Math.round(ty)} px · opacity ${opacity.toFixed(2)}`}
       >
         <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ position: 'absolute', width: 240, height: 140, borderRadius: 0, border: '1px dashed rgba(244,241,235,0.28)' }} />
+          <div style={{ position: 'absolute', width: 240, height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
           <div className="stage-box" style={{ width: 240, height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
               <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--stage-text)' }}>Сводка за неделю</span>
@@ -84,7 +85,7 @@ export function DemoT5CardAppear() {
           При длинной траектории взгляд следует за карточкой. Для сводки попробуйте короткий подъём с проявлением и плавной остановкой.
         </p>
       </div>
-    </div>
+    </DemoCard>
   );
 }
 
@@ -96,10 +97,10 @@ export function DemoT5Stagger() {
   const [stagger, setStagger] = useState(60);
   const [itemDur, setItemDur] = useState(300);
   const [waveOn, setWaveOn] = useState(false);
-  const clock = useClock(itemDur + stagger * 4 + 600, { autoplay: true, loop: true });
+  const clock = useClock(itemDur + stagger * 4 + 600, { autoplay: true, loop: true, poster: 1 });
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage caption="Волна появления списка" tall hint="Передвиньте маркер на 240 мс и сравните прогресс строк.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
@@ -144,7 +145,7 @@ export function DemoT5Stagger() {
         <Param label="Интервал stagger" value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" value={itemDur} min={150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 }
 
@@ -168,7 +169,7 @@ export function DemoT5Hierarchy() {
       ? { title: base, image: base * 2, cta: 0, link: base * 3 }
       : { title: 0, image: base, cta: base * 3, link: base * 2 };
   const lastDelay = Math.max(delays.title, delays.image, delays.cta, delays.link);
-  const clock = useClock(lastDelay + itemDur + 500, { autoplay: true, loop: true });
+  const clock = useClock(lastDelay + itemDur + 500, { autoplay: true, loop: true, poster: 1 });
 
   const anim = (delay: number, expressive: boolean) => {
     const p = itemProgress(clock.t, delay, itemDur, easeOut);
@@ -180,7 +181,7 @@ export function DemoT5Hierarchy() {
   };
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage caption="Staging карточки товара" hint={`Порядок: ${ORDER_LABELS[mode]} · движение ведёт взгляд`}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: 'min(340px, 86%)' }}>
           <div style={{ position: 'relative', ...anim(delays.title, false) }}>
@@ -212,7 +213,7 @@ export function DemoT5Hierarchy() {
               <div className="demo-btn" style={{ padding: '11px 26px', fontSize: '0.85rem', transition: 'none' }}>Купить</div>
             </div>
             <div style={{ position: 'relative', ...anim(delays.link, false) }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--stage-accent)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Подробнее</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--stage-text)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Подробнее</span>
             </div>
           </div>
           <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -235,7 +236,7 @@ export function DemoT5Hierarchy() {
         <Param label="Базовый интервал" value={step} min={40} max={500} step={5} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" value={itemDur} min={150} max={1100} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
-    </div>
+    </DemoCard>
   );
 }
 
@@ -273,7 +274,7 @@ export function DemoT5Accordion() {
   const toggle = (i: number) => setOpen((cur) => (cur === i ? null : i));
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage caption="Раскрывающиеся блоки" hint="Откройте один ответ, чтобы закрыть другой.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(480px, 92%)' }}>
           {ACC_ITEMS.map((item, i) => {
@@ -365,7 +366,7 @@ export function DemoT5Accordion() {
           раскрытие выполняется мгновенно.
         </p>
       </div>
-    </div>
+    </DemoCard>
   );
 }
 
@@ -428,9 +429,9 @@ export function DemoT5Reorder() {
   }, [order, dur]);
 
   return (
-    <div className="demo-card">
+    <DemoCard>
       <DemoStage caption="FLIP-перестроение сетки" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12, width: 'min(500px, 92%)' }}>
+        <div className="flip-grid">
           {order.map((tile) => (
             <div
               key={tile}
@@ -439,7 +440,7 @@ export function DemoT5Reorder() {
                 else tileRefs.current.delete(tile);
               }}
               className="stage-card"
-              style={{ padding: '13px 12px', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', willChange: 'transform' }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', willChange: 'transform' }}
             >
               <span style={{ fontSize: '1.15rem', fontWeight: 700, color: '#7cc4ff', fontVariantNumeric: 'tabular-nums' }}>{tile + 1}</span>
               <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>{TILE_LABELS[tile]}</span>
@@ -448,14 +449,7 @@ export function DemoT5Reorder() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <button
-          type="button"
-          className="stage-chip"
-          onClick={handleShuffle}
-          style={{ background: 'var(--accent-strong)', color: '#fff', borderColor: 'transparent', padding: '9px 18px' }}
-        >
-          Перестроить
-        </button>
+        <Button className="demo-action" onClick={handleShuffle}>Перестроить</Button>
         <Segmented
           ariaLabel="Режим перестроения"
           options={[
@@ -478,6 +472,6 @@ export function DemoT5Reorder() {
           за {dur} мс с ease-out. В режиме «Скачком» и при prefers-reduced-motion перестановка выполняется мгновенно.
         </p>
       </div>
-    </div>
+    </DemoCard>
   );
 }

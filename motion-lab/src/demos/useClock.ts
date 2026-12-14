@@ -22,19 +22,22 @@ export interface Clock {
 }
 
 export interface ClockOptions {
+  /** A non-empty still for demos whose subject starts transparent or outside the frame. */
+  poster?: number;
   autoplay?: boolean;
   loop?: boolean;
 }
 
 export function useClock(duration: number, options: ClockOptions = {}): Clock {
-  const { autoplay = false, loop = true } = options;
-  const [t, setT] = useState(0);
+  const { autoplay = false, loop = true, poster = 0 } = options;
   const reduced = usePrefersReducedMotion();
+  const [t, setT] = useState(() => (reduced || !autoplay) ? clamp01(poster) * duration : 0);
+  const onPoster = useRef(t > 0);
   const [playing, setPlaying] = useState(autoplay && !reduced);
   useEffect(() => { if (reduced) setPlaying(false); }, [reduced]);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
-  const tRef = useRef(0);
+  const tRef = useRef(t);
   const playingRef = useRef(playing);
   const durRef = useRef(duration);
 
@@ -76,13 +79,15 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
   }, [playing, loop, reduced]);
 
   const play = useCallback(() => {
-    if (tRef.current >= durRef.current) tRef.current = 0;
+    if (onPoster.current || tRef.current >= durRef.current) tRef.current = 0;
+    onPoster.current = false;
     setPlaying(true);
   }, []);
 
   const pause = useCallback(() => setPlaying(false), []);
 
   const replay = useCallback(() => {
+    onPoster.current = false;
     tRef.current = 0;
     setT(0);
     setPlaying(true);
@@ -90,13 +95,11 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
 
   const toggle = useCallback(() => {
     if (playingRef.current) setPlaying(false);
-    else {
-      if (tRef.current >= durRef.current) tRef.current = 0;
-      setPlaying(true);
-    }
-  }, []);
+    else play();
+  }, [play]);
 
   const seek = useCallback((ms: number) => {
+    onPoster.current = false;
     const v = clamp01(ms / durRef.current) * durRef.current;
     tRef.current = v;
     setT(v);
@@ -104,11 +107,14 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
 
   // При смене длительности не выходим за пределы шкалы
   useEffect(() => {
-    if (tRef.current > duration) {
+    if (onPoster.current) {
+      tRef.current = clamp01(poster) * duration;
+      setT(tRef.current);
+    } else if (tRef.current > duration) {
       tRef.current = duration;
       setT(duration);
     }
-  }, [duration]);
+  }, [duration, poster]);
 
   return {
     t,

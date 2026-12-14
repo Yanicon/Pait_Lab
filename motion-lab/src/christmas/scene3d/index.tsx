@@ -17,6 +17,9 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
     let targetX=0,targetY=0,x=0,y=0,age=0,last=0,req=0,aspect=1,ratio=1;
     let software=false, paintTime=-Infinity, resolutionScale=1, lag=0, painted=0;
     const light=quality==='low'||(quality==='auto'&&((navigator.hardwareConcurrency||4)<=4||window.innerWidth<520));
+    // Keep fine window frames and floor seams stable on fallback software WebGL.
+    // Trading a little frame rate for legibility avoids the old ~18k pixel room.
+    const house=location==='santa';
     const canAnimate=()=>motion&&!reduce.matches;
     const stop=()=>{if(req)cancelAnimationFrame(req);req=0;last=0;paintTime=-Infinity;lag=0;};
     const redraw=(t:number)=>{
@@ -27,9 +30,9 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
       last=t;
       if(continuous){
         age+=elapsed;x+=(targetX-x)*.065;y+=(targetY-y)*.065;
-        if(t-paintTime<(software?33:light?30:15)){req=requestAnimationFrame(redraw);return;}
+        if(t-paintTime<(software?(house?50:33):light?30:15)){req=requestAnimationFrame(redraw);return;}
         lag=delta>46?lag+1:Math.max(0,lag-1);
-        if(lag>=3&&resolutionScale>.43){
+        if(lag>=3&&resolutionScale>(house?.72:.43)){
           resolutionScale*=.77;lag=0;size(false);
         }
       }
@@ -43,8 +46,8 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
     const size=(kick=true)=>{
       const a=node.clientWidth,b=node.clientHeight;
       if(!a||!b)return;
-      const limit=software?.68:light?1.0:quality==='high'?1.58:1.21;
-      const maxPixels=software?86_000:light?535_000:quality==='high'?1_560_000:960_000;
+      const limit=software?(house?1:.68):light?1.0:quality==='high'?1.58:1.21;
+      const maxPixels=software?(house?420_000:86_000):light?535_000:quality==='high'?1_560_000:960_000;
       ratio=Math.min(devicePixelRatio||1,limit,Math.sqrt(maxPixels/(a*b)))*resolutionScale;
       const w=Math.max(1,Math.round(a*ratio)), h=Math.max(1,Math.round(b*ratio));
       if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
@@ -52,7 +55,7 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
     };
     const setup=()=>{
       try{
-        gl=surface.getContext('webgl',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:false,powerPreference:light?'low-power':'default'});
+        gl=surface.getContext('webgl',{alpha:false,antialias:house,depth:true,stencil:false,preserveDrawingBuffer:false,powerPreference:light?'low-power':'default'});
         if(!gl) return false;
         const info=gl.getExtension('WEBGL_debug_renderer_info');
         const label=String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));

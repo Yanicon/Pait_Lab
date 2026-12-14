@@ -1,16 +1,6 @@
 /* Winter Lab shares the course's paper, ink, type and spacing. Only the scenery is seasonal. */
-.winter-button {
-  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  gap: var(--sp-2); min-height: 36px; border: 1.5px solid var(--rule);
-  padding: 6px 12px; background: var(--surface); color: var(--text);
-  font: 700 var(--fs-micro)/1.1 var(--font-mono); text-transform: uppercase; cursor: pointer;
-}
-.winter-button:hover { background: var(--accent-strong); color: #fff; }
-.winter-button-flake { width: 16px; height: 16px; flex: 0 0 16px; }
-.winter-button,.winter-card,.winter-close { text-decoration: none; }
-.winter-button:hover,.winter-card:hover,.winter-close:hover { text-decoration: none; }
-.winter-button[aria-current="page"] { box-shadow: inset 0 -3px var(--accent-strong); }
-.winter-button:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.winter-card,.winter-close { text-decoration: none; }
+.winter-card:hover,.winter-close:hover { text-decoration: none; }
 .winter-page { width: 100%; min-width: 0; min-height: calc(100dvh - 144px); color: var(--text); }
 .winter-page-nav { margin-block-end: var(--sp-3); }
 .winter-head {
@@ -101,8 +91,6 @@
   .winter-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 640px) {
-  .winter-button { width: 36px; min-height: 36px; padding: 0; }
-  .winter-button span { display: none; }
   .winter-grid { grid-template-columns: minmax(0,1fr); gap: var(--sp-3); padding: var(--sp-3) 0; }
   .winter-card-art { height: 126px; }
   .winter-game { padding: var(--sp-3) 0; }
@@ -113,7 +101,7 @@
   .winter-head::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .winter-button,.winter-card { transition: none; }
+  .winter-card { transition: none; }
 }
 .winter-run-status { color: var(--text-secondary); font: 600 .78rem/1.45 var(--font-mono); }
 .winter-control-group { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
