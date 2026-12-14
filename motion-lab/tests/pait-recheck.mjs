@@ -115,7 +115,7 @@ try{
   await p.evaluate(()=>{
     const session=JSON.parse(localStorage.getItem('pait-lab-next:motionlab.session.v1'));
     const key='pait-lab-next:winter-town/score-v1/'+encodeURIComponent(session.id);
-    const book=JSON.parse(localStorage.getItem(key));book.sense.best=30;
+    const book=JSON.parse(localStorage.getItem(key)??'{}');book.sense={...(book.sense??{}),best:30};
     localStorage.setItem(key,JSON.stringify(book));
     location.hash='#/games';
   });
