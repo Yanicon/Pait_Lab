@@ -23,11 +23,16 @@ try{
    assert.ok(response.ok&&/image\/webp/.test(response.headers.get('content-type')||''),name+' is a real bundled WebP');
  }
 
+ const nightFiles=['depot','terminal','chalet','service','spruce','lantern','designer','developer','christmas-tree'];
+ for(const name of nightFiles){
+   const response=await fetch(base+'christmas/night-airlines/'+name+'.webp',{method:'HEAD'});
+   assert.ok(response.ok&&/image\/webp/.test(response.headers.get('content-type')||''),name+' is an original night bake');
+ }
  b=await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await b.newPage({viewport:{width:800,height:580},reducedMotion:'reduce',hasTouch:true});
  page.setDefaultTimeout(16_000);
  const issues=[]; page.on('pageerror',e=>issues.push(e.message));
- page.on('response',x=>{if(x.status()>=400&&x.url().includes('/christmas/art/'))issues.push(x.status()+' '+x.url());});
+ page.on('response',x=>{if(x.status()>=400&&/\/christmas\/(art|night-airlines|night)\//.test(x.url()))issues.push(x.status()+' '+x.url());});
  await page.goto(base);
  await page.locator('.gate-form input').fill('Airlines QA');
  await page.locator('.gate-form button[type=submit]').click();
@@ -58,7 +63,7 @@ try{
  await runUntil(async()=>await game.getAttribute('data-phase')==='launch',6,16);
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')));
  const distance=async()=>parseInt(await page.locator('.ai-hud > div').first().locator('strong').textContent(),10);
- await runUntil(async()=>await distance()>=38,120,25);
+ await page.waitForFunction(()=>parseInt(document.querySelector('.ai-hud > div:first-child strong')?.textContent??'0',10)>=38,{},{timeout:25_000});
  assert.ok(await distance()>=38);
  await page.keyboard.press('Escape');
  await runUntil(async()=>await game.getAttribute('data-phase')==='pause',6,16);
@@ -91,7 +96,7 @@ try{
  await page.keyboard.press('Space');
  await page.waitForTimeout(20);
  assert.match(await page.locator('.ai-update').textContent(),/На чистом энтузиазме|Прыжок/);
- await runUntil(async()=>await game.getAttribute('data-phase')==='finished',160,160);
+ await page.locator('.ai-game[data-phase=finished]').waitFor({timeout:60_000});
  console.log('Airlines browser: flight completed');
  const stats=page.locator('.ai-results');
  assert.ok(await stats.isVisible());

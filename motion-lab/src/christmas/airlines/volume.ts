@@ -24,30 +24,54 @@ uniform vec3 uSkin;
 varying vec3 vNormal;
 varying float vMaterial;
 void main(){
-  vec3 paper=vec3(.99,.966,.891),ink=vec3(.21,.252,.275),metal=vec3(.45,.58,.57);
-  vec3 col=vMaterial<.5?paper:vMaterial<1.5?uSkin:vMaterial<2.5?ink:vMaterial<3.5?vec3(.667,.784,.813):metal;
+  vec3 ceramic=vec3(.72,.79,.86), ink=vec3(.18,.22,.33), steel=vec3(.38,.47,.61);
+  vec3 col=vMaterial<.5?ceramic:vMaterial<1.5?uSkin:vMaterial<2.5?ink:vMaterial<3.5?vec3(.39,.57,.67):steel;
   vec3 n=normalize(vNormal);
-  float luminance=.63+max(dot(n,normalize(vec3(-.57,.79,1.))),0.)*.40;
-  gl_FragColor=vec4(col*luminance+vec3(.04,.035,.02)*max(n.z,0.),1.);
+  float lunar=max(dot(n,normalize(vec3(-.69,.55,.88))),0.);
+  float porch=max(dot(n,normalize(vec3(.71,-.40,1.))),0.);
+  float brass=max(dot(n,normalize(vec3(.82,.51,1.))),0.);
+  vec3 lit=col*(vec3(.35,.44,.60)+lunar*vec3(.36,.43,.63)+porch*vec3(.35,.202,.095));
+  float spec=pow(brass,10.)*.14;
+  gl_FragColor=vec4(clamp(lit+vec3(1.,.68,.37)*spec,0.,1.),1.);
 }`;
-const SKINS=[[.89,.34,.235],[.379,.627,.438],[.365,.60,.774],[.71,.314,.322],[.845,.634,.32]]
+const SKINS=[[.68,.32,.24],[.31,.45,.37],[.41,.57,.73],[.60,.31,.36],[.74,.56,.29]]
   .map(rgb=>new Float32Array(rgb));
 const geometry:number[]=[];
-const pts=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-const faces=[[[4,5,6,7],[0,0,1]],[[1,0,3,2],[0,0,-1]],[[5,1,2,6],[1,0,0]],[[0,4,7,3],[-1,0,0]],[[7,6,2,3],[0,1,0]],[[0,1,5,4],[0,-1,0]]];
-function box(x:number,y:number,z:number,w:number,h:number,d:number,id:number,frame=false){
-  for(const [ids,normal] of faces)for(const j of [0,1,2,0,2,3]){
-    const p=pts[ids[j]];
-    geometry.push(x+p[0]*w/2,y+p[1]*h/2,z+p[2]*d/2,...normal,frame&&normal[2]===0?4:id);
+type V=[number,number,number];
+const put=(p:V,n:V,id:number)=>geometry.push(...p,...n,id);
+const unit=(x:number,y:number,z:number):V=>{const m=Math.hypot(x,y,z)||1;return [x/m,y/m,z/m];};
+function roundedTile(x:number,y:number,z:number,w:number,h:number,d:number,r:number,id:number,frame=false){
+  const bevel=Math.min(d*.31,r*.50);
+  // Four tangential corner arcs plus beveled front/rear faces, not a shaded flat box.
+  const contour=Array.from({length:4},(_,j)=>Array.from({length:5},(_,k)=>{
+    const a=j*Math.PI/2+k*Math.PI/8,ex=Math.cos(a),ey=Math.sin(a);
+    const sx=j===0||j===3?1:-1,sy=j===0||j===1?1:-1;
+    return {cx:x+sx*(w/2-r),cy:y+sy*(h/2-r),ex,ey};
+  })).flat();
+  const rings=[
+    {z:z-d/2,r:r-bevel,nz:-1,nxy:.8},
+    {z:z-d/2+bevel,r,nz:0,nxy:1},
+    {z:z+d/2-bevel,r,nz:0,nxy:1},
+    {z:z+d/2,r:r-bevel,nz:1,nxy:.8},
+  ];
+  const pt=(j:number,k:number):V=>{const v=contour[k],q=rings[j];return [v.cx+v.ex*q.r,v.cy+v.ey*q.r,q.z];};
+  const normal=(j:number,k:number)=>unit(contour[k].ex*rings[j].nxy,contour[k].ey*rings[j].nxy,rings[j].nz);
+  for(let k=0;k<contour.length;k++){
+    const l=(k+1)%contour.length;
+    for(let j=0;j<3;j++)for(const [a,b] of [[j,k],[j,l],[j+1,l],[j,k],[j+1,l],[j+1,k]])put(pt(a,b),normal(a,b),frame?4:id);
+    for(const [j,n] of [[0,-1],[3,1]]) {
+      const f:V=[0,0,n];
+      put([x,y,rings[j].z],f,id);put(pt(j,n>0?k:l),f,id);put(pt(j,n>0?l:k),f,id);
+    }
   }
 }
-box(0,0,0,1,.72,.15,0,true);
-box(0,.224,.081,.9,.16,.026,1);
-box(-.269,-.06,.085,.272,.256,.023,3);
-box(.155,.035,.087,.48,.039,.023,2);
-box(.105,-.045,.086,.36,.027,.023,4);
-box(.136,-.153,.086,.413,.085,.022,1);
-for(const x of [-.358,-.284,-.212])box(x,.226,.101,.027,.025,.02,0);
+roundedTile(0,0,0,1.03,.73,.19,.085,0,true);
+roundedTile(0,.224,.103,.90,.145,.030,.037,1);
+roundedTile(-.263,-.072,.106,.284,.255,.027,.049,3);
+roundedTile(.155,.027,.107,.46,.041,.020,.013,2);
+roundedTile(.108,-.052,.107,.37,.036,.020,.012,4);
+roundedTile(.137,-.151,.110,.409,.083,.026,.025,1);
+for(const x of [-.358,-.284,-.212])roundedTile(x,.226,.125,.027,.025,.018,.009,0);
 export type ModelFrame={width:number;height:number; x:number;y:number;size:number; pitch:number;yaw:number;roll:number;skin:number;visible:boolean};
 export function createVolume(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});

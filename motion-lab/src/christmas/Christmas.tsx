@@ -7,9 +7,8 @@ import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
-import { GameArt, GameButton, GameDialog, Panel } from './kit';
+import { christmasArt, GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
-import Scene3D from './scene3d';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
 import './immersive.css';
@@ -117,11 +116,13 @@ function downloadTownDiploma(name:string, source:HTMLElement){
   const link=document.createElement('a');link.href=file;link.download='PAIT-Lab-Zimniy-Gorod.svg';link.click();
   setTimeout(()=>URL.revokeObjectURL(file),2000);
 }
-function SantaHouse({motion,low}:{motion:boolean;low:boolean}){
+function SantaHouse(){
   return <section className="town-house" aria-labelledby="town-house-title">
-    <div className="town-house-bg" aria-hidden="true"><Scene3D location="santa" motion={motion} quality={low?'low':'high'}/></div>
+    <picture className="town-house-bg" data-renderer="blender-cycles" aria-hidden="true">
+      <source media="(max-width: 820px) and (orientation: portrait)" srcSet={christmasArt('santa-cabin-night-tall')}/>
+      <img src={christmasArt('santa-cabin-night-wide')} alt="" decoding="async" fetchPriority="high"/>
+    </picture>
     <div className="town-house-layout">
-      <div className="town-house-illustration" aria-hidden="true"><GameArt name="santa" eager/></div>
       <article className="town-house-card">
         <p className="town-house-kicker">Открытка из Зимнего города · 2027</p>
         <h2 id="town-house-title">С Новым годом и Рождеством!</h2>
@@ -216,7 +217,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
       <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
         {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&<SantaHouse motion={!reduced&&!paused} low={low}/>}
+        {game==='santa'&&<SantaHouse/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}

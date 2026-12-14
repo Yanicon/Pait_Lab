@@ -2,7 +2,7 @@
 
 ## Оригинальный Christmas 3D Asset Kit
 
-Источник каждого файла `public/christmas/art/*.webp` — геометрия, освещение и материалы в `tools/christmas-art/render.py`. Это объемные сцены, отрендеренные локально в Blender (Cycles), а не фотографии, сторонние изображения, коммерческие персонажи или эмодзи. Автор: PAIT Lab Christmas Release (процедурная работа для проекта). Дата: 13 декабря 2026 года. Сторонних лицензий, загрузок или требований об атрибуции нет. Не означает выдачу новой лицензии на материалы или бренд PAIT Lab: применяются условия репозитория.
+Источник оригинального набора `public/christmas/art/*.webp` — геометрия, освещение и материалы в `tools/christmas-art/render.py`. Источники более поздних сцен указаны отдельно. Это объемные сцены, отрендеренные локально в Blender (Cycles), а не фотографии, сторонние изображения, коммерческие персонажи или эмодзи. Автор: PAIT Lab Christmas Release (процедурная работа для проекта). Дата: 13 декабря 2026 года. Сторонних лицензий, загрузок или требований об атрибуции нет. Не означает выдачу новой лицензии на материалы или бренд PAIT Lab: применяются условия репозитория.
 
 Для браузера используется 2.5D: ортографические слои WebP с прозрачностью, общим светом и единой сезонной палитрой. Интерактивные объекты (главная ёлка, локации, персонажи, транспорт и предметы) поставляются отдельно от фона, чтобы двигаться и менять состояние без перерендера статичного окружения. Маски и игровые коллизии задаёт код, не изображения. Каждая сцена оптимизируется до WebP, среда выполнения не требует Blender или WebGL.
 
@@ -64,3 +64,10 @@ The approved PAIT Lab Blender Cycles scene is baked into desktop and portrait pl
 - [Snow 02](https://polyhaven.com/a/snow_02) and [Snowy Forest Path 02](https://polyhaven.com/a/snowy_forest_path_02), Poly Haven, CC0 1.0: valley snow and HDR reflections. Village architecture, people, render, projection and train modeled for PAIT Lab.
 
 The clean desktop and portrait plates are re-rendered from the same night-village Blender scene with the same camera calibration. Cycles uses 104 and 96 maximum samples respectively with Open Image Denoise on the beauty, albedo and normal passes. The live train, rails, destinations and world-to-screen coordinates are unchanged.
+
+
+## Ночная гостиная Санты и Figma Airlines
+
+Фоны `santa-cabin-night-wide.webp` и `santa-cabin-night-tall.webp` отрендерены в Blender Cycles с OIDN. В гостиной и за окном использована модель елей из ночной деревни; текстура дуба и зимнее освещение взяты из Poly Haven (CC0). Текст открытки остаётся в HTML.
+
+Объекты `public/christmas/night-airlines` отрендерены из той же сцены Blender Cycles. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.

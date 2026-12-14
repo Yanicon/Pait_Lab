@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import { GAMES_URL } from '../../games/winterRoutes';
 import type { ChristmasGameProps } from '../contract';
-import { GameArt, GameButton, Meter, Stars } from '../kit';
+import { GameButton, Meter, Stars } from '../kit';
 import { BIOMES, MISSIONS, PRICES, RELEASE_DISTANCE, START, STEP, biomeAt, createRun, ground, isObstacle, makeTrack, powerVelocity, reward, slideEfficiency, speedCap, tick, tryJump, type Biome, type Run, type UpgradeId } from './physics';
-import { batSkin, draw, type ScenePhase } from './painter';
+import { draw, paintHangarProp, paintNightPreview, preloadNightArt, type ScenePhase } from './painter';
 import { createVolume } from './volume';
 import '../game-ui.css';
 import './airlines.css';
@@ -26,7 +26,6 @@ const UPGRADE: {id:UpgradeId;name:string;describe:string;format:(v:number)=>stri
   {id:'speed',name:'Скорость полёта',describe:'Определяет потолок ускорителей и снижает сопротивление воздуха.',format:v=>speedCap(v)+' м/с'},
   {id:'sliding',name:'Скольжение',describe:'Снижает сопротивление поверхности. Лёд скользит дальше мокрого снега.',format:v=>Math.round(slideEfficiency(v)*100)+'%'},
 ];
-const BATS=['Карандаш','Бита-линейка','Профессиональная','Золотая бита','Release 3000','Золотой компонент'];
 const SKINS=['Правки','Гирлянда','Ледяное стекло','Клюква','Золотой компонент'];
 const RULES=[
   ['Поймайте угол и силу','Первое нажатие фиксирует угол, второе — силу. Попадание от 95% даёт Perfect Release. Плоский удар лучше цепляет наземные разгоны.'],
@@ -47,14 +46,19 @@ function reportAwards(r:Run) {
   if(r.stats.glide>=200) ids.push('airlines_slide');
   return ids;
 }
-function ShopIcon({id,rank}:{id:UpgradeId;rank:number}) {
-  const color=id==='power'?['#b28b62','#aba2a0','#84929e','#c3a05f','#668c9b','#e2bd69'][batSkin(rank)]:id==='speed'?'#789fac':'#648282';
-  return <svg viewBox="0 0 116 76" role="img" aria-label={id==='power'?BATS[batSkin(rank)]:id==='speed'?'Ускоритель':'Стальные полозья'}><defs><filter id={'soft-'+id}><feGaussianBlur stdDeviation="3"/></filter></defs>
-    <ellipse cx="57" cy="63" rx="33" ry="5" fill="#263b47" fillOpacity=".29" filter={'url(#soft-'+id+')'}/>
-    {id==='power'?<g transform="translate(21 55) rotate(-30)"><path d="M5 0h18V-4h52q9 0 9 8t-9 8H23V8H5z" fill="#665b54"/><path d="M7 0h17V-4h52q9 0 9 6t-9 6H24V5H7z" fill={color}/><path d="M27-1h45q5 0 7 2" fill="none" stroke="#f3dcc3" strokeWidth="2" strokeLinecap="round"/></g>
-      :id==='speed'?<g><path d="M38 52l9-27 21-7 21 9-6 28-23 5z" fill="#556773"/><path d="M38 48l9-25 21-8 22 9-7 24-23 9z" fill={color}/><path d="M57 23l-5 15 11-2-3 15 15-22-10 2 3-11z" fill="#fff3cf"/><path d="M18 45h17M24 37h15M19 54h14" fill="none" stroke="#5b7d8b" strokeWidth="2" strokeLinecap="round"/></g>
-      :<g><path d="M30 43c10 23 48 24 61 9M24 34c10 23 48 24 61 9" fill="none" stroke="#526571" strokeWidth="5" strokeLinecap="round"/><path d="M30 39c10 23 48 24 61 9M24 30c10 23 48 24 61 9" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"/><path d="M43 40l12 14m11-12 8 13" fill="none" stroke="#d7e2e4" strokeWidth="3" strokeLinecap="round"/></g>}
-  </svg>;
+function ArtPreview({label,part,index,rank=1}:{label:string;part?:string;index?:number;rank?:number}) {
+  const ref=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    let live=true;
+    const paint=()=>{
+      const c=ref.current?.getContext('2d');if(!live||!c)return;
+      if(part)paintHangarProp(c,320,124,part,rank);
+      else paintNightPreview(c,320,124,index??0);
+    };
+    paint();if(!part)void preloadNightArt().then(paint);
+    return ()=>{live=false;};
+  },[part,index,rank]);
+  return <canvas className="ai-art-preview" ref={ref} width={320} height={124} role="img" aria-label={label}/>;
 }
 export default function Airlines(props:ChristmasGameProps) {
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -157,7 +161,7 @@ export default function Airlines(props:ChristmasGameProps) {
     const cv=canvas.current;if(!cv)return;const ctx=cv.getContext('2d',{alpha:false});if(!ctx)return;
     const mesh=volumeCanvas.current?createVolume(volumeCanvas.current):null;
     const actorTile=112;
-    let width=1,height=1,dpr=1,raf=0,last=0;
+    let width=1,height=1,dpr=1,raf=0,last=0,flightHalted=false,frameCost=1/60,lowBudget=false;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     const resize=()=>{
       const q=live.current.settings.quality;
@@ -168,12 +172,22 @@ export default function Airlines(props:ChristmasGameProps) {
     };
     const observer=new ResizeObserver(resize);observer.observe(cv);resize();
     let quality=live.current.settings.quality;
+    const resetFrameClock=()=>{last=0;flightHalted=true;};
+    document.addEventListener('visibilitychange',resetFrameClock);
     const loop=(elapsed:number)=>{
       const s=state.current,p=live.current;
       if(quality!==p.settings.quality){quality=p.settings.quality;resize();}
       const span=last?(elapsed-last)/1000:0;
-      const dt=span>.13?1/60:Math.min(.075,Math.max(0,span));last=elapsed;
       const halt=p.paused||document.hidden||s.phase==='pause'||modal.current;
+      // Preserve the fixed simulation step. A slow visible frame gets a bounded
+      // catch-up; a real visibility/pause transition does not add hidden time.
+      const dt=halt||flightHalted?0:Math.min(.075,Math.max(0,span));
+      flightHalted=halt;last=elapsed;
+      if(!halt&&span>0&&span<.6){
+        frameCost=frameCost*.91+span*.09;
+        if(!lowBudget&&frameCost>.042)lowBudget=true;
+        else if(lowBudget&&frameCost<.026)lowBudget=false;
+      }
       const motion=p.settings.motion&&!reduced.matches;
       if(!halt){
         s.age+=dt;s.time+=dt;s.biomeAge+=dt;
@@ -234,12 +248,12 @@ export default function Airlines(props:ChristmasGameProps) {
       if(scene.current&&scene.current.dataset.aircraft!==(rendered?'webgl':'canvas'))scene.current.dataset.aircraft=rendered?'webgl':'canvas';
       ctx.setTransform(dpr,0,0,dpr,0,0);
       draw({volumetric:rendered,ctx,w:width,h:height,camera:s.camera,viewY:s.viewY,pp,t:s.time,phase:s.phase==='pause'?s.resume:s.phase,age:s.age,
-        angle:s.phase==='aim'?angleAt(s.age):s.angle,quality:s.phase==='power'?strengthAt(s.age):s.strength,run:r,track:r?.track??preview.current,upgrades:{power:p.progress.upgrades.airlines.power??1},skin:skinRef.current,reduced:!motion,low:quality==='low'||(quality==='auto'&&width<530),
+        angle:s.phase==='aim'?angleAt(s.age):s.angle,quality:s.phase==='power'?strengthAt(s.age):s.strength,run:r,track:r?.track??preview.current,upgrades:{power:p.progress.upgrades.airlines.power??1},skin:skinRef.current,reduced:!motion,low:quality==='low'||lowBudget||(quality==='auto'&&width<530),
         prior:s.oldBiome,blend:Math.min(1,s.biomeAge/1.2),x,y,vx:v,vy:r?.vy??0,sliding:r?.grounded??false});
       raf=requestAnimationFrame(loop);
     };
     raf=requestAnimationFrame(loop);
-    return ()=>{cancelAnimationFrame(raf);observer.disconnect();mesh?.destroy();};
+    return ()=>{document.removeEventListener('visibilitychange',resetFrameClock);cancelAnimationFrame(raf);observer.disconnect();mesh?.destroy();};
   },[]);
 
   const s=state.current,r=s.run,p=props.progress;
@@ -320,7 +334,7 @@ export default function Airlines(props:ChristmasGameProps) {
             icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>} /></header>
         <div className="ai-sheet-body" key={panel+'-'+page}>
           {panel==='shop'&&(()=>{const u=UPGRADE[page]??UPGRADE[0],lvl=upgrades[u.id],price=PRICES[lvl+1]??0,max=lvl>=10;
-            return <article className="ai-upgrade"><div className="ai-product">{u.id==='power'?<GameArt className="ai-bat-art" name={'bat-'+batSkin(lvl)} alt={BATS[batSkin(lvl)]}/>:<ShopIcon id={u.id} rank={lvl}/>}</div>
+            return <article className="ai-upgrade"><div className="ai-product"><ArtPreview label={u.name} part={u.id} rank={lvl}/></div>
               <div><p className="ai-eyebrow">УРОВЕНЬ {lvl} / 10 · БАЛАНС {n(p.coins)}</p><h3>{u.name}</h3>
                 <p className="ai-detail">{u.describe}</p><p className="ai-value">{u.format(lvl)}{max?' · MAX':' → '+u.format(lvl+1)}</p>
                 <GameButton primary disabled={max||p.coins<price} onClick={()=>{if(props.buy(u.id)){props.sound('purchase');setFeedback(u.name+': уровень '+(lvl+1));}}}>{max?'Максимум':'Улучшить · '+n(price)}</GameButton>
@@ -340,7 +354,7 @@ export default function Airlines(props:ChristmasGameProps) {
             <div className="ai-actions ai-skins">{SKINS.map((k,i)=><GameButton aria-pressed={i===skin} key={k} disabled={i>group||!between} onClick={()=>{setSkin(i);props.saveDraft({skin:i});props.sound('select');}}>{k}</GameButton>)}</div>
           </article>:page===2?<article className="ai-copy"><p className="ai-eyebrow">МАКЕТ</p><h3>FINAL_final_v{version}.fig</h3>
             <p>Цель: {mission[0]}, {n(mission[1])} м. Корпус в полёте меняет наклон и поворот; управление остаётся тем же.</p></article>
-          :<article className="ai-copy ai-biome"><GameArt name={'biome-'+(page-3)}/><div><p className="ai-eyebrow">{n(BIOMES[page-3].from)} М · {p.bestDistance>=BIOMES[page-3].from?'ПОСЕЩЕНО':'ВПЕРЕДИ'}</p>
+          :<article className="ai-copy ai-biome"><ArtPreview label={BIOMES[page-3].name} index={page-3}/><div><p className="ai-eyebrow">{n(BIOMES[page-3].from)} М · {p.bestDistance>=BIOMES[page-3].from?'ПОСЕЩЕНО':'ВПЕРЕДИ'}</p>
             <h3>{BIOMES[page-3].name}</h3><p>{byStage[page-3]}</p></div></article>)}
           {panel==='result'&&ended&&<article className="ai-results">
             {page===0?<><p>Награда: <strong>{n(ended.payout.total)} монет</strong>. Собрано: {n(ended.run.stats.coins)} + {n(ended.payout.distanceCoins)} за дальность{ended.payout.record?' + '+ended.payout.record+' за рекорд':''}.</p>

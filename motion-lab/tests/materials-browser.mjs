@@ -41,9 +41,11 @@ async function winter(withTextures) {
   const ground=await page.locator('.town-ground').screenshot(shots?{path:resolve(shots,withTextures?'snow-map.png':'snow-fallback.png')}:undefined);
   if(shots)await page.screenshot({path:resolve(shots,withTextures?'map.png':'map-fallback.png')});
   await page.getByRole('button',{name:'Дом Санты',exact:true}).click();
-  await page.locator('.x-scene3d[data-renderer="webgl"][data-frames]').waitFor();
-  if(withTextures)await page.locator('.x-scene3d[data-wood-material="polyhaven"]').waitFor();
-  const house=await page.locator('.x-scene3d-canvas').screenshot(shots?{path:resolve(shots,withTextures?'oak-house.png':'oak-fallback.png')}:undefined);
+  const room=page.locator('.town-house-bg[data-renderer="blender-cycles"] img');
+  await room.waitFor();
+  await room.evaluate(image=>image.decode());
+  assert.equal(await page.locator('.town-house canvas').count(),0);
+  const house=await room.screenshot(shots?{path:resolve(shots,withTextures?'cycles-house.png':'cycles-house-offline-materials.png')}:undefined);
   if(shots)await page.screenshot({path:resolve(shots,withTextures?'house.png':'house-fallback.png')});
   await page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
   await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
@@ -56,7 +58,7 @@ async function winter(withTextures) {
 try {
   const rendered=await winter(true), fallback=await winter(false);
   assert.notDeepEqual(rendered.ground,fallback.ground,'Snow texture actually changes the ground pixels');
-  assert.notDeepEqual(rendered.house,fallback.house,'Oak texture actually changes the cabin pixels');
+  assert.deepEqual(rendered.house,fallback.house,'The complete Cycles cabin is baked; blocking live materials does not change it');
   for(const [route,title,className] of [
     ['#/games/color-sense','Color Sense','.x-csense'],
     ['#/games/color-gessr','Color Gessr','.cg-root'],
@@ -74,7 +76,7 @@ try {
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('Poly Haven: actual ground and oak pixels, HDR environment, fallbacks and the Santa greeting; two flat color games load no materials.');
+  console.log('Poly Haven: actual ground pixels, HDR environment, fallbacks and the baked Cycles Santa cabin; two flat color games load no materials.');
 }finally{
   await browser.close();
   await new Promise(resolve=>host.httpServer.close(resolve));
