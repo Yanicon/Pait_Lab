@@ -54,6 +54,10 @@ try {
     for (const [route, title] of routes) {
       await page.evaluate(route => { location.hash = '#/games' + route; }, route);
       await page.getByRole('heading', { name: title, exact: true, level: 1 }).waitFor();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
       const q = await page.locator('.x-imm-top').evaluate(header => {
         const rect = header.getBoundingClientRect();
         const els = [...header.querySelectorAll('.x-imm-back,.x-imm-route,.x-imm-top-actions')];

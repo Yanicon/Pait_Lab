@@ -15,7 +15,7 @@ export const LEVELS = [
   [1400, 'Release Wizard'], [1900, 'Design Architect'], [2500, 'Christmas Design Director'],
   [3200, 'Chief Ho-Ho-Ho Officer'],
 ] as const;
-export const DEFAULT_SETTINGS: Settings = { sound: true, music: false, motion: true, quality: 'auto' };
+export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, motion: true, quality: 'auto' };
 type Rule = { id: string; name: string; condition: string; game: GameId | 'all'; hidden: boolean };
 const award = (game: Rule['game'], id: string, name: string, condition: string, hidden = false): Rule =>
   ({ id, name, condition, game, hidden });

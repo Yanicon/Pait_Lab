@@ -1,7 +1,7 @@
 import { MAP_MUSIC, type MapMusicTrack } from './mapMusicTracks';
 
-// An explicit gesture unlocks the playlist. Mounting the map or loading saved
-// settings does not construct a media source or download an audio file.
+// Attempt playback on map entry; the next user gesture retries if the browser
+// does not allow sound to start automatically.
 export function createMapMusic(
   getMedia: () => HTMLAudioElement | null,
   tracks: readonly MapMusicTrack[] = MAP_MUSIC,
@@ -9,13 +9,12 @@ export function createMapMusic(
   let index = 0;
   let errors = 0;
   let enabled = false;
-  let unlocked = false;
   let request: Promise<void> | undefined;
   const path = (track: MapMusicTrack) => import.meta.env.BASE_URL + 'christmas/music/' + track.filename;
 
   function resume() {
     const media = getMedia();
-    if (!media || !enabled || !unlocked || document.hidden || !tracks.length || errors >= tracks.length) return;
+    if (!media || !enabled || document.hidden || !tracks.length || errors >= tracks.length) return;
     if (!media.getAttribute('src')) {
       // The files themselves are normalized, including for browsers that ignore volume.
       try { media.volume = .72; } catch { /* Hardware volume remains in charge. */ }
@@ -33,7 +32,7 @@ export function createMapMusic(
 
   function advance() {
     const media = getMedia();
-    if (!media || !enabled || !unlocked || document.hidden || !tracks.length) return;
+    if (!media || !enabled || document.hidden || !tracks.length) return;
     index = (index + 1) % tracks.length;
     request = undefined;
     media.src = path(tracks[index]);
@@ -48,7 +47,6 @@ export function createMapMusic(
         getMedia()?.removeAttribute('src');
       }
       enabled = true;
-      unlocked = true;
       resume();
     },
     setEnabled(value: boolean) {
@@ -64,14 +62,13 @@ export function createMapMusic(
       advance();
     },
     failed() {
-      if (!enabled || !unlocked || !tracks.length) return;
+      if (!enabled || !tracks.length) return;
       errors += 1;
       if (errors < tracks.length) advance();
       else getMedia()?.pause();
     },
     close() {
       enabled = false;
-      unlocked = false;
       request = undefined;
       const media = getMedia();
       if (media) {

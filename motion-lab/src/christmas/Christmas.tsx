@@ -54,7 +54,7 @@ function SettingsPanel({settings,change,reduced}:{settings:Settings;change:(patc
       <legend>Звук</legend>
       <CheckboxInput label="Игровые звуки" value={settings.sound} onChange={sound=>change({sound})}/>
       <CheckboxInput label="Музыка на карте" value={settings.music} onChange={music=>change({music})}/>
-      <p className="x-small">Мелодии звучат только в городе после взаимодействия. При переходе в игру или скрытии вкладки музыка останавливается.</p>
+      <p className="x-small">Музыка звучит в городе. Если браузер не запустил её сам, нажмите на карту. В играх и на скрытой вкладке музыка на паузе.</p>
       <MapMusicCredits/>
     </fieldset>
     <fieldset className="x-settings-group">
@@ -90,16 +90,36 @@ function Ratings({profile}:{profile:string}) {
   </>;
 }
 function Awards({progress,book,summary}:{progress:ChristmasProgress;book:TownBook;summary:ReturnType<typeof townSummary>}) {
-  const [page,setPage]=useState(0),limit=2;
-  const items=[
-    {name:'Глаз-алмаз',condition:'Найдите 30 отличающихся плиток за одну игру.',earned:book.sense.best>=SENSE_TARGET},
-    {name:'Точный оттенок',condition:'Наберите 14 500 очков в Color Gessr.',earned:book.gessr.best>=GESSR_TARGET},
-    {name:'Город зажёгся',condition:'Соберите все 120 звёзд.',earned:summary.perfect},
-    ...AIR_AWARDS.map(r=>({name:r.hidden&&!progress.achievements[r.id]?'Секретное достижение':r.name,
-      condition:r.hidden&&!progress.achievements[r.id]?'Условие пока скрыто.':r.condition,earned:!!progress.achievements[r.id]})),
+  const items = [
+    {id:'sense',name:'Глаз-алмаз',condition:'Найдите 30 отличающихся плиток за одну игру.',earned:book.sense.best>=SENSE_TARGET},
+    {id:'gessr',name:'Точный оттенок',condition:'Наберите 14 500 очков в Color Gessr.',earned:book.gessr.best>=GESSR_TARGET},
+    {id:'town',name:'Город зажёгся',condition:'Соберите все 120 звёзд.',earned:summary.perfect},
+    ...AIR_AWARDS.map(r=>{
+      const earned = Boolean(progress.achievements[r.id]);
+      const secret = r.hidden && !earned;
+      return {id:r.id,name:secret?'Секретное достижение':r.name,
+        condition:secret?'Условие пока скрыто.':r.condition,earned};
+    }),
   ];
-  return <><p>{items.filter(i=>i.earned).length} / {items.length} получено</p><div className="x-awards">{items.slice(page*limit,(page+1)*limit).map((r,i)=><article key={page*limit+i} data-earned={r.earned}><b>{r.name}</b><p>{r.condition}</p><small>{r.earned?'Получено':'Не получено'}</small></article>)}</div>
-    <Pager page={page} count={Math.ceil(items.length/limit)} onPage={setPage}/></>;
+  return <>
+    <p className="x-awards-summary">Получено {items.filter(item=>item.earned).length} из {items.length}</p>
+    <ul className="x-awards" role="list" aria-label="Все достижения">
+      {items.map(({id,name,condition,earned})=>
+        <li key={id} className="x-award" data-earned={earned}>
+          <div className="x-award-heading">
+            <strong>{name}</strong>
+            <span className="x-award-status" title={earned?'Получено':'Не получено'}>
+              {earned?<Check/>:<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+              </svg>}
+              <span className="x-sr">{earned?'Получено':'Не получено'}</span>
+            </span>
+          </div>
+          <p>{condition}</p>
+        </li>)}
+    </ul>
+  </>;
 }
 function downloadTownDiploma(name:string, source:HTMLElement){
   // This SVG is standalone: resolve the scoped, active theme before serializing.
@@ -176,7 +196,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     return ()=>{document.removeEventListener('visibilitychange',observe);clearTimeout(toastTimer.current);};
   },[profile,name]);
   const allowSound=!hidden&&(overlay===null||overlay==='settings');
-  const mapAllowsMusic=!game&&allowSound;
+  const mapAllowsMusic=!game&&!hidden;
   const musicWanted=mapAllowsMusic&&progress.settings.music;
   useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();},[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
@@ -225,7 +245,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   },[play]);
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
-      onPointerDownCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
+      onPointerDownCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
     <audio ref={musicElement} hidden preload="none" data-town-music
       onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
     <header className="x-imm-top">
@@ -249,7 +269,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       </Suspense></GameError></div>
     </div>
     {toast&&<span className="x-sr" role="status">{toast}</span>}
-    {overlay&&<GameDialog scrollContent className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}
+    {overlay&&<GameDialog scrollContent className={'x-imm-overlay town-overlay'+(overlay==='awards'?' town-overlay--awards':'')} title={titles[overlay]} onClose={()=>setOverlay(null)}
       onBack={overlay==='menu'?undefined:()=>setOverlay('menu')}>
       {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>★ {summary.stars} / {TOWN_MAX}</span></p>
         <div className="x-imm-menu-grid">
