@@ -9,10 +9,13 @@ import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, sto
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
 import { christmasArt, GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
+import { createMapMusic } from './mapMusic';
+import { MapMusicCredits } from './MapMusicCredits';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
 import './immersive.css';
 import './town-shell.css';
+import './music.css';
 
 const TownMap = lazy(() => import('./city/TownMap'));
 const ColorSense = lazy(() => import('./colorSense/ColorSense'));
@@ -47,15 +50,23 @@ class GameError extends Component<{ children: ReactNode },{ failed:boolean }> {
 }
 function SettingsPanel({settings,change,reduced}:{settings:Settings;change:(patch:Partial<Settings>)=>void;reduced:boolean}) {
   return <div className="x-settings">
-    <CheckboxInput label="Игровые звуки" value={settings.sound} onChange={sound=>change({sound})}/>
-    <CheckboxInput label="Зимняя музыка" value={settings.music} onChange={music=>change({music})}/>
-    <CheckboxInput label="Декоративное движение" value={settings.motion} onChange={motion=>change({motion})}/>
-    <label className="x-settings-quality">Качество декора
-      <select value={settings.quality} onChange={e=>change({quality:e.target.value as Settings['quality']})}>
-        <option value="auto">Авто</option><option value="low">Пониженное</option><option value="high">Полное</option>
-      </select>
-    </label>
-    <p className="x-small">{reduced?'Системное ограничение движения включено. ':''}Звук запускается после взаимодействия.</p>
+    <fieldset className="x-settings-group">
+      <legend>Звук</legend>
+      <CheckboxInput label="Игровые звуки" value={settings.sound} onChange={sound=>change({sound})}/>
+      <CheckboxInput label="Музыка на карте" value={settings.music} onChange={music=>change({music})}/>
+      <p className="x-small">Мелодии звучат только в городе после взаимодействия. При переходе в игру или скрытии вкладки музыка останавливается.</p>
+      <MapMusicCredits/>
+    </fieldset>
+    <fieldset className="x-settings-group">
+      <legend>Графика и движение</legend>
+      <CheckboxInput label="Декоративное движение" value={settings.motion} onChange={motion=>change({motion})}/>
+      <label className="x-settings-quality">Качество декора
+        <select value={settings.quality} onChange={e=>change({quality:e.target.value as Settings['quality']})}>
+          <option value="auto">Авто</option><option value="low">Пониженное</option><option value="high">Полное</option>
+        </select>
+      </label>
+      {reduced&&<p className="x-small">Системное ограничение движения включено.</p>}
+    </fieldset>
   </div>;
 }
 function Pager({page,count,onPage}:{page:number;count:number;onPage:(next:number)=>void}) {
@@ -147,6 +158,9 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const current=useRef(progress), currentBook=useRef(book), toastTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
   const audio=useRef<ReturnType<typeof createChristmasAudio>>(undefined);
   if(!audio.current)audio.current=createChristmasAudio();
+  const musicElement=useRef<HTMLAudioElement>(null);
+  const mapMusic=useRef<ReturnType<typeof createMapMusic>>(undefined);
+  if(!mapMusic.current)mapMusic.current=createMapMusic(()=>musicElement.current);
   const game=route.screen==='game'?route.game:null;
   const scene=game?TOWN_LOCATIONS[game]:null;
   useEffect(()=>{document.title=(scene?.title??'Зимний город')+' · PAIT Lab';},[scene]);
@@ -161,8 +175,16 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     document.addEventListener('visibilitychange',observe);
     return ()=>{document.removeEventListener('visibilitychange',observe);clearTimeout(toastTimer.current);};
   },[profile,name]);
-  useEffect(()=>()=>audio.current?.close(),[]);
-  useEffect(()=>{audio.current?.settings(progress.settings.sound,progress.settings.music,hidden||(overlay!==null&&overlay!=='settings'));},[progress.settings.sound,progress.settings.music,hidden,overlay]);
+  const allowSound=!hidden&&(overlay===null||overlay==='settings');
+  const mapAllowsMusic=!game&&allowSound;
+  const musicWanted=mapAllowsMusic&&progress.settings.music;
+  useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();},[]);
+  useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
+  useEffect(()=>{mapMusic.current?.setEnabled(musicWanted);},[musicWanted]);
+  const handleAudioGesture=()=>{
+    audio.current?.gesture();
+    mapMusic.current?.gesture(musicWanted);
+  };
   useLayoutEffect(()=>{
     setOverlay(null);
     clearTimeout(toastTimer.current);setToast('');
@@ -203,7 +225,9 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   },[play]);
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
-      onPointerDownCapture={()=>audio.current?.gesture()} onKeyDownCapture={()=>audio.current?.gesture()} aria-labelledby="x-page-title">
+      onPointerDownCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
+    <audio ref={musicElement} hidden preload="none" data-town-music
+      onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
     <header className="x-imm-top">
       <Button className="x-button x-imm-back" variant="secondary" size="lg" href={game?GAMES_URL:COURSE_URL}
         label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
@@ -225,7 +249,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       </Suspense></GameError></div>
     </div>
     {toast&&<span className="x-sr" role="status">{toast}</span>}
-    {overlay&&<GameDialog className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}
+    {overlay&&<GameDialog scrollContent className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}
       onBack={overlay==='menu'?undefined:()=>setOverlay('menu')}>
       {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>★ {summary.stars} / {TOWN_MAX}</span></p>
         <div className="x-imm-menu-grid">
@@ -236,7 +260,11 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
           <GameButton endContent={<Arrow/>} onClick={()=>setOverlay('help')}>Помощь</GameButton>
           {summary.perfect&&<GameButton primary onClick={e=>downloadTownDiploma(name,e.currentTarget)}>Скачать диплом</GameButton>}
         </div><p className="x-small">Результаты сохраняются для профиля в этом браузере.</p></>}
-      {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={systemReduced} change={patch=>syncFlight(storeSettings(profile,patch))}/>}
+      {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={systemReduced} change={patch=>{
+        if(patch.music===true)mapMusic.current?.gesture(mapAllowsMusic);
+        else if(patch.music===false)mapMusic.current?.setEnabled(false);
+        syncFlight(storeSettings(profile,patch));
+      }}/>}
       {overlay==='ratings'&&<Ratings profile={profile}/>}
       {overlay==='awards'&&<Awards progress={progress} book={book} summary={summary}/>}
       {overlay==='progress'&&<div className="town-menu-progress">

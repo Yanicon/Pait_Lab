@@ -1,0 +1,26 @@
+.town-music-credits {
+  min-inline-size: 0;
+  padding-inline: var(--sp-2);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-control);
+  background: var(--ui-surface);
+}
+.town-music-credits > summary {
+  display: list-item;
+  min-block-size: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.town-music-credits > ul {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  padding-inline-start: 1.15em;
+}
+.town-music-credits li {
+  font-size: .8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.town-music-credits > .x-small { margin-block: 0 var(--sp-2); }

@@ -81,3 +81,15 @@ python tools/christmas-art/validate.py public/christmas/art
 В `public/editorial/` находятся зацикленные видео без звука (MP4 и WebM, 720 × 416, 5 с, 24 кадра/с), статичный WebP для режима уменьшенного движения и набор `ember/` с шестью обложками тем. Для сборки сайта рендер не требуется.
 
 Кнопки «Учиться» идут сверху вниз по передней дуге колеса. Базовый цвет материала кнопок, задника и среды — #212121. Белый свет слева и отдельная подсветка фона нейтральны, оранжевый прожектор справа подсвечивает только поверхность кнопок. Рельеф и блики: [Blue Metal Plate, Poly Haven](https://polyhaven.com/a/blue_metal_plate) ([CC0](https://polyhaven.com/license)), [Roughness](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_rough_1k.jpg) и [Normal OpenGL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg), 1K. Карта цвета не используется. Объёмная надпись: [Inter Bold](https://rsms.me/inter/), SIL Open Font License 1.1. Для повторного рендера переменная `PAIT_INTER_BOLD` задаёт путь к TTF с кириллицей.
+
+## Новогодняя музыка на карте
+
+В «Праздничной карте» есть дополнительный инструментальный плейлист. Он выключен по умолчанию, играет только в городе после взаимодействия и останавливается в играх и на скрытой вкладке. Эффекты оставлены отдельным переключателем.
+
+| Запись | Автор и оригинал | Лицензия |
+| --- | --- | --- |
+| Wintery loop | Emma_MA · [OpenGameArt](https://opengameart.org/content/wintery-loop) | CC0 1.0 |
+| Through the Snow | Cleyton Kauffman · [OpenGameArt](https://opengameart.org/content/snow-theme) | CC0 1.0 |
+| Winter Wind | wipics · [OpenGameArt](https://opengameart.org/content/winter-wind) | CC0 1.0 |
+
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Версии в `public/christmas/music/` перекодированы в MP3, громкость выровнена, добавлены короткие затухания при смене записи. Список автора, оригинала и лицензии доступен в меню карты; музыкальные файлы загружаются с сайта PAIT Lab после включения.

@@ -1,0 +1,27 @@
+PAIT Lab · Музыка праздничной карты
+
+Авторы опубликовали все три записи на OpenGameArt.org на условиях
+Creative Commons CC0 1.0 Universal. Указание авторства не обязательно.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+1. Wintery loop — Emma_MA
+   На карте: wintery-loop.mp3
+   Страница: https://opengameart.org/content/wintery-loop
+   Оригинал: https://opengameart.org/sites/default/files/wintery%20loop.wav
+
+2. Through the Snow — Cleyton Kauffman
+   На карте: through-the-snow.mp3
+   Страница: https://opengameart.org/content/snow-theme
+   Автор: https://soundcloud.com/cleytonkauffman
+   Оригинал: https://opengameart.org/sites/default/files/snow_theme_1.zip
+   Файл в архиве: Snow Theme/BGM_Snow_Theme_Loop.wav
+
+3. Winter Wind — wipics
+   На карте: winter-wind.mp3
+   Страница: https://opengameart.org/content/winter-wind
+   Оригинал: https://opengameart.org/sites/default/files/winter-wind_0.mp3
+
+Для карты выровняли громкость записей примерно до −26 LUFS,
+добавили плавное нарастание и затухание и перекодировали мелодии
+в MP3 (стерео, 32 кГц, 64 кбит/с). Из конца записи Winter Wind
+убрали 1,55 секунды тишины.

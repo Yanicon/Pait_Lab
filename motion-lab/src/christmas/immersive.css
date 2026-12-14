@@ -75,19 +75,46 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 @keyframes x-stage-reveal { from { opacity: 0; } to { opacity: 1; } }
 .x-immersive[data-motion=low] .x-game-wrap { animation: none; }
 
-/* All game-menu screens use the same header and content spacing. */
+/* Keep the title, back and close actions still while the contents scroll. */
 .x-dialog.town-overlay {
   --menu-gap: var(--sp-4);
-  overscroll-behavior: contain;
-  width: min(512px, calc(100% - 2 * var(--sp-4)));
-  max-height: calc(100dvh - 2 * var(--sp-3));
+  --menu-pad: var(--ui-panel-pad);
+  --menu-offset-left: max(var(--sp-4), env(safe-area-inset-left, 0px));
+  --menu-offset-right: max(var(--sp-4), env(safe-area-inset-right, 0px));
+  --menu-offset-top: max(var(--sp-3), env(safe-area-inset-top, 0px));
+  --menu-offset-bottom: max(var(--sp-3), env(safe-area-inset-bottom, 0px));
+  inset: var(--menu-offset-top) var(--menu-offset-right) var(--menu-offset-bottom) var(--menu-offset-left);
+  width: min(32rem, calc(100% - var(--menu-offset-left) - var(--menu-offset-right)));
+  max-width: none;
+  max-height: calc(100dvh - var(--menu-offset-top) - var(--menu-offset-bottom));
+  padding: var(--menu-pad);
+  overflow: hidden;
   line-height: 1.4;
   font-size: var(--fs-small);
 }
-.town-overlay[open] { display: grid; gap: var(--menu-gap); }
+.town-overlay[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--menu-gap);
+}
 .town-overlay > header { margin: 0; align-items: center; gap: var(--sp-2); }
 .town-overlay > header h2 { flex: 1; font: 650 clamp(1.12rem, 3vw, 1.375rem)/1.2 var(--font); }
+.town-overlay > header h2:focus { outline: none; }
 .town-overlay > header .x-button { flex: none; }
+.town-overlay > .x-dialog-content {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--menu-gap);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--sp-1);
+  padding: var(--sp-1);
+  margin: calc(-1 * var(--sp-1));
+  border-radius: var(--ui-control);
+}
+.town-overlay > .x-dialog-content:focus-visible { outline-offset: -2px; }
 .town-overlay .x-small, .x-imm-menu-info span { color: var(--ui-muted); }
 .town-overlay .x-small { font-size: var(--fs-small); }
 .x-imm-menu-info, .x-settings-quality, .x-ranking li > div {
@@ -108,16 +135,42 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-2);
 }
-.x-imm-menu-grid .x-button, .x-ranking-tabs .x-button { width: 100%; padding-inline: var(--sp-2); }
+.x-imm-menu-grid .x-button, .x-ranking-tabs .x-button {
+  width: 100%;
+  height: auto;
+  padding-inline: var(--sp-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.x-imm-menu-grid .x-button { justify-content: space-between; text-align: start; }
 .x-imm-menu-grid .x-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .x-settings {
   display: grid;
-  gap: var(--sp-2);
+  gap: var(--menu-gap);
+  min-width: 0;
 }
-.x-settings > :not(p) {
-  padding-block: var(--sp-1);
-  border-bottom: 1px solid var(--ui-line);
+.x-settings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3) var(--sp-2);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-control);
 }
+.x-settings legend {
+  margin-inline-start: calc(-1 * var(--sp-1));
+  padding-inline: var(--sp-1);
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-ink);
+}
+.x-settings :is(.astryx-checkbox-label, .x-settings-quality) {
+  min-height: var(--ui-control-min);
+  cursor: pointer;
+}
+.x-settings .astryx-checkbox-label { display: flex; align-items: center; }
+.x-settings :is(.astryx-checkbox-input, .x-settings-quality) + :is(.astryx-checkbox-input, .x-settings-quality) {
+  border-top: 1px solid var(--ui-line);
+}
+.x-settings-quality { padding-block: var(--sp-1); }
 .x-settings-quality select {
   max-width: 58%;
   color: var(--ui-ink);
@@ -167,10 +220,14 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   .x-imm-star { padding-inline: var(--sp-2); font-size: var(--fs-micro); }
 }
 @media (max-width: 370px) {
-  .x-imm-top { padding-inline: var(--sp-2); }
+  .x-imm-top { padding-inline: max(var(--sp-2), env(safe-area-inset-left, 0px)) max(var(--sp-2), env(safe-area-inset-right, 0px)); }
   .x-imm-top-actions { gap: var(--sp-1); }
   .x-imm-top .x-menu-toggle { padding-inline: var(--sp-2); }
-  .x-dialog.town-overlay { --menu-gap: var(--sp-3); max-width: none; width: calc(100% - 2 * var(--sp-2)); }
+  .x-dialog.town-overlay {
+    --menu-gap: var(--sp-3);
+    --menu-offset-left: max(var(--sp-2), env(safe-area-inset-left, 0px));
+    --menu-offset-right: max(var(--sp-2), env(safe-area-inset-right, 0px));
+  }
   .x-imm-menu-grid .x-button, .x-ranking-tabs .x-button { padding-inline: var(--sp-1); }
   .x-awards article { font-size: .8125rem; padding: var(--sp-2); }
 }
@@ -178,19 +235,19 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   .x-imm-menu-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-height: 440px) and (orientation: landscape) {
-  .x-christmas.x-immersive { --x-bar-size: 46px; --x-bar-pad: var(--sp-1); }
+  .x-christmas.x-immersive {
+    --x-bar-pad: var(--sp-1);
+    --x-bar-size: calc(var(--ui-control-min) + 2 * var(--x-bar-pad) + 1px);
+  }
   .x-imm-route small { display: none; }
-  .x-imm-top .x-button { min-height: 36px; }
 }
 @media (max-height: 420px) {
   .x-dialog.town-overlay {
     --menu-gap: var(--sp-2);
-    max-height: calc(100dvh - 2 * var(--sp-2));
-    padding: var(--sp-3);
+    --menu-pad: var(--sp-3);
+    --menu-offset-top: max(var(--sp-2), env(safe-area-inset-top, 0px));
+    --menu-offset-bottom: max(var(--sp-2), env(safe-area-inset-bottom, 0px));
   }
-  .town-overlay .x-button, .x-settings-quality select { min-height: 36px; }
-  .x-settings { gap: var(--sp-1); }
-  .x-settings > :not(p) { padding-block: 0; }
   .x-imm-menu-info, .town-next-goals, .x-awards article { padding: var(--sp-2); }
   .x-ranking li { padding-block: var(--sp-1); }
 }
