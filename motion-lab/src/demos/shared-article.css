@@ -1,0 +1,86 @@
+.shared-article-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.shared-article-viewport :focus-visible { outline-offset: -2px; }
+
+.shared-article-list { z-index: 0; }
+.shared-article-heading {
+  color: var(--stage-text);
+  margin: 0;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.shared-article-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shared-article-description {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.shared-article-description small {
+  color: var(--stage-muted);
+  font-size: .68rem;
+}
+.shared-article-cover {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--ui-tag);
+  background: var(--article-color);
+  flex: none;
+}
+
+.shared-article-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* Same surface as the row over the list, but opaque as it covers other rows. */
+  background: #292930;
+  background: color-mix(in srgb, #1a1a22 93%, var(--stage-text));
+  overflow: hidden;
+}
+.shared-article-panel[aria-hidden="true"] { pointer-events: none; }
+.shared-article-viewport[data-phase="list"] .shared-article-panel {
+  opacity: 0; /* keep the inert target measurable and ready for immediate focus */
+}
+.shared-article-viewport[data-phase="opening"] .shared-article-panel,
+.shared-article-viewport[data-phase="closing"] .shared-article-panel {
+  inset: var(--article-y, 0px) auto auto var(--article-x, 0px);
+  width: var(--article-w, 100%);
+  height: var(--article-h, 100%);
+  border-radius: var(--article-radius);
+  opacity: var(--article-surface-opacity, 0);
+  box-shadow: inset 0 0 0 1px var(--stage-border);
+}
+.shared-article-panel-content {
+  position: absolute;
+  inset: 0;
+}
+.shared-article-viewport:is([data-phase="opening"], [data-phase="closing"]) .shared-article-panel-content {
+  inset: calc(-1 * var(--article-y, 0px)) auto auto calc(-1 * var(--article-x, 0px));
+  width: var(--article-view-width);
+  opacity: var(--article-content-opacity, 0);
+}
+.shared-article-detail-header { justify-content: flex-start; gap: 10px; }
+.shared-article-detail-header .shared-article-cover { width: 52px; height: 52px; }
+.shared-article-detail-copy { color: var(--stage-muted); font-size: .75rem; line-height: 1.55; }
+.shared-article-cover.is-travelling { visibility: hidden; }
+
+.shared-article-traveller {
+  position: absolute;
+  inset: var(--cover-y) auto auto var(--cover-x);
+  width: var(--cover-w);
+  height: var(--cover-h);
+  padding: 0;
+  border-radius: var(--ui-tag);
+  background: var(--article-color);
+  z-index: 2;
+  pointer-events: none;
+}
+.shared-article-viewport:not([data-phase="opening"], [data-phase="closing"]) .shared-article-traveller { display: none; }

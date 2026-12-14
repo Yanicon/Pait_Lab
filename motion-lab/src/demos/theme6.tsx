@@ -1,15 +1,15 @@
 /* ============================================================
    PAIT Lab — Тема 6: Переходы и маршруты. Демо-компоненты.
    Мини-модели переходов внутри одной сцены: экраны, shared
-   element (layoutId), модальный слой, навигация и reduced motion.
+   element, модальный слой, навигация и reduced motion.
    ============================================================ */
 
 import './lesson-stability.css';
+import './shared-article.css';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, Param, Segmented } from './ui';
-import { clamp01, easeInOut, easeOut, lerp, type EasingFn } from './motion';
+import { clamp01, easeInOut, easeOut, lerp, linear, type EasingFn } from './motion';
 
 /* ---------- Общий rAF-драйвер переходов ---------- */
 
@@ -253,27 +253,28 @@ export function DemoT6Screens() {
 }
 
 /* ============================================================
-   6.2 Shared element: обложка продолжает движение.
-   Реализация через framer-motion layoutId: одна и та же
-   обложка живёт в карточке и в шапке деталей, framer сам
-   измеряет позиции до/после рендера и доигрывает переход
-   (First — Last — Invert — Play).
+   6.2 Общий элемент: выбранная карточка становится экраном.
+   Геометрия карточки и обложки измеряется относительно
+   мини-экрана; в обратном направлении используются те же якоря.
    ============================================================ */
 
 const T6_SHARE_CARDS = [
   {
+    id: 'grid',
     title: 'Сетка и ритм',
     sub: 'Модульная система',
     color: '#ff3b00',
     lines: ['Восьмипиксельная сетка держит вертикальный ритм.', 'Отступы кодируют иерархию сильнее, чем размер шрифта.'],
   },
   {
+    id: 'color',
     title: 'Цвет и контраст',
     sub: 'Палитра темы',
     color: '#f4f1eb',
     lines: ['Контраст текста с фоном — не ниже 4.5:1.', 'Акцентный цвет один, поддерживающих — не больше двух.'],
   },
   {
+    id: 'type',
     title: 'Типографика',
     sub: 'Шкала размеров',
     color: '#8a8a82',
@@ -281,111 +282,191 @@ const T6_SHARE_CARDS = [
   },
 ] as const;
 
+type SharedArticle = (typeof T6_SHARE_CARDS)[number];
+type SharedArticlePhase = 'list' | 'opening' | 'detail' | 'closing';
+type ArticleRect = { x: number; y: number; w: number; h: number };
+
+function relativeRect(element: HTMLElement, origin: DOMRect): ArticleRect {
+  const box = element.getBoundingClientRect();
+  return { x: box.left - origin.left, y: box.top - origin.top, w: box.width, h: box.height };
+}
+
+function animateRect(element: HTMLElement, prefix: string, from: ArticleRect, to: ArticleRect, progress: number) {
+  for (const key of ['x', 'y', 'w', 'h'] as const) {
+    element.style.setProperty(`--${prefix}-${key}`, `${lerp(from[key], to[key], progress)}px`);
+  }
+}
+
 export function DemoT6SharedElement() {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [item, setItem] = useState<SharedArticle>(T6_SHARE_CARDS[0]);
+  const [phase, setPhase] = useState<SharedArticlePhase>('list');
   const [duration, setDuration] = useState(320);
   const reduced = usePrefersReducedMotion();
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const detailTitleRef = useRef<HTMLHeadingElement>(null);
+  const destinationCoverRef = useRef<HTMLSpanElement>(null);
+  const sourceRows = useRef(new Map<SharedArticle['id'], HTMLButtonElement>());
+  const progressRef = useRef(0);
+  const interactedRef = useRef(false);
+  const { run, stop } = useRafTransition();
+  const moving = phase === 'opening' || phase === 'closing';
 
-  const item = selected !== null ? T6_SHARE_CARDS[selected] : null;
+  useLayoutEffect(() => {
+    if (!interactedRef.current || moving) return;
+    const atDetail = phase === 'detail';
+    progressRef.current = atDetail ? 1 : 0;
+    const target = atDetail ? detailTitleRef.current : sourceRows.current.get(item.id);
+    target?.focus({ preventScroll: true });
+    if (target && document.activeElement !== target) {
+      // Retry after the browser has applied the new inert boundary.
+      const frame = requestAnimationFrame(() => {
+        if (document.activeElement === document.body || document.activeElement === viewportRef.current) {
+          target.focus({ preventScroll: true });
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [moving, phase, item.id]);
 
-  // Переход обложки и кроссфейд слоёв ведёт одна длительность
-  const sec = reduced ? 0 : duration / 1000;
-  const coverTransition = { type: 'tween' as const, duration: sec, ease: 'easeInOut' as const };
-  const layerTransition = { duration: sec * 0.8, ease: 'easeOut' as const };
+  useLayoutEffect(() => {
+    if (!moving) return;
+    const finalProgress = phase === 'opening' ? 1 : 0;
+    const finish = () => {
+      progressRef.current = finalProgress;
+      setPhase(finalProgress === 1 ? 'detail' : 'list');
+    };
+    const viewport = viewportRef.current;
+    const row = sourceRows.current.get(item.id);
+    const cover = row?.querySelector<HTMLElement>('.shared-article-cover');
+    const destinationCover = destinationCoverRef.current;
+    if (reduced || !viewport || !row || !cover || !destinationCover) {
+      finish();
+      return;
+    }
+
+    viewport.focus({ preventScroll: true });
+    // The target contents have their final layout before their panel is revealed.
+    // Read just once per layout change, not between animation frames.
+    const measure = () => {
+      const area = viewport.getBoundingClientRect();
+      viewport.style.setProperty('--article-view-width', `${area.width}px`);
+      return {
+        full: { x: 0, y: 0, w: area.width, h: area.height },
+        source: relativeRect(row, area),
+        coverFrom: relativeRect(cover, area),
+        coverTo: relativeRect(destinationCover, area),
+        radius: Number.parseFloat(getComputedStyle(row).borderTopLeftRadius) || 0,
+      };
+    };
+    let geometry = measure();
+
+    const apply = (time: number) => {
+      progressRef.current = time;
+      const progress = easeInOut(time);
+      animateRect(viewport, 'article', geometry.source, geometry.full, progress);
+      animateRect(viewport, 'cover', geometry.coverFrom, geometry.coverTo, progress);
+      viewport.style.setProperty('--article-radius', `${geometry.radius * (1 - progress)}px`);
+      viewport.style.setProperty('--article-surface-opacity', String(clamp01(progress / .16)));
+      viewport.style.setProperty('--article-content-opacity', String(clamp01((time - .2) / .8)));
+    };
+    const from = progressRef.current;
+    apply(from);
+    const resize = new ResizeObserver(() => {
+      geometry = measure();
+      apply(progressRef.current);
+    });
+    resize.observe(viewport);
+    resize.observe(row);
+    run(duration * Math.abs(finalProgress - from), p => apply(lerp(from, finalProgress, p)), finish, linear);
+    return () => { resize.disconnect(); stop(); };
+  }, [moving, phase, item.id, duration, reduced, run, stop]);
+
+  const open = (article: SharedArticle) => {
+    if (phase !== 'list') return;
+    interactedRef.current = true;
+    setItem(article);
+    setPhase(reduced ? 'detail' : 'opening');
+  };
+  const close = () => {
+    if (phase === 'detail' || phase === 'opening') setPhase(reduced ? 'list' : 'closing');
+  };
 
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
-        caption="Обложка продолжает движение"
+        caption="Карточка раскрывается в экран"
         tall
-        label="Shared element: перелёт обложки из карточки в шапку деталей"
-        hint="Shared element: одна и та же обложка измеряется до и после смены экрана и доигрывает переход в новую позицию (First — Last — Invert — Play)"
-        status={`Общий элемент · ${Math.round(sec * 1000)} мс · ease-in-out · обложка 46×46 → 52×52`}
+        label="Общий элемент: карточка статьи и экран деталей"
+        hint="Откройте любую статью. Её карточка станет экраном деталей, а «Назад» вернёт экран к той же строке."
+        status={reduced ? 'Без движения · 0 мс' : `Раскрытие · ${duration} мс · Ease In Out`}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0, width: '100%' }}>
           <div className="mini-screen is-wide">
-            <AnimatePresence initial={false}>
-              {selected === null && (
-                <motion.div
-                  key="list"
-                  className="t6-layer"
-                  exit={{ opacity: 0 }}
-                  transition={layerTransition}
-                >
-                  <div className="mini-screen-header">
-                    <span>Статьи</span>
-                  </div>
-                  <div className="mini-screen-body" style={{ gap: 12 }}>
-                    {T6_SHARE_CARDS.map((card, i) => (
-                      <button
-                        key={card.title}
-                        type="button"
-                        className="mini-item"
-                        style={{ display: 'flex', alignItems: 'center', gap: 10 }}
-                        onClick={() => setSelected(i)}
-                      >
-                        <motion.span
-                          layoutId={`t6-cover-${i}`}
-                          transition={coverTransition}
-                          style={{ width: 46, height: 46, borderRadius: 'var(--ui-tag)', background: card.color, flexShrink: 0 }}
-                        />
-                        <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                          <span style={{ fontWeight: 600 }}>{card.title}</span>
-                          <span style={{ fontSize: '0.68rem', color: 'var(--stage-muted)' }}>{card.sub}</span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-              {selected !== null && item && (
-                <motion.div
-                  key="detail"
-                  className="t6-layer"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={layerTransition}
-                >
-                  <div className="mini-screen-header" style={{ justifyContent: 'flex-start', gap: 10 }}>
-                    <motion.span
-                      layoutId={`t6-cover-${selected}`}
-                      transition={coverTransition}
-                      style={{ width: 52, height: 52, borderRadius: 'var(--ui-tag)', background: item.color, flexShrink: 0 }}
-                    />
-                    <span style={{ fontWeight: 700, lineHeight: 1.2 }}>{item.title}</span>
-                  </div>
-                  <div className="mini-screen-body" style={{ gap: 12 }}>
-                    <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>{item.lines[0]}</div>
-                    <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>{item.lines[1]}</div>
+            <div
+              ref={viewportRef}
+              className="shared-article-viewport"
+              data-phase={phase}
+              tabIndex={-1}
+              role="group"
+              aria-label="Статьи и экран деталей"
+              style={{ '--article-color': item.color } as CSSProperties}
+              onKeyDown={event => {
+                if (event.key === 'Escape' && (phase === 'opening' || phase === 'detail')) {
+                  event.preventDefault();
+                  close();
+                }
+              }}
+            >
+              <div className="t6-layer shared-article-list" inert={phase !== 'list'}>
+                <div className="mini-screen-header">Статьи</div>
+                <div className="mini-screen-body" style={{ gap: 12 }}>
+                  {T6_SHARE_CARDS.map(article => (
                     <button
+                      key={article.id}
+                      ref={node => {
+                        if (node) sourceRows.current.set(article.id, node);
+                        else sourceRows.current.delete(article.id);
+                      }}
+                      className="mini-item shared-article-source"
                       type="button"
-                      className="mini-item"
-                      style={{ width: 'auto', alignSelf: 'flex-start', padding: '7px 14px' }}
-                      onClick={() => setSelected(null)}
+                      data-article-id={article.id}
+                      style={{ '--article-color': article.color } as CSSProperties}
+                      onClick={() => open(article)}
                     >
-                      Назад
+                      <span className={`shared-article-cover${moving && article.id === item.id ? ' is-travelling' : ''}`} aria-hidden="true" />
+                      <span className="shared-article-description">
+                        <b>{article.title}</b><small>{article.sub}</small>
+                      </span>
                     </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="shared-article-panel"
+                data-article-id={item.id}
+                aria-hidden={phase !== 'detail'}
+                inert={phase !== 'detail'}
+              >
+                <div className="shared-article-panel-content">
+                  <div className="mini-screen-header shared-article-detail-header">
+                    <span ref={destinationCoverRef} className={`shared-article-cover${moving ? ' is-travelling' : ''}`} aria-hidden="true" />
+                    <h4 ref={detailTitleRef} className="shared-article-heading" tabIndex={-1}>{item.title}</h4>
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <div className="mini-screen-body" style={{ gap: 12 }}>
+                    {item.lines.map(line => <p className="shared-article-detail-copy" key={line}>{line}</p>)}
+                    <button type="button" className="mini-item" style={{ alignSelf: 'flex-start', width: 'auto' }} onClick={close}>Назад</button>
+                  </div>
+                </div>
+              </div>
+              <span className="shared-article-traveller" data-article-id={item.id} aria-hidden="true" />
+            </div>
           </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Param
-          label="Длительность полёта"
-          value={duration}
-          min={150}
-          max={1800}
-          step={10}
-          unit=" мс"
-          onChange={setDuration}
-        />
-        <span className="demo-note">
-          Нажмите на карточку — обложка перелетает в шапку деталей и увеличивается 46 → 52 px, остальной список уходит в fade. Кнопка «Назад» запускает обратный перелёт в свою ячейку списка.
-        </span>
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={moving} />
+        <p className="demo-note">Увеличьте длительность, чтобы проследить границу растущей карточки. Обложка меняет размер с 46 до 52 px и сохраняет цвет. Возврат повторяет тот же путь в обратном направлении.</p>
       </div>
     </DemoCard>
   );

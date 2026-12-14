@@ -71,3 +71,7 @@ The clean desktop and portrait plates are re-rendered from the same night-villag
 Фоны `santa-cabin-night-wide.webp` и `santa-cabin-night-tall.webp` отрендерены в Blender Cycles с OIDN. В гостиной и за окном использована модель елей из ночной деревни; текстура дуба и зимнее освещение взяты из Poly Haven (CC0). Текст открытки остаётся в HTML.
 
 Объекты `public/christmas/night-airlines/profile` отрендерены из той же сцены Blender Cycles строго сбоку, ортографической камерой без наклона. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.
+
+## Зацикленная обложка курса
+
+Оригинальная 3D-сцена PAIT Lab в Blender Cycles: керамический шар, мягкий студийный свет и непрерывная траектория в форме восьмёрки. Визуальный референс движения: [Infinity Interface 3D Animation](https://dribbble.com/shots/26875192-Infinity-Interface-3D-Animation), Tridimensi. Сторонние кадры и звук не используются. Исходная геометрия, освещение и движение в scripts/render-course-cover.py. Веб-ролики без звука, с WebP-кадром для режима уменьшенного движения.
