@@ -15,7 +15,11 @@ try {
   const cover=page.locator('.motion-cover'), video=cover.locator('video');
   await page.goto(base);
   await cover.scrollIntoViewIfNeeded();
+  assert.match(await cover.getAttribute('aria-label'), /«Анимация»/);
+  assert.match(await cover.locator('img').getAttribute('src'), /motion-loop\.webp\?v=neutral-wheel-animation$/);
   await page.waitForFunction(()=>document.querySelector('.motion-cover')?.dataset.motionCover==='playing');
+  for(const [index,ext] of ['webm','mp4'].entries())
+    assert.ok((await video.locator('source').nth(index).getAttribute('src')).endsWith('motion-loop.'+ext+'?v=neutral-wheel-animation'));
   const ready=await video.evaluate(v=>({muted:v.muted,loop:v.loop,inline:v.playsInline,duration:v.duration}));
   assert.ok(ready.muted&&ready.loop&&ready.inline&&ready.duration>=2&&ready.duration<=10);
   await video.evaluate(v=>{v.currentTime=v.duration-.20;});

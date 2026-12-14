@@ -14,7 +14,7 @@ export function CourseFacts() {
 }
 
 const editorial = import.meta.env.BASE_URL + 'editorial/';
-const cover = (ext: string) => editorial + 'motion-loop.' + ext + '?v=neutral-wheel';
+const cover = (ext: string) => editorial + 'motion-loop.' + ext + '?v=neutral-wheel-animation';
 const artwork = (id: string) => editorial + 'ember/' + id + '.webp';
 
 export function TopicArtwork({ type }: { type: string }) {
@@ -83,7 +83,7 @@ export function CourseArt() {
 
   return (
     <figure ref={panel} className="motion-cover" data-motion-cover={reduce ? 'still' : playing ? 'playing' : 'idle'}
-      aria-label="Объёмные кнопки «Учиться» движутся по кругу сверху вниз в свете прожекторов">
+      aria-label="Объёмные кнопки «Анимация» движутся по кругу сверху вниз в свете прожекторов">
       <img className="motion-cover-poster" src={cover('webp')} alt="" width={720} height={416} fetchPriority="high"/>
       {enabled && (
         <video ref={player} className="motion-cover-film" loop muted playsInline preload="metadata"

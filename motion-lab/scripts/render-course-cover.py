@@ -208,18 +208,6 @@ def webp(name, path):
                     '-c:v', 'libwebp', '-quality', '90', str(path)], check=True)
 
 
-def play(parent, z, k=1, m=cream):
-    a = [(-.38, .54), (-.38, -.54), (.56, 0)]
-    poly = []
-    for i, (x, y) in enumerate(a):
-        e, f = a[i-1], a[(i+1) % 3]
-        for j in range(10):
-            t = j / 9
-            poly.append(tuple(k * (v + .14 * ((1-t)**2 * (e[d] - v) + t*t * (f[d] - v)))
-                              for d, v in enumerate((x, y))))
-    prism(poly, (0, 0, z + .032), .055, m, .023, parent)
-
-
 def charcoal_212121():
     # IEC 61966-2-1 sRGB transfer, not a grayscale 0.13 in linear space.
     srgb = 33 / 255
@@ -327,12 +315,10 @@ def hero():
         root = group()
         keys.append(root)
         accent_surfaces.objects.link(brushed_plate(root, charcoal))
-        glyph = group((-1.44, 0, .147), root)
-        play(glyph, 0, .746, porcelain)
-        bpy.ops.object.text_add(location=(.53, 0, .15))
+        bpy.ops.object.text_add(location=(0, 0, .15))
         label = bpy.context.object
         label.parent = root
-        label.data.body = 'Учиться'
+        label.data.body = 'Анимация'
         label.data.font = font
         label.data.align_x = 'CENTER'
         label.data.align_y = 'CENTER'
@@ -344,7 +330,7 @@ def hero():
         label.data.resolution_u = 6
         label.data.materials.append(porcelain)
         bpy.context.view_layer.update()
-        k = 2.68 / label.dimensions.x
+        k = 3.55 / label.dimensions.x
         label.scale = (k, k, 1)
     # Render one physical pitch. The front keys have cos(a) > 0;
     # reducing a therefore decreases their world Z and sends them down.
