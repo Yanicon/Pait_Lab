@@ -57,14 +57,16 @@ python tools/christmas-art/validate.py public/christmas/art
 
 Карта освещения уменьшена до 512 × 256 с усреднением в линейном свете. Формат Radiance HDR и динамический диапазон сохранены.
 
-### Night village (web edition)
-The approved PAIT Lab Blender Cycles scene is baked into desktop and portrait plates, using the same orthographic world projection in the browser. Locomotive and wagon angle sprites are rendered from the actual Blender train. The live web route uses 450 paired rail samples extracted from the Blender scene. Textures and lighting are baked into the village, not fetched at runtime. The earlier lighter village stays available as a fallback if a night plate fails to load.
+### Ночная деревня
 
-- [Kenney Holiday Kit](https://kenney.nl/assets/holiday-kit), CC0 1.0: bench, sled, reindeer, snowmen and presents.
-- [Snow 02](https://polyhaven.com/a/snow_02) and [Snowy Forest Path 02](https://polyhaven.com/a/snowy_forest_path_02), Poly Haven, CC0 1.0: valley snow and HDR reflections. Village architecture, people, render, projection and train modeled for PAIT Lab.
+Широкая и портретная подложки карты отрендерены в Blender 5.3.1 / Cycles с Open Image Denoise. Используется та же ортографическая калибровка: четыре входа и 450 пар точек рельсов сохранены. Поезд в движении, Санта, дети, животные и ларьки отрисовываются отдельно в игровом слое, а не в фоне.
 
-The clean desktop and portrait plates are re-rendered from the same night-village Blender scene with the same camera calibration. Cycles uses 104 and 96 maximum samples respectively with Open Image Denoise on the beauty, albedo and normal passes. The live train, rails, destinations and world-to-screen coordinates are unchanged.
+- [Kenney Holiday Kit](https://kenney.nl/assets/holiday-kit), CC0: отдельные декоративные объекты исходной деревни (сани, подарки, снеговики, олени, лавочки).
+- [Snow 02](https://polyhaven.com/a/snow_02), CC0: цвет и карта нормалей снега.
+- [Oak Wood Planks](https://polyhaven.com/a/oak_wood_planks), CC0: фактура фасадов, наличников и шпал.
+- [Snowy Forest Path 02](https://polyhaven.com/a/snowy_forest_path_02), CC0: свет и отражения; HDRI не виден в кадре.
 
+Веб-атлас `public/christmas/night/festival-atlas.webp` содержит 40 кадров персонажей, животных, снеговика, ларьков и предметов, также отрендеренных в Cycles. Браузер загружает подготовленные файлы с сайта PAIT Lab. Трёхмерная карта предыдущей версии остаётся запасным вариантом при ошибке загрузки ночной подложки.
 
 ## Ночная гостиная Санты и Figma Airlines
 
@@ -72,6 +74,10 @@ The clean desktop and portrait plates are re-rendered from the same night-villag
 
 Объекты `public/christmas/night-airlines/profile` отрендерены из той же сцены Blender Cycles строго сбоку, ортографической камерой без наклона. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.
 
-## Зацикленная обложка курса
+## Обложка курса и превью тем
 
-Оригинальная 3D-сцена PAIT Lab в Blender Cycles: керамический шар, мягкий студийный свет и непрерывная траектория в форме восьмёрки. Визуальный референс движения: [Infinity Interface 3D Animation](https://dribbble.com/shots/26875192-Infinity-Interface-3D-Animation), Tridimensi. Сторонние кадры и звук не используются. Исходная геометрия, освещение и движение в scripts/render-course-cover.py. Веб-ролики без звука, с WebP-кадром для режима уменьшенного движения.
+«Ember»: оригинальная серия PAIT Lab, Blender 5.3.1, Cycles CPU и Open Image Denoise. Геометрия, освещение, материалы и анимация заданы в `scripts/render-course-cover.py`. Референс палитры и вертикального движения: [A futuristic 3D interface animation](https://dribbble.com/shots/27487679-A-futuristic-3D-interface-animation-created-entirely-in-Spline) студии Harddy Lab. Сторонние кадры и модели не используются.
+
+В `public/editorial/` находятся зацикленные видео без звука (MP4 и WebM, 720 × 416, 5 с, 24 кадра/с), статичный WebP для режима уменьшенного движения и набор `ember/` с шестью обложками тем. Для сборки сайта рендер не требуется.
+
+Кнопки «Учиться» идут сверху вниз по передней дуге колеса. Базовый цвет материала кнопок, задника и среды — #212121. Белый свет слева и отдельная подсветка фона нейтральны, оранжевый прожектор справа подсвечивает только поверхность кнопок. Рельеф и блики: [Blue Metal Plate, Poly Haven](https://polyhaven.com/a/blue_metal_plate) ([CC0](https://polyhaven.com/license)), [Roughness](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_rough_1k.jpg) и [Normal OpenGL](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg), 1K. Карта цвета не используется. Объёмная надпись: [Inter Bold](https://rsms.me/inter/), SIL Open Font License 1.1. Для повторного рендера переменная `PAIT_INTER_BOLD` задаёт путь к TTF с кириллицей.

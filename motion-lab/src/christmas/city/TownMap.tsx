@@ -4,6 +4,7 @@ import { GameButton } from '../kit';
 import type { Destination } from './model';
 import { nightFrame, nightProject, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
+import { festivalLayout, marketTarget, stalls, type Market } from './festivalLife';
 import './town-map.css';
 import './night-town.css';
 
@@ -24,11 +25,19 @@ export default function TownMap(props:Props){
 
 function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null);
-  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,paused:false});
+  const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
+  const [festivalReady,setFestivalReady]=useState(false);
+  const [notice,setNotice]=useState('');
+  useEffect(()=>{
+    if(!notice)return;
+    const timeout=setTimeout(()=>setNotice(''),2450);
+    return ()=>clearTimeout(timeout);
+  },[notice]);
+  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,shops,paused:false});
   const [frame,setFrame]=useState(()=>typeof window==='undefined'?nightFrame(960,600):nightFrame(window.innerWidth,window.innerHeight));
   const [loaded,setLoaded]=useState(''),[paused,setPaused]=useState(false);
   const [prefersReduced,setPrefersReduced]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused};
+  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused,shops};
   const held=reducedMotion||prefersReduced||paused;
   const earned=Math.min(120,Math.max(0,Number.isFinite(stars)?Math.floor(stars):0)),stage=nightStage(earned),next=milestones[stage];
   const names={
@@ -50,7 +59,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const held=()=>inputRef.current.paused||inputRef.current.reducedMotion;
     const queue=()=>{if(!raf&&c&&!closed&&inside&&!document.hidden)raf=requestAnimationFrame(tick);};
     const pauseAudio=()=>{if(audio?.state==='running')void audio.suspend().catch(()=>{});};
-    const paint=()=>{if(c)paintNight(c,f,assets,elapsed.current,inputRef.current.stars,held(),inputRef.current.lowGraphics);};
+    const paint=()=>{if(c)paintNight(c,f,assets,elapsed.current,inputRef.current.stars,held(),inputRef.current.lowGraphics,inputRef.current.shops);};
     function beep(){
       if(!inputRef.current.sound||!audio||audio.state!=='running')return;
       const bus=audio.createGain(),now=audio.currentTime;
@@ -101,10 +110,10 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     vis.observe(view);document.addEventListener('visibilitychange',visibility);preference.addEventListener('change',onRed);
     view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
     if(c){
-      for(const key of ['train','santa','reindeer','sleigh','elf','courier'] as const){
+      for(const key of ['train','festival','santa','reindeer','sleigh','elf','courier'] as const){
         const art=new Image();assets[key]=art;
-        art.onload=()=>{if(!closed){if(key==='train')view.dataset.trainArt='blender';paint();queue();}};
-        art.src=key==='train'?nightAsset('train-night.webp'):artAsset(key);
+        art.onload=()=>{if(!closed){if(key==='train')view.dataset.trainArt='blender';if(key==='festival')setFestivalReady(true);paint();queue();}};
+        art.src=key==='train'?nightAsset('train-night.webp'):key==='festival'?nightAsset('festival-atlas.webp'):artAsset(key);
       }
     }
     refresh.current=resync;size();
@@ -116,12 +125,13 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       refresh.current=()=>{};
     };
   },[]);
-  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound]);
+  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops]);
 
   function travel(id:Destination){
     const t=performance.now();if(t-lastTravel.current<325)return;
     lastTravel.current=t;onTravel(id);
   }
+  const fair=festivalLayout(frame);
   const compact=frame.h<305;
   return <section ref={town} className="winter-town winter-night" aria-label="Новогодний город"
     data-city-renderer="blender-plate" data-city-plaza="baked" data-city-landscape="night-village"
@@ -140,7 +150,8 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         const onUpperRow=i<2;
         const upperTrack=nightProject(frame,townLots.santa[0],townLots.santa[1],0)[1];
         const maxUpper=Math.max(16,frame.h-150);
-        const compactUpper=Math.max(8,Math.min(upperTrack,maxUpper));
+        const minUpper=festivalReady&&!fair.wide ? Math.min(72,maxUpper) : 8;
+        const compactUpper=Math.max(minUpper,Math.min(upperTrack,maxUpper));
         const y=compact
           ? onUpperRow?compactUpper:Math.max(compactUpper+39,Math.min(v,frame.h-107))
           : Math.min(Math.max(8,v),Math.max(18,frame.h-134));
@@ -154,6 +165,19 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         </button>;
       })}
     </nav>
+    {festivalReady && <div className="town-market" role="group" aria-label="Рождественская ярмарка">
+      {stalls.map(id => {
+        const name = id === 'cocoa' ? 'Какао' : 'Подарки';
+        const target = marketTarget(fair[id], fair.booth);
+        return <button key={id} type="button" className="market-stall" data-stall={id}
+          aria-label={'Ларёк «'+name+'»'} aria-pressed={shops[id]} style={target}
+          onClick={()=>{
+            setShops(previous=>({...previous,[id]:!previous[id]}));
+            setNotice(shops[id] ? 'Ларёк «'+name+'» закрыт' : id==='cocoa' ? 'Эльфы угощают ребят горячим какао' : 'Под ёлкой появились подарки');
+          }}/>;
+      })}
+      <span className="visually-hidden" role="status">{notice}</span>
+    </div>}
     <div className="town-progress-panel">
       <div className="town-status-content">
         <span className="town-progress-name">{periods[stage]}</span>

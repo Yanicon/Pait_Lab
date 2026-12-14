@@ -24,3 +24,29 @@
 @media (max-height:380px) {
   .winter-night .town-pin { --pin-width: min(146px, 39vw); }
 }
+
+/* Only the rendered storefront is interactive. No map markers or tooltips. */
+.winter-night .market-stall {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: block;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ui-control);
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .winter-night .market-stall:hover {
+    background: radial-gradient(ellipse at 50% 62%, #ffe1af2d, transparent 72%);
+    box-shadow: inset 0 0 0 1px #ffedc477;
+  }
+}
+.winter-night .market-stall:focus-visible {
+  outline: 2px solid #fff1c8;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px #1f2c46;
+}

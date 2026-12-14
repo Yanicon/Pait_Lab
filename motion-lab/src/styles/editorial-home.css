@@ -110,8 +110,7 @@
 .user-menu-item { min-height: var(--ui-control-min); }
 .profile-actions { justify-content: flex-end; flex-wrap: wrap; }
 
-/* Shared overview pair. Preserve the illustration's native composition: its
-   labels and timeline are part of the SVG and must never be cropped. */
+/* Left column: heading at the top and action at the bottom. Right column: cover. */
 .gate-main,
 .studio-main { flex: 1; min-width: 0; }
 .gate-main { display: grid; align-items: center; padding-block: var(--sp-5); }
@@ -119,7 +118,7 @@
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--sp-5);
   padding: calc(var(--ui-panel-pad) - 1px);
 }
@@ -132,11 +131,19 @@
 .hero-copy {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   min-width: 0;
   align-items: flex-start;
+  align-self: stretch;
+  justify-content: space-between;
 }
 .gate-card { width: 100%; }
+.hero-intro,
+.hero-action {display: grid;min-width: 0;gap: var(--sp-2);justify-items: start;}
+.hero-action .course-primary {margin: 0;}
+@media (max-width: 650px) {
+  .hero-action {width: 100%;justify-items: stretch;}
+}
 .course-facts { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
 .hero-title,
 .gate-title { text-wrap: balance; overflow-wrap: anywhere; }
@@ -308,5 +315,8 @@
   .profile-actions > button { width: 100%; }
 }
 
-.footer-resource-group { display: grid; gap: var(--sp-3); margin-block-start: var(--sp-5); }
+
+.program-heading-copy {display: grid;gap: var(--sp-1);}
+.footer-resource-group {display: grid;gap: var(--sp-3);margin-block-start: var(--sp-5);}
+/* Backward keyboard navigation must clear the fixed header and mobile syllabus bar. */
 .footer a.footer-link { scroll-margin-block-start: max(128px, var(--sp-9)); }

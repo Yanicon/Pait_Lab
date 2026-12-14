@@ -59,11 +59,13 @@ export function Gate() {
       <main className="shell-rail gate-main">
         <Card className="gate-panel" padding={0}>
           <div className="gate-card">
-            <CourseFacts />
-            <Heading level={1} type="display-2" weight="semibold" className="gate-title">Движение в интерфейсах</Heading>
-            <Text as="p" color="secondary" className="gate-lead">
-              Введите никнейм, чтобы начать или продолжить курс.
-            </Text>
+            <div className="hero-intro">
+              <CourseFacts />
+              <Heading level={1} type="display-2" weight="semibold" className="gate-title">Движение в интерфейсах</Heading>
+              <Text as="p" color="secondary" className="gate-lead">
+                От появления формы входа до переходов между разделами. Соберите весь путь в одном файле Figma.
+              </Text>
+            </div>
             <form className="gate-form" onSubmit={handleSubmit} noValidate>
               <Field
                 ref={inputRef}

@@ -25,12 +25,26 @@ async function auth(page, nick) {
 }
 async function verifyHero(page, selector) {
   const regions = await page.locator(selector).evaluate(node => {
-    const rects = [...node.children].slice(0, 3).map(e => e.getBoundingClientRect());
-    return { top: rects[0].bottom <= rects[1].top + .5, bottom: rects[1].bottom <= rects[2].top + .5,
-      fit: rects.every(r => r.left >= 0 && r.right <= innerWidth + 1), overflow: document.documentElement.scrollWidth - innerWidth };
+    const rect = (selector) => node.querySelector(selector).getBoundingClientRect();
+    const copy = rect('.hero-copy,.gate-card');
+    const intro = rect('.hero-intro');
+    const art = rect('.motion-cover');
+    const action = rect('.course-primary,.gate-btn');
+    const desktop = innerWidth > 740;
+    return {
+      placement: desktop ? copy.right < art.left : copy.bottom <= art.top + .5,
+      headerAtTop: Math.abs(intro.top - copy.top) <= 1,
+      actionAtBottom: Math.abs(action.bottom - copy.bottom) <= 1,
+      order: intro.bottom <= action.top && intro.right <= copy.right + 1,
+      ratio: art.width / art.height,
+      fit: [copy, art, action, intro].every(r => r.left >= 0 && r.right <= innerWidth + 1),
+      overflow: document.documentElement.scrollWidth - innerWidth,
+    };
   });
-  assert.ok(regions.top && regions.bottom && regions.fit && regions.overflow <= 1, JSON.stringify(regions));
+  assert.ok(regions.placement && regions.headerAtTop && regions.actionAtBottom && regions.order &&
+    Math.abs(regions.ratio - 720 / 416) < .02 && regions.fit && regions.overflow <= 1, JSON.stringify(regions));
 }
+
 try {
   const normal = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
@@ -59,12 +73,13 @@ try {
   if (shots) await normal.screenshot({ path: join(shots, 'home-1440.jpg'), type: 'jpeg', quality: 87 });
   assert.equal(await normal.locator('.lesson-row').count(), 30);
   if (!contentOnly) {
-  const pictures = await normal.locator('.lesson-artwork').evaluateAll(async images => {
-    return await Promise.all(images.map(async img => { img.loading = 'eager'; await img.decode(); return [img.currentSrc, img.naturalWidth]; }));
-  });
-  assert.equal(pictures.length, 30);
-  assert.equal(new Set(pictures.map(p => p[0])).size, 30);
-  assert.ok(pictures.every(p => p[1] > 80));
+    const pictures = await normal.locator('.topic-artwork-3d img').evaluateAll(async images => {
+      return await Promise.all(images.map(async img => { img.loading = 'eager'; await img.decode(); return [img.currentSrc, img.naturalWidth]; }));
+    });
+    assert.equal(pictures.length, 6);
+    assert.equal(new Set(pictures.map(p => p[0])).size, 6);
+    assert.ok(pictures.every(p => p[1] > 80));
+    assert.equal(await normal.locator('.lesson-row img').count(), 0);
   }
   assert.equal(await normal.locator('.footer-resource-group').count(), 4);
   const refs = await normal.getByRole('link', { name: /^Анимации в прототипе/ }).getAttribute('href');

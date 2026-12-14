@@ -13,7 +13,17 @@ export function CourseFacts() {
   );
 }
 
-const cover = (ext: string) => import.meta.env.BASE_URL + 'editorial/motion-loop.' + ext;
+const editorial = import.meta.env.BASE_URL + 'editorial/';
+const cover = (ext: string) => editorial + 'motion-loop.' + ext + '?v=neutral-wheel';
+const artwork = (id: string) => editorial + 'ember/' + id + '.webp';
+
+export function TopicArtwork({ type }: { type: string }) {
+  return (
+    <div className="topic-visual topic-artwork-3d" aria-hidden="true">
+      <img src={artwork(type)} alt="" width={720} height={320} loading="lazy" decoding="async" />
+    </div>
+  );
+}
 
 export function CourseArt() {
   const panel = useRef<HTMLElement>(null);
@@ -73,25 +83,25 @@ export function CourseArt() {
 
   return (
     <figure ref={panel} className="motion-cover" data-motion-cover={reduce ? 'still' : playing ? 'playing' : 'idle'}
-      aria-label="Бесшовная 3D-анимация: шар движется по траектории в форме восьмёрки">
+      aria-label="Объёмные кнопки «Учиться» движутся по кругу сверху вниз в свете прожекторов">
       <img className="motion-cover-poster" src={cover('webp')} alt="" width={720} height={416} fetchPriority="high"/>
       {enabled && (
-        <>
-          <video ref={player} className="motion-cover-film" loop muted playsInline preload="metadata"
-            poster={cover('webp')} aria-hidden="true"
-            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)}>
-            <source src={cover('webm')} type="video/webm"/>
-            <source src={cover('mp4')} type="video/mp4"/>
-          </video>
-          <button type="button" className="motion-cover-toggle"
-            aria-label={playing ? 'Остановить анимацию баннера' : 'Включить анимацию баннера'}
-            onClick={toggle}>
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {playing ? <path d="M7.5 5.5v9m5-9v9"/> : <path d="m8 5 7 5-7 5Z"/>}
-            </svg>
-          </button>
-        </>
+        <video ref={player} className="motion-cover-film" loop muted playsInline preload="metadata"
+          poster={cover('webp')} aria-hidden="true"
+          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setFailed(true)}>
+          <source src={cover('webm')} type="video/webm"/>
+          <source src={cover('mp4')} type="video/mp4"/>
+        </video>
+      )}
+      {enabled && (
+        <button type="button" className="motion-cover-toggle"
+          aria-label={playing ? 'Остановить анимацию баннера' : 'Включить анимацию баннера'}
+          onClick={toggle}>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {playing ? <path d="M7.5 5.5v9m5-9v9"/> : <path d="m8 5 7 5-7 5Z"/>}
+          </svg>
+        </button>
       )}
     </figure>
   );

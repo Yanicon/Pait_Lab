@@ -1,3 +1,4 @@
+import { paintFestival, type Market } from './festivalLife';
 import { initialPhase, rail } from './nightSceneData';
 import { type NightFrame, type XY, nightProject, worldPixel } from './nightProjection';
 
@@ -31,6 +32,7 @@ function glow(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,t
 }
 export type NightSprites={
   train?:HTMLImageElement;
+  festival?:HTMLImageElement;
   elf?:HTMLImageElement;
   courier?:HTMLImageElement;
   santa?:HTMLImageElement;
@@ -178,7 +180,7 @@ function flyby(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,s
     c.fillStyle='#ffebae';c.fillRect(sx-k*.018,sy-k*.078,k*.036,k*.13);
   }
 }
-export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean){
+export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market){
   c.clearRect(0,0,f.w,f.h);
   const k=worldPixel(f),stage=nightStage(stars);
   drawTrain(c,f,assets,t,still,low);
@@ -188,6 +190,7 @@ export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightS
   }
   haloTree(c,f,t,still,stage);
   villagers(c,f,assets,t,still);
+  if(artReady(assets.festival))paintFestival(c,f,assets.festival,t,shops,stage);
   const [wx,wy]=nightProject(f,-8.3,-1.9,.85);
   glow(c,wx,wy,k*.9,k*.71,'#ffc177',still?.14:.18+.08*Math.sin(t*3));
   if(!still){
