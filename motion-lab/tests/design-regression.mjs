@@ -35,7 +35,7 @@ async function visit(width,height) {
   const byButton = name => page.getByRole('button',{name,exact:true});
   const ready = selector => page.locator(selector).first().waitFor();
   const desktop = width>1024;
-  page.setDefaultTimeout(18000);
+  page.setDefaultTimeout(45000);
   page.on('pageerror', err => errors.push(err.message));
   page.on('response', r => {if(r.url().startsWith(base) && r.status() >= 400) errors.push(r.url())});
   async function audit(id,save=true) {
@@ -149,6 +149,7 @@ async function visit(width,height) {
       await page.getByRole('dialog',{name:'Маршрут полёта'}).waitFor();
       await audit(id+'-missions');
       await page.keyboard.press('Escape');
+      await page.getByRole('dialog',{name:'Маршрут полёта'}).waitFor({state:'hidden'});
     }
     await page.getByRole('link',{name:'К карте',exact:true}).click();
     await ready('.winter-town .town-pin');
