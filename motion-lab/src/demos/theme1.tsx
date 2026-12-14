@@ -9,28 +9,28 @@ import { useClock } from './useClock';
 import { DemoStage, PlaybackBar, Param, Segmented, StageChip, Ball } from './ui';
 import { clamp01, itemProgress, easeInOut, easeOut } from './motion';
 
-const STAGE_W = 720;
+
 
 /* ---------- 1.1 Motion — это изменение во времени ---------- */
 
 export function DemoT1Motion() {
-  const [duration, setDuration] = useState(700);
+  const [duration, setDuration] = useState(500);
   const [propsOn, setPropsOn] = useState({ pos: true, scale: true, opacity: true, color: true });
-  const clock = useClock(duration, { autoplay: true, loop: true });
+  const clock = useClock(duration * 2, { autoplay: true, loop: true });
 
   // Пинг-понг: 0..1..0
   const raw = clock.progress;
   const p = raw < 0.5 ? raw * 2 : 2 - raw * 2;
   const e = easeInOut(p);
 
-  const active = (v: boolean) => (v ? 1 : 0);
+
 
   return (
     <div className="demo-card">
       <DemoStage
         caption="Один объект · четыре свойства"
         tall
-        hint="Объект одновременно меняет позицию, масштаб, прозрачность и цвет. Выключайте чипы под сценой — и вы увидите, какой вклад каждое свойство вносит в общее движение."
+        hint="Отключайте свойства под сценой. Ползунок задаёт время движения в одну сторону."
         status={`t = ${(clock.t / 1000).toFixed(2)} с · прогресс ${(e * 100).toFixed(0)}%`}
       >
         <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center' }}>
@@ -158,7 +158,7 @@ export function DemoT1Keyframes() {
 
 export function DemoT1Duration() {
   const [delay, setDelay] = useState(0);
-  const duration = 3000; // общая шкала демо
+  const duration = delay + 900 + 700; // Общая пауза, самый длинный проход и время на сравнение
   const clock = useClock(duration, { autoplay: true, loop: true });
 
   const variants = [
@@ -172,10 +172,7 @@ export function DemoT1Duration() {
       <DemoStage caption="Одно движение · три длительности" tall hint="Обратите внимание на разный «вес» движения">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 26, width: 'min(560px, 86%)' }}>
           {variants.map((v) => {
-            // каждый цикл: движение 0.9 c после delay, затем пауза
-            const cycle = 900 + delay + 700;
-            const local = clock.t % cycle;
-            const p = itemProgress(local, delay, v.dur, easeOut);
+            const p = itemProgress(clock.t, delay, v.dur, easeOut);
             return (
               <div key={v.label} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{ flex: 1, position: 'relative', height: 46 }}>
@@ -192,16 +189,12 @@ export function DemoT1Duration() {
                   >
                     <Ball size={38} />
                   </div>
-                  <span className="stage-readout" style={{ position: 'absolute', right: 0, top: -20 }}>duration {v.label}</span>
+                  <span className="stage-readout" style={{ position: 'absolute', right: 0, top: -20 }}>{v.label}</span>
                 </div>
               </div>
             );
           })}
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between' }}>
-            {variants.map((v) => (
-              <span key={v.label} className="stage-readout">→ {v.dur} мс</span>
-            ))}
-          </div>
+
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -217,21 +210,21 @@ export function DemoT1Duration() {
 export function DemoT1Distance() {
   const [distance, setDistance] = useState(120);
   const [duration, setDuration] = useState(360);
-  const clock = useClock(900, { autoplay: false, loop: false });
+  const clock = useClock(duration, { autoplay: false, loop: false });
 
   const t = clock.t;
   const p = easeOut(clamp01(t / duration));
 
   return (
     <div className="demo-card">
-      <DemoStage caption="12 px против чрезмерного" tall hint="Сравните: короткий вход и «перелёт»">
-        <div style={{ display: 'flex', gap: 60, alignItems: 'flex-start', justifyContent: 'center', width: '100%' }}>
+      <DemoStage caption="Две дистанции за одно время" tall hint="Слева всегда 12 px. Измените путь справа и повторите появление.">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)' }}>
           {[
-            { label: '12 px — появляется на месте', dist: 12 },
-            { label: `${Math.round(distance)} px — настраиваемое`, dist: distance },
+            { label: '12 px', dist: 12 },
+            { label: `${Math.round(distance)} px`, dist: distance },
           ].map((c, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
-              <div style={{ position: 'relative', width: 190, height: 150 }}>
+              <div style={{ position: 'relative', width: '100%', height: 150, overflow: 'hidden' }}>
                 <div style={{ position: 'absolute', inset: 'auto 0 0', height: 1, background: 'rgba(255,255,255,0.2)' }} />
                 <div
                   className="stage-box"
@@ -243,7 +236,7 @@ export function DemoT1Distance() {
                     opacity: 0.15 + p * 0.85,
                   }}
                 >
-                  <div className="stage-card" style={{ width: 170, height: 92, display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>
+                  <div className="stage-card" style={{ width: 'min(170px, 96%)', height: 92, display: 'flex', flexDirection: 'column', gap: 8, justifyContent: 'center' }}>
                     <span style={{ width: '70%', height: 8, borderRadius: 4, background: 'rgba(41,151,255,0.6)' }} />
                     <span style={{ width: '52%', height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.25)' }} />
                     <span style={{ width: '62%', height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.25)' }} />
@@ -263,7 +256,7 @@ export function DemoT1Distance() {
           {(t / 1000).toFixed(2)} с
         </span>
         <Param label="Дистанция правой карточки" value={distance} min={40} max={240} step={4} onChange={(v) => { setDistance(v); clock.replay(); }} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Длительность" value={duration} min={150} max={1500} step={20} onChange={(v) => { setDuration(v); clock.replay(); }} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность" value={duration} min={150} max={1500} step={10} onChange={(v) => { setDuration(v); clock.replay(); }} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </div>
   );
@@ -274,8 +267,8 @@ export function DemoT1Distance() {
 export function DemoT1Combine() {
   const [mode, setMode] = useState<'balanced' | 'overdone'>('balanced');
   const [propsOn, setPropsOn] = useState({ pos: true, opacity: true, scale: true });
-  const [duration, setDuration] = useState(600);
-  const clock = useClock(duration, { autoplay: true, loop: true });
+  const [duration, setDuration] = useState(420);
+  const clock = useClock(duration * 2, { autoplay: true, loop: true });
 
   const raw = clock.progress;
   const ping = raw < 0.5 ? raw * 2 : 2 - raw * 2; // появление → исчезновение
@@ -283,21 +276,21 @@ export function DemoT1Combine() {
   const isOver = mode === 'overdone';
 
   const dist = propsOn.pos ? (isOver ? 90 : 16) * (1 - e) : 0;
-  const scale = propsOn.scale ? (isOver ? 0.7 : 0.96) + (isOver ? 0.5 : 0.04) * e : 1;
+  const scale = propsOn.scale ? (isOver ? 0.7 : 0.96) + (isOver ? 0.3 : 0.04) * e : 1;
   const opacity = propsOn.opacity ? e : 1;
   const rotate = isOver ? (1 - e) * 14 : 0;
 
   return (
     <div className="demo-card">
-      <DemoStage caption={isOver ? 'Перебор: всё сразу и сильно' : 'Доминанта + поддержка'} tall hint={isOver ? 'Вращение + раздувание + перелёт + 900 мс' : 'Позиция ведёт, opacity и scale поддерживают'}>
+      <DemoStage caption={isOver ? 'Перебор: всё сразу и сильно' : 'Доминанта + поддержка'} tall hint={isOver ? 'Поворот, сильное увеличение и длинный путь' : 'Ползунок задаёт длительность входа. На выход уходит столько же времени.'}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
           <div
             className="stage-box"
             style={{
               transform: `translateY(${dist}px) scale(${scale}) rotate(${rotate}deg)`,
               opacity,
-              width: 280,
-              borderRadius: 18,
+              width: 'min(280px, 90%)',
+              borderRadius: 0,
               background: 'linear-gradient(150deg, rgba(41,151,255,0.28), rgba(29,109,233,0.14))',
               border: '1px solid rgba(41,151,255,0.5)',
               padding: '20px 22px',
@@ -322,8 +315,8 @@ export function DemoT1Combine() {
           onChange={setMode}
         />
         <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
-        <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Opacity</StageChip>
-        <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Scale</StageChip>
+        <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
+        <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
         <Param label="Длительность" value={duration} min={300} max={1800} step={20} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </div>

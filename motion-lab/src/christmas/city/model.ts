@@ -208,7 +208,7 @@ function pad(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,s:number){
   box(c,m,x,z,.025,s*.79,s*.56,.045,RGB.frost);
   for(let i=-1;i<=1;i++)box(c,m,x+s*.16*i,z,.079,s*.078,s*.037,.025,RGB.snow);
 }
-export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:boolean) {
+export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:boolean,plaza3d=false) {
   const [ww,hh]=[m.w,m.h];
   const grad=c.createLinearGradient(0,0,0,hh);
   grad.addColorStop(0,'#92b3c2');grad.addColorStop(.42,'#c8dce2');grad.addColorStop(1,'#e8ebdf');
@@ -283,7 +283,7 @@ export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:b
     const a=.27+i*2.4,r=i%3===0?2.12:2.73,x=Math.cos(a)*r,z=Math.sin(a)*r;
     place(x,z,()=>parcel(c,m,x,z,.27+(i%4)*.078,[RGB.red,RGB.sage,RGB.blue,RGB.brass][i%4]));
   }
-  place(0,0,()=>pine(c,m,0,0,5.25,decorate));
+  if(!plaza3d)place(0,0,()=>pine(c,m,0,0,5.25,decorate));
   buildings.sort((l,r)=>l.x+l.z-r.x-r.z).forEach(b=>b.draw());
 }
 export type Assets=Record<string,HTMLImageElement>;

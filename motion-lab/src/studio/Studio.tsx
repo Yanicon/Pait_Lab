@@ -16,7 +16,7 @@ import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { BrandLockup } from './Brand';
-import { GAMES_URL, useGamesRoute } from '../games/winterRoutes';
+import { COURSE_URL, GAMES_URL, useAppHash, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
@@ -77,11 +77,12 @@ const SHOWCASE_LINKS = [
 export function Studio() {
   const { user, signOut, rename } = useAuth();
   const { progress } = useProgress();
-  const { toast } = useToast();
+  const { toast,clear } = useToast();
   const reduceMotion = useReducedMotion();
 
-  /** Какой урок открыт (null — страница программы) */
-  const [openLessonId, setOpenLessonId] = useState<string | null>(null);
+  const hash = useAppHash();
+  const openLessonId = /^#\/lesson\/([a-z0-9-]+)\/?$/.exec(hash)?.[1];
+  const courseHref = (id: string) => '#/lesson/' + id;
   const [menuOpen, setMenuOpen] = useState(false); // выпадающее меню пользователя
   const [renameOpen, setRenameOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false); // мобильная шторка с программой
@@ -97,6 +98,7 @@ export function Studio() {
   const inGames = gamesRoute !== null;
   useLayoutEffect(() => {
     if (inGames) {
+      clear();
       setMenuOpen(false);
       setDrawerOpen(false);
       setRenameOpen(false);
@@ -105,21 +107,32 @@ export function Studio() {
       gamesLinkRef.current?.focus({ preventScroll: true });
     }
     wasInGames.current = inGames;
-  }, [inGames]);
+  }, [inGames,clear]);
 
   const lesson = openLessonId ? getLesson(openLessonId) : undefined;
+  useEffect(()=>{if(!inGames)document.title=lesson?lesson.title+' · PAIT Lab':'PAIT Lab — анимация в интерфейсах';},[inGames,lesson]);
+  useLayoutEffect(() => {
+    if (!inGames) {
+      setDrawerOpen(false);
+      window.scrollTo({ top: 0, left: 0, behavior:'instant' });
+      if (!lesson && hash.startsWith('#/lesson/')) {
+        history.replaceState(null,'',COURSE_URL);
+        window.dispatchEvent(new Event('hashchange'));
+      }
+    }
+  }, [hash, inGames, lesson]);
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
   const view = reduceMotion ? viewVariantsReduced : viewVariants;
 
   const openLesson = (id: string) => {
-    setOpenLessonId(id);
+    if (window.location.hash !== courseHref(id)) window.location.hash = courseHref(id);
     setDrawerOpen(false);
     window.scrollTo({ top: 0 });
   };
 
   const backToCourse = () => {
     if (lesson) pendingCourseFocus.current = true;
-    setOpenLessonId(null);
+    if (window.location.hash) window.location.hash = COURSE_URL;
     setDrawerOpen(false);
     window.scrollTo({ top: 0 });
   };
@@ -130,16 +143,28 @@ export function Studio() {
     pendingCourseFocus.current = false;
   };
 
-  // Закрывать меню пользователя по клику вне и по Escape
+  // Клавиатурная навигация и возврат фокуса меню профиля.
   useEffect(() => {
     if (!menuOpen) return;
+    const trigger = userMenuRef.current?.querySelector<HTMLButtonElement>('.user-chip');
+    const items = Array.from(userMenuRef.current?.querySelectorAll<HTMLButtonElement>('[role=menuitem]') ?? []);
+    items[0]?.focus({ preventScroll:true });
     const onDown = (e: MouseEvent) => {
       if (!userMenuRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false);
-        userMenuRef.current?.querySelector<HTMLButtonElement>('.user-chip')?.focus();
+        trigger?.focus();
+      } else if (['ArrowDown','ArrowUp','Home','End'].includes(e.key) && items.length) {
+        e.preventDefault();
+        const current = items.indexOf(document.activeElement as HTMLButtonElement);
+        const index = e.key==='Home'?0:e.key==='End'?items.length-1:
+          (current + (e.key==='ArrowDown'?1:-1) + items.length) % items.length;
+        items[index]?.focus();
+      } else if (e.key==='Tab') {
+        setMenuOpen(false);
+        trigger?.focus();
       }
     };
     document.addEventListener('mousedown', onDown);
@@ -182,7 +207,7 @@ export function Studio() {
     try {
       rename(nickname);
       setRenameOpen(false);
-      toast('Никнейм обновлён', 'success');
+      toast('Открыт профиль: ' + nickname.trim(), 'success');
     } catch (err) {
       setNicknameError(err instanceof Error ? err.message : 'Не удалось сохранить');
     }
@@ -243,10 +268,12 @@ export function Studio() {
               <motion.button
                 type="button"
                 className="user-chip"
+                id="course-profile-trigger"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label={user?.name ? 'Профиль: ' + user.name : 'Профиль'}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
+                onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setMenuOpen(true);}}}
                 whileTap={reduceMotion ? undefined : hoverPress}
                 transition={springSoft}
               >
@@ -260,26 +287,29 @@ export function Studio() {
                   <motion.div
                     className="user-menu"
                     role="menu"
+                    aria-labelledby="course-profile-trigger"
                     initial={{ opacity: 0, y: -6, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={springSoft}
                   >
-                    <p className="user-menu-name micro muted">{user?.name}</p>
+                    <p className="user-menu-name micro muted" aria-hidden="true">{user?.name}</p>
                     <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       className="user-menu-item"
                       onClick={() => {
                         setMenuOpen(false);
                         setRenameOpen(true);
                       }}
                     >
-                      Сменить никнейм
+                      Сменить профиль
                     </button>
                     <button
                       type="button"
                       role="menuitem"
+                      tabIndex={-1}
                       className="user-menu-item is-danger"
                       onClick={() => {
                         setMenuOpen(false);
@@ -396,12 +426,13 @@ export function Studio() {
       </footer>
 
       {/* Смена никнейма */}
-      <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Сменить никнейм">
+      <Modal open={renameOpen} onClose={() => setRenameOpen(false)} title="Сменить профиль">
+        <form onSubmit={event=>{event.preventDefault();submitRename();}}>
         <Field
-          label="Новый никнейм"
+          label="Никнейм профиля"
           value={nickname}
           error={nicknameError}
-          hint="Прогресс привязан к никнейму: у нового имени прогресс начнётся заново"
+          hint="У каждого ника свой прогресс в этом браузере. Чтобы вернуться к прежнему прогрессу, введите прежний ник."
           maxLength={24}
           autoFocus
           onChange={(e) => {
@@ -411,8 +442,9 @@ export function Studio() {
         />
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <Button variant="ghost" onClick={() => setRenameOpen(false)}>Отмена</Button>
-          <Button onClick={submitRename}>Сохранить</Button>
+          <Button type="submit">Открыть профиль</Button>
         </div>
+        </form>
       </Modal>
     </div>
   );

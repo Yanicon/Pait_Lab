@@ -62,20 +62,20 @@ export const DemoT4Morph: FC = () => {
     <div className="demo-card">
       <DemoStage
         caption="Морфинг menu → close"
-        hint="Три линии остаются тем же объектом — меняется только transform"
+        hint="Крайние линии поворачиваются, средняя исчезает."
         label="Демонстрация морфинга иконки меню в крестик"
         status={`${open ? 'close' : 'menu'} · ${duration} мс · ${easing}${reduced ? ' · reduced motion' : ''}`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
             type="button"
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => { if (playTimer.current !== null) window.clearTimeout(playTimer.current); setOpen((o) => !o); }}
             aria-expanded={open}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             style={{
               width: 68,
               height: 68,
-              borderRadius: 18,
+              borderRadius: 0,
               border: '1px solid var(--stage-border)',
               background: 'var(--stage-surface)',
               color: 'var(--stage-text)',
@@ -126,8 +126,8 @@ export const DemoT4Morph: FC = () => {
           ariaLabel="Кривая перехода"
           options={[
             { value: 'ease', label: 'Ease' },
-            { value: 'ease-out', label: 'Ease-out' },
-            { value: 'spring', label: 'Spring' },
+            { value: 'ease-out', label: 'Ease Out' },
+            { value: 'spring', label: 'Ease Out Back' },
           ]}
           value={easing}
           onChange={setEasing}
@@ -166,7 +166,7 @@ export const DemoT4Stroke: FC = () => {
   const pCheck = easeInOut(clamp01((clock.t - segStart) / Math.max(1, duration - segStart)));
   const lenC = lengths?.circle ?? 0;
   const lenK = lengths?.check ?? 0;
-  const offset = (len: number, p: number, dir: StrokeDir): number => (dir === 'start' ? (1 - p) * len : -p * len);
+  const offset = (len: number, p: number, dir: StrokeDir): number => (dir === 'start' ? (1 - p) * len : -(1 - p) * len);
 
   const renderRow = (dir: StrokeDir, label: string, withRefs: boolean) => {
     const offC = offset(lenC, pCircle, dir);
@@ -178,7 +178,7 @@ export const DemoT4Stroke: FC = () => {
           display: 'flex',
           alignItems: 'center',
           gap: 20,
-          opacity: focused ? 1 : 0.4,
+          opacity: focused ? 1 : 0.85,
           transition: 'opacity 260ms ease',
         }}
       >
@@ -219,7 +219,7 @@ export const DemoT4Stroke: FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--stage-text)' }}>{label}</span>
           <span className="stage-readout">
-            offset круг {offC.toFixed(1)} · галочка {offK.toFixed(1)} px
+            Смещение: круг {offC.toFixed(1)} · галочка {offK.toFixed(1)}
           </span>
         </div>
       </div>
@@ -230,7 +230,7 @@ export const DemoT4Stroke: FC = () => {
     <div className="demo-card">
       <DemoStage
         caption="Прорисовка контура · stroke-dashoffset"
-        hint="Скраббер двигает прорисовку: анимация — чистая функция времени"
+        hint="Передвиньте маркер времени, чтобы сравнить направление штрихов."
         label="Демонстрация прорисовки SVG-иконки штрихом"
       >
         <div
@@ -278,7 +278,7 @@ export const DemoT4Stroke: FC = () => {
 const HEART_D =
   'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
 const BOOKMARK_D = 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z';
-const backEase = easeOutBack(1.7);
+
 const SPARK_COUNT = 8;
 
 type HeartVariant = 'heart' | 'bookmark';
@@ -295,7 +295,7 @@ export const DemoT4Heart: FC = () => {
   const variantColor = variant === 'heart' ? '#ff5c7a' : '#ffc757';
 
   // Пульс: подъём к пику на первых 42% длительности (easeOutBack), затем спад к 1
-  const shape = (p: number): number => (p < 0.42 ? backEase(p / 0.42) : 1 - easeInOut(clamp01((p - 0.42) / 0.58)));
+  const shape = (p: number): number => (p < 0.42 ? easeOut(p / 0.42) : 1 - easeInOut(clamp01((p - 0.42) / 0.58)));
   const scale = liked ? 1 + (pulse - 1) * shape(burst.progress) : 1;
 
   const handleLike = () => {
@@ -313,8 +313,8 @@ export const DemoT4Heart: FC = () => {
   return (
     <div className="demo-card">
       <DemoStage
-        caption="Иконка как feedback"
-        hint={liked ? 'Пульс, искры и счётчик — эмоция факта «отмечено»' : 'Нажмите иконку: контур наполнится цветом'}
+        caption="Состояние иконки"
+        hint={liked ? 'Снимите отметку и сравните обратный переход.' : 'Нажмите иконку: контур наполнится цветом'}
         label="Демонстрация иконки как эмоционального отклика"
       >
         <div
@@ -332,7 +332,7 @@ export const DemoT4Heart: FC = () => {
             {sparksOn &&
               liked &&
               Array.from({ length: SPARK_COUNT }, (_, i) => {
-                const p = itemProgress(burst.t, i * 26, Math.max(240, burstMs * 0.6), easeOut);
+                const p = itemProgress(burst.t, i * 26, Math.min(burstMs - i * 26, burstMs * 0.6), easeOut);
                 if (p <= 0.02 || p >= 1) return null;
                 const angle = ((i * 45 + 10) * Math.PI) / 180;
                 const dist = 13 + p * 27;
@@ -466,8 +466,8 @@ export const DemoT4OutlineFilled: FC = () => {
     mode === 'jump'
       ? 'Подмена без перехода: глаз видит два разных объекта'
       : mode === 'sync'
-        ? 'Заливка и масштаб едут на одной длительности'
-        : `Заливка пришла за ${d} мс, форма ещё едет ${driftMs} мс`;
+        ? 'Заливка и масштаб меняются одновременно.'
+        : `Заливка: ${d} мс. Масштаб: ${driftMs} мс.`;
 
   return (
     <div className="demo-card">
@@ -541,7 +541,7 @@ export const DemoT4OutlineFilled: FC = () => {
           onChange={setMode}
         />
         <Param
-          label="Длительность (не влияет на «Скачок» по замыслу)"
+          label="Длительность без скачка"
           value={duration}
           min={150}
           max={1400}
@@ -688,14 +688,14 @@ export const DemoT4System: FC = () => {
           onChange={changeMode}
         />
         <Param
-          label="Базовая длительность (режим A)"
+          label="Длительность в едином наборе"
           value={base}
           min={150}
           max={900}
           step={10}
           onChange={setBase}
           format={(v) => `${Math.round(v)} мс`}
-          style={{ opacity: mode === 'chaos' ? 0.4 : 1, transition: 'opacity 200ms ease' }}
+          disabled={mode === 'chaos'}
         />
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GAMES_URL } from '../../games/winterRoutes';
 import type { ChristmasGameProps } from '../contract';
 import { GameArt, GameButton, Meter, Stars } from '../kit';
@@ -58,7 +58,8 @@ export default function Airlines(props:ChristmasGameProps) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const scene=useRef<HTMLDivElement>(null);
   const volumeCanvas=useRef<HTMLCanvasElement>(null);
-  const panelTitle=useRef<HTMLHeadingElement>(null);
+  const panelTitle=useRef<HTMLHeadingElement>(null), pane=useRef<HTMLDialogElement>(null);
+  const opener=useRef<string|null>(null);
 
   const state=useRef<State>(newState());
   const preview=useRef(makeTrack(1));
@@ -82,9 +83,17 @@ export default function Airlines(props:ChristmasGameProps) {
   }
   function openPanel(id:typeof panel,start=0) {
     setPage(start);setPanel(id);setFeedback('');
-    if(id)requestAnimationFrame(()=>panelTitle.current?.focus({preventScroll:true}));
-    else requestAnimationFrame(()=>scene.current?.focus({preventScroll:true}));
+    if(!id)requestAnimationFrame(()=>{
+      const previous=opener.current;
+      const button=previous&&scene.current?.parentElement?.querySelector<HTMLButtonElement>('[data-flight-opener="'+previous+'"]');
+      (button||scene.current)?.focus({preventScroll:true});opener.current=null;
+    });
   }
+  useLayoutEffect(()=>{
+    const dialog=pane.current;if(!dialog||!panel)return;
+    if(!dialog.open)dialog.showModal();
+    panelTitle.current?.focus({preventScroll:true});
+  },[panel]);
   function toggle() {
     const s=state.current;
     if(s.phase==='finished'||modal.current)return;
@@ -120,7 +129,7 @@ export default function Airlines(props:ChristmasGameProps) {
     const key=(e:KeyboardEvent)=>{
       if(e.defaultPrevented||e.repeat||live.current.paused)return;
       if(e.key==='Escape'){
-        if(panelRef.current){e.preventDefault();openPanel(null);return;}
+        if(panelRef.current)return;
         const s=state.current;if(s.phase!=='finished'){e.preventDefault();toggle();}return;
       }
       if(modal.current||panelRef.current)return;
@@ -245,8 +254,8 @@ export default function Airlines(props:ChristmasGameProps) {
   const count=panel==='shop'?UPGRADE.length:panel==='help'?RULES.length:panel==='missions'?MISSIONS.length:panel==='hangar'?3+BIOMES.length:resultPages;
   const menuName={shop:'Мастерская',help:'Как играть',missions:'Маршрут полёта',hangar:'Ангар',result:ended?.run.release?'Макет в релизе':'Полёт завершён'};
   const compact=s.phase==='airborne'||s.phase==='bounce'||s.phase==='slide';
-  const togglePanel=(id:typeof panel,start=0)=>{props.sound('select');openPanel(panel===id?null:id,start);};
-  return <section className="ai-game" data-phase={s.phase} data-mode={s.endless?'endless':'campaign'} data-panel={panel??'none'} aria-label="Figma Airlines">
+  const togglePanel=(id:typeof panel,start=0)=>{opener.current=id;props.sound('select');openPanel(panel===id?null:id,start);};
+  return <section className="ai-game" data-phase={s.phase} data-mode={s.endless?'endless':'campaign'} data-panel={panel??'none'}>
     <div ref={scene} tabIndex={0} role="group" aria-keyshortcuts="Space Escape"
       aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" onClick={e=>{if(e.target===canvas.current)action();}} className="ai-stage">
       <canvas className="ai-canvas" aria-hidden="true" ref={canvas}/>
@@ -255,10 +264,10 @@ export default function Airlines(props:ChristmasGameProps) {
     {!panel&&<header className="ai-head">
       <div className="ai-label"><span>{s.endless?'БЕСКОНЕЧНЫЙ РЕЖИМ':'КАМПАНИЯ'}</span><strong>Рейс {String(version).padStart(2,'0')}</strong></div>
       <nav className="ai-tools" aria-label="Лётное меню">
-        <GameButton aria-label="Открыть ангар" disabled={!between} onClick={()=>togglePanel('hangar')}>Ангар</GameButton>
-        <GameButton aria-label="Открыть миссии" onClick={()=>togglePanel('missions',Math.max(0,next<0?9:next))}>Миссии</GameButton>
-        <GameButton aria-label="Открыть мастерскую" disabled={!between} onClick={()=>togglePanel('shop')}>Мастерская <span className="ai-wallet">{n(p.coins)}</span></GameButton>
-        <GameButton className="ai-help" aria-label="Как играть" onClick={()=>togglePanel('help')}>?</GameButton>
+        <GameButton aria-label="Открыть ангар" data-flight-opener="hangar" disabled={!between} onClick={()=>togglePanel('hangar')}>Ангар</GameButton>
+        <GameButton aria-label="Открыть миссии" data-flight-opener="missions" onClick={()=>togglePanel('missions',Math.max(0,next<0?9:next))}>Миссии</GameButton>
+        <GameButton aria-label="Открыть мастерскую" data-flight-opener="shop" disabled={!between} onClick={()=>togglePanel('shop')}>Мастерская <span className="ai-wallet">{n(p.coins)}</span></GameButton>
+        <GameButton className="ai-help" aria-label="Как играть" data-flight-opener="help" onClick={()=>togglePanel('help')}>?</GameButton>
       </nav>
     </header>}
     {!panel&&<div className="ai-hud" aria-label="Показатели полёта">
@@ -290,7 +299,7 @@ export default function Airlines(props:ChristmasGameProps) {
         <GameButton aria-label="Пауза" onClick={toggle} disabled={s.phase==='finished'||props.paused}><span aria-hidden="true">Ⅱ</span> <kbd>Esc</kbd></GameButton>
       </div>
     </footer>}
-    {panel&&<section className="ai-overlay" aria-label={panel==='shop'?'Мастерская улучшений':menuName[panel]}>
+    {panel&&<dialog ref={pane} className="ai-overlay" aria-label={panel==='shop'?'Мастерская улучшений':menuName[panel]} onCancel={e=>{e.preventDefault();openPanel(null);}}>
       <div className="ai-sheet">
         <header><div><p className="ai-eyebrow">FIGMA AIRLINES / {panel==='result'&&ended?.newRecord?'НОВЫЙ РЕКОРД':'ПОЛЁТ ДО PRODUCTION'}</p><h2 ref={panelTitle} tabIndex={-1}>{menuName[panel]}</h2></div>
           <GameButton aria-label={panel==='shop'?'Закрыть мастерскую':'Закрыть '+menuName[panel].toLowerCase()} onClick={()=>openPanel(null)}>×</GameButton></header>
@@ -329,6 +338,6 @@ export default function Airlines(props:ChristmasGameProps) {
           <span aria-live="polite">{String(page+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>
           <GameButton aria-label="Следующая страница" disabled={page>=count-1} onClick={()=>setPage(v=>Math.min(count-1,v+1))}>→</GameButton></nav>
       </div>
-    </section>}
+    </dialog>}
   </section>;
 }

@@ -6,9 +6,9 @@
    ============================================================ */
 
 import { useMemo, useState } from 'react';
-import { useClock, usePrefersReducedMotion } from './useClock';
+import { useClock } from './useClock';
 import { DemoStage, PlaybackBar, Param } from './ui';
-import { type CurvePreset, type EasingFn, getPreset, easeOutBack, sec } from './motion';
+import { type CurvePreset, type EasingFn, getPreset, easeOutBack, backPreset } from './motion';
 
 /* ---------- Геометрия графика ---------- */
 
@@ -99,7 +99,7 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
         strokeWidth="1.2"
         strokeDasharray="6 5"
       />
-      <text x={GRAPH_W - PAD.right} y={yAt(1) - 7} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.55)">
+      <text x={GRAPH_W - PAD.right} y={yAt(1) - 7} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
         цель · 100%
       </text>
       {/* оси */}
@@ -122,17 +122,17 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
       <circle className="curve-marker" cx={mx} cy={my} r={6} />
       {/* подписи значений */}
       {[0, 0.5, 1].map((v) => (
-        <text key={`xl${v}`} x={xAt(v)} y={axisY + 16} textAnchor="middle" fontSize={11} fill="rgba(244,241,235,0.5)">
+        <text key={`xl${v}`} x={xAt(v)} y={axisY + 16} textAnchor="middle" fontSize={11} fill="rgba(244,241,235,0.78)">
           {v === 0 ? '0' : v === 1 ? '1' : '0.5'}
         </text>
       ))}
       {yLabels.map((v) => (
-        <text key={`yl${v}`} x={PAD.left - 9} y={yAt(v) + 4} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.5)">
+        <text key={`yl${v}`} x={PAD.left - 9} y={yAt(v) + 4} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
           {v}
         </text>
       ))}
       {/* названия осей */}
-      <text x={(PAD.left + GRAPH_W - PAD.right) / 2} y={GRAPH_H - 7} textAnchor="middle" fontSize={11.5} fill="rgba(244,241,235,0.62)">
+      <text x={(PAD.left + GRAPH_W - PAD.right) / 2} y={GRAPH_H - 7} textAnchor="middle" fontSize={11.5} fill="rgba(244,241,235,0.85)">
         Время
       </text>
       <text
@@ -141,7 +141,7 @@ function CurveGraph({ preset, time, ghostFn }: CurveGraphProps) {
         y={PAD.top + INNER_H / 2}
         textAnchor="middle"
         fontSize={11.5}
-        fill="rgba(244,241,235,0.62)"
+        fill="rgba(244,241,235,0.85)"
       >
         Прогресс
       </text>
@@ -170,16 +170,16 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
   const [duration, setDuration] = useState(defaultDuration);
   const [overshoot, setOvershoot] = useState(1.7);
   const clock = useClock(duration, { autoplay: true, loop: true });
-  const reduced = usePrefersReducedMotion();
-
-  const preset = getPreset(defaultPresetId);
+  const preset = useMemo(
+    () => springCompare ? backPreset(overshoot) : getPreset(defaultPresetId),
+    [springCompare, overshoot, defaultPresetId]
+  );
   const eased = preset.fn(clock.progress);
 
-  // При reduced motion чрезмерный вариант гасится до умеренного —
-  // движение остаётся без излишеств.
+  // The comparison is a static path, not another moving object.
   const excessiveFn = useMemo(
-    () => easeOutBack(reduced ? overshoot : overshoot * EXCESSIVE_FACTOR),
-    [overshoot, reduced]
+    () => easeOutBack(overshoot * EXCESSIVE_FACTOR),
+    [overshoot]
   );
 
   return (
@@ -206,7 +206,7 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
         />
         {springCompare && (
           <Param
-            label="Overshoot (упругость)"
+            label="Коэффициент перелёта"
             value={overshoot}
             min={1}
             max={2.2}
@@ -228,7 +228,7 @@ export function DemoT2Linear() {
   return (
     <CurveLab
       defaultPresetId="linear"
-      defaultDuration={700}
+      defaultDuration={1000}
       caption="Постоянная скорость · linear"
       hint="cubic-bezier(0, 0, 1, 1) — прямая из угла в угол: маркер идёт по ней без ускорений и торможений. Равные отрезки за равное время."
       stageLabel="График линейной кривой: постоянная скорость движения"
@@ -256,7 +256,7 @@ export function DemoT2EaseOut() {
   return (
     <CurveLab
       defaultPresetId="ease-out"
-      defaultDuration={600}
+      defaultDuration={500}
       caption="Мягкая остановка · ease-out"
       hint="cubic-bezier(0, 0, 0.58, 1) — кривая резко уходит от нуля и выполаживается к цели: быстрый приход и длинное торможение."
       stageLabel="График ease-out: замедление к остановке"
@@ -285,9 +285,9 @@ export function DemoT2Spring() {
     <CurveLab
       defaultPresetId="spring"
       defaultDuration={700}
-      caption="Упругость и перелёт · spring"
-      hint="Красная кривая перелетает линию цели и возвращается — это overshoot. Пунктир — чрезмерный bounce: тот же ползунок, но с перелётом в 2.6 раза выше."
-      stageLabel="График spring: упругий перелёт цели и возврат"
+      caption="Перелёт и возврат · Ease Out Back"
+      hint="Сплошная линия поднимается выше 100% и возвращается. У пунктирной коэффициент в 2,6 раза больше. Высота пика меняется нелинейно."
+      stageLabel="График Ease Out Back: упругий перелёт цели и возврат"
       springCompare
     />
   );

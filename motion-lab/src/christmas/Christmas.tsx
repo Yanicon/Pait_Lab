@@ -3,7 +3,7 @@ import { useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
-import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, leaveLetter, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
+import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, leaveLetter, unwrapParcel, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
 import { GameArt, GameButton, GameDialog, Meter, Panel } from './kit';
 import { createChristmasAudio } from './audio';
 import Scene3D from './scene3d';
@@ -41,7 +41,7 @@ function Pager({page,count,onPage}:{page:number;count:number;onPage:(next:number
   return <div className="x-imm-pages"><GameButton aria-label="Предыдущая страница" disabled={page===0} onClick={()=>onPage(page-1)}>←</GameButton>
   <output aria-live="polite">{page+1} / {count}</output><GameButton aria-label="Следующая страница" disabled={page>=count-1} onClick={()=>onPage(page+1)}>→</GameButton></div>;
 }
-const RANKS = {all:'Город',sense:'Color Sense',gessr:'Color Gessr',airlines:'Airlines'} as const;
+const RANKS = {all:'Город',sense:'Color Sense',gessr:'Color Gessr',airlines:'Figma Airlines'} as const;
 function Ratings({profile}:{profile:string}) {
   const [tab,setTab]=useState<TownRanking>('all'),[page,setPage]=useState(0);
   const list=townLeaderboard(tab), count=3;
@@ -51,7 +51,7 @@ function Ratings({profile}:{profile:string}) {
       {(Object.keys(RANKS) as TownRanking[]).map(id=><GameButton key={id} aria-pressed={tab===id} onClick={()=>{setTab(id);setPage(0);}}>{RANKS[id]}</GameButton>)}
     </div>
     {!list.length?<p>Пока нет результатов.</p>:<ol className="x-ranking">{list.slice(page*count,(page+1)*count).map((row,i)=><li value={page*count+i+1} key={row.profileId}>
-      <b>{row.name}</b>{row.profileId===profile?' (ты)':''} · {format.format(row.score)}{unit}
+      <b>{row.name}</b>{row.profileId===profile?' (вы)':''} · {format.format(row.score)}{unit}
     </li>)}</ol>}
     <Pager page={page} count={Math.ceil(list.length/count)} onPage={setPage}/>
   </>;
@@ -59,9 +59,9 @@ function Ratings({profile}:{profile:string}) {
 function Awards({progress,book,summary}:{progress:ChristmasProgress;book:TownBook;summary:ReturnType<typeof townSummary>}) {
   const [page,setPage]=useState(0),limit=2;
   const items=[
-    {name:'Глаз-алмаз',condition:'Найди 30 отличающихся плиток за одну игру.',earned:book.sense.best>=SENSE_TARGET},
-    {name:'Точный оттенок',condition:'Набери 14 500 очков в Color Gessr.',earned:book.gessr.best>=GESSR_TARGET},
-    {name:'Город зажёгся',condition:'Собери все 120 звёзд.',earned:summary.perfect},
+    {name:'Глаз-алмаз',condition:'Найдите 30 отличающихся плиток за одну игру.',earned:book.sense.best>=SENSE_TARGET},
+    {name:'Точный оттенок',condition:'Наберите 14 500 очков в Color Gessr.',earned:book.gessr.best>=GESSR_TARGET},
+    {name:'Город зажёгся',condition:'Соберите все 120 звёзд.',earned:summary.perfect},
     ...AIR_AWARDS.map(r=>({name:r.hidden&&!progress.achievements[r.id]?'Секретное достижение':r.name,
       condition:r.hidden&&!progress.achievements[r.id]?'Условие пока скрыто.':r.condition,earned:!!progress.achievements[r.id]})),
   ];
@@ -95,7 +95,7 @@ const letters=[
   {id:2,label:'Побольше тёплых встреч',reply:'Санта передал эльфам: горячее какао сегодня для всех.'},
   {id:3,label:'Релиз без правок',reply:'Санта положил письмо в сейф. Это самое редкое желание.'},
 ] as const;
-function SantaHouse({mail,onLetter,motion,low}:{mail:TownBook['mail'];onLetter:(id:NonNullable<TownBook['mail']>)=>void;motion:boolean;low:boolean}){
+function SantaHouse({mail,parcel,onLetter,onParcel,motion,low}:{mail:TownBook['mail'];parcel:boolean;onLetter:(id:NonNullable<TownBook['mail']>)=>void;onParcel:()=>void;motion:boolean;low:boolean}){
   const letter=letters.find(x=>x.id===mail);
   return <section className="town-house" aria-labelledby="town-house-title">
     <div className="town-house-bg" aria-hidden="true"><Scene3D location="santa" motion={motion} quality={low?'low':'high'}/></div>
@@ -104,11 +104,15 @@ function SantaHouse({mail,onLetter,motion,low}:{mail:TownBook['mail'];onLetter:(
       <article className="town-house-card">
         <p className="x-kicker">Почта Зимнего города</p>
         <h2 id="town-house-title">Письмо Санте</h2>
-        <p>Оставь пожелание городу. Санта заберёт его перед вылетом.</p>
-        <div className="town-letters" role="group" aria-label="Выбери пожелание">
+        <p>Оставьте пожелание городу. Санта заберёт его перед вылетом.</p>
+        <div className="town-letters" role="group" aria-label="Выберите пожелание">
           {letters.map(x=><GameButton key={x.id} aria-pressed={x.id===mail} onClick={()=>onLetter(x.id)}>{x.label}</GameButton>)}
         </div>
-        <p className="town-letter-reply" role="status">{letter?.reply??'Здесь появится ответ Санты.'}</p>
+        <p className="town-letter-reply" role="status">{letter?.reply??'Выберите пожелание, чтобы получить ответ.'}</p>
+        <div className="town-parcel">
+          <GameArt name="gift" eager/>
+          {parcel?<p role="status"><strong>Подарок открыт.</strong> Внутри снежинка для макета!</p>:<GameButton onClick={onParcel}>Открыть подарок</GameButton>}
+        </div>
       </article>
     </div>
   </section>;
@@ -126,6 +130,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   if(!audio.current)audio.current=createChristmasAudio();
   const game=route.screen==='game'?route.game:null;
   const scene=game?TOWN_LOCATIONS[game]:null;
+  useEffect(()=>{document.title=(scene?.title??'Зимний город')+' · PAIT Lab';},[scene]);
   const title=useRef<HTMLHeadingElement>(null);
   const summary=townSummary(book,progress);
   const reduced=systemReduced||!progress.settings.motion;
@@ -141,6 +146,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   useEffect(()=>{audio.current?.settings(progress.settings.sound,progress.settings.music,hidden||(overlay!==null&&overlay!=='settings'));},[progress.settings.sound,progress.settings.music,hidden,overlay]);
   useLayoutEffect(()=>{
     setOverlay(null);
+    clearTimeout(toastTimer.current);setToast('');
     title.current?.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:'instant'});
   },[game]);
@@ -184,21 +190,21 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       <div className="x-imm-route"><small>{scene?.site??'PAIT LAB / ЗИМНИЙ СЕЗОН'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
-        <span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title="Украшения города">★ {summary.stars}<span>/{TOWN_MAX}</span></span>
+        {game&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:'/'+TOWN_MAX}</span></span>}
         <GameButton className="x-menu-toggle" onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
       </nav>
     </header>
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
       <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
         {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&<SantaHouse mail={book.mail} onLetter={id=>{syncBook(leaveLetter(profile,id));play('deliver');}} motion={!reduced&&!paused} low={low}/>}
+        {game==='santa'&&<SantaHouse mail={book.mail} parcel={book.parcel} onParcel={()=>{syncBook(unwrapParcel(profile));play('pack');}} onLetter={id=>{syncBook(leaveLetter(profile,id));play('deliver');}} motion={!reduced&&!paused} low={low}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}
           draft={current.current.drafts.airlines} saveDraft={saveDraft} commit={commit} buy={buy} sound={play} paused={paused}/>}
       </Suspense></GameError></div>
     </div>
-    {toast&&<div className="x-award-toast town-stars-toast" role="status">{toast}</div>}
+    {toast&&<span className="x-sr" role="status">{toast}</span>}
     {overlay&&<GameDialog className="x-imm-overlay town-overlay" title={titles[overlay]} onClose={()=>setOverlay(null)}>
       {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>★ {summary.stars} / {TOWN_MAX}</span></p>
         <div className="x-imm-menu-grid">
@@ -217,7 +223,9 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         <Meter label="Color Sense" value={summary.sense} max={45} valueLabel={summary.sense+' / 45 ★ · '+format.format(book.sense.best)+' ответов'}/>
         <Meter label="Color Gessr" value={summary.gessr} max={45} valueLabel={summary.gessr+' / 45 ★ · '+format.format(book.gessr.best)+' очков'}/>
         <Meter label="Figma Airlines" value={summary.airlines} max={30} valueLabel={summary.airlines+' / 30 ★ · '+format.format(Math.floor(Math.max(progress.bestDistance,progress.endlessDistance)))+' м'}/>
-        <p className="x-small">{summary.perfect?'Город украшен полностью.':summary.archive?'Старые результаты сохранены в архиве: '+summary.archive+' ★.':'Звёзды за лучшие результаты украшают город.'}</p>
+        {summary.sense<45&&<p className="x-small">Color Sense: следующая цель — {Math.ceil((summary.sense+1)*SENSE_TARGET/45)} точных ответов за игру.</p>}
+        {summary.gessr<45&&<p className="x-small">Color Gessr: следующая цель — {summary.gessr===0?1:Math.ceil((summary.gessr+1)*GESSR_TARGET/45)} очков за игру.</p>}
+        <p className="x-small">{summary.perfect?'Город украшен полностью.':summary.archive?'В архиве прежних игр: '+summary.archive+' ★.':'Звёзды за рекорды украшают город.'}</p>
       </div>}
       {overlay==='help'&&<><p>На карте четыре дороги: к Санте, двум цветовым играм и аэродрому.</p><p>Звёзды за лучшие результаты наряжают ёлку и оживляют город. Слабая попытка не отнимает звёзд. В меню во время игры таймер стоит.</p><p>Сбавить декоративное движение и выключить звуки можно в настройках.</p></>}
     </GameDialog>}

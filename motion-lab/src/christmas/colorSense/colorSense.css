@@ -100,3 +100,8 @@
   .x-csense-title {font-size:1.5rem}
   .x-csense-cta {min-height:36px}
 }
+
+.cs-mode-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.cs-practice.x-button{min-height:44px}
+.cs-practice-mark{color:#fff;text-shadow:0 1px 3px #000,-1px -1px 1px #000}
+@media (max-height:360px){.cs-mode-actions{gap:4px}.cs-practice.x-button{min-height:32px}}

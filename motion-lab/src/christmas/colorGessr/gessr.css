@@ -14,7 +14,7 @@
 .cg-head {display:flex;align-items:flex-end;justify-content:space-between;gap:7px 16px;color:#fcfcf6;flex-wrap:wrap}
 .cg-head p,.cg-dock p{margin:0}
 .cg-kicker {font:600 clamp(9px,1.3vmin,12px)/1.2 'IBM Plex Mono',monospace;letter-spacing:.085em}
-.cg-head h1{font-size:clamp(23px,5.6vmin,56px);line-height:1;letter-spacing:-.05em;margin:4px 0 0;color:inherit}
+.cg-head .cg-game-name{font-size:clamp(23px,5.6vmin,56px);line-height:1;letter-spacing:-.05em;margin:4px 0 0;color:inherit}
 .cg-counter {display:flex;flex-wrap:wrap;gap:0;align-items:center;font-size:.81em;background:#142639d9;border:1px solid #ffffff37;border-radius:8px;white-space:nowrap;color:#fdfdf9}
 .cg-counter span{padding:5px 8px;border-right:1px solid #ffffff37}
 .cg-counter span:last-child{border:0}
@@ -60,7 +60,7 @@
 .cg-history span{text-align:center;min-width:0}
 .cg-stats{font-size:.83em}
 @media (max-width:380px){.cg-head {align-items:flex-start}.cg-root{gap:7px}.cg-counter span{padding:4px 6px}}
-@media (orientation:landscape) and (max-height:570px){
+@media (orientation:landscape) and (min-width:500px) and (max-height:570px){
   .cg-root{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:7px;padding:8px}
   .cg-head{align-items:flex-start;grid-area:1/1}
   .cg-dock{grid-area:1/2/3/3;align-self:center;gap:5px}
@@ -72,4 +72,14 @@
   .cg-dock{padding:7px;gap:5px}
   .cg-root .cg-color-field{height:42px}
   .cg-target-color{border-width:5px}
+}
+
+.cg-hue input{height:27px;background-size:100% 11px;background-position:center;background-repeat:no-repeat}
+.cg-hex-error{color:#902f28;font-size:.81em}
+.cg-root button.cg-practice{justify-self:end}
+@media(max-width:499px) and (max-height:430px){
+ .cg-root{display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+ .cg-head,.cg-target,.cg-dock{width:100%;flex:none;min-width:0}
+ .cg-target{min-height:62px;height:68px;max-height:none;align-self:stretch}
+ .cg-dock .cg-color-field{height:44px}
 }

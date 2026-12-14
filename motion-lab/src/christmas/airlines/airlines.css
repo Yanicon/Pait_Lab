@@ -159,3 +159,8 @@
   .ai-biome img { max-height:62px; }
 }
 .ai-stage[data-aircraft=canvas] .ai-volume { visibility:hidden; }
+
+.ai-overlay:modal{position:fixed;inset:var(--x-chrome,52px) 0 0;width:100%;height:auto;max-width:none;max-height:none;margin:0;padding:var(--ai-inset);border:0;background:transparent;overflow:auto;overscroll-behavior:contain}
+.ai-overlay::backdrop{background:#17171479}
+.ai-overlay .ai-sheet{max-height:none}
+@media(max-width:575px){.ai-tools .ai-help{min-width:36px}.ai-hud span{font-size:clamp(.53rem,2.4vw,.63rem)}.ai-hud-track strong{font-size:.53rem}}

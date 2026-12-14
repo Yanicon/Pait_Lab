@@ -29,6 +29,8 @@ function Samples({round}:{round:ColorRound}) {
 }
 
 export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphics=false,sound=true,paused=false}:Props) {
+  const [practice,setPractice]=useState(false)
+  const practiceRun=useRef(false)
   const [phase,setPhase]=useState<Phase>('ready')
   const [targets,setTargets]=useState<string[]>([])
   const [rounds,setRounds]=useState<ColorRound[]>([])
@@ -68,7 +70,8 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
   function resetPicker() {
     locked.current=false;clock.current=ROUND_MS;setMS(ROUND_MS);setHex(null);setHSV(START_COLOR);setActivePanel('palette')
   }
-  function start() {
+  function start(training=false) {
+    practiceRun.current=training;setPractice(training)
     if(sound){soundboard.current ??=createChristmasAudio();soundboard.current.settings(sound,false,false);soundboard.current.gesture();play('confirm')}
     setRounds([]);setHistory(0);setTargets(palette());resetPicker();setPhase('pick')
   }
@@ -78,7 +81,7 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
     const round=judge(target,guessValue)
     play(guessValue?'confirm':'error')
     const updated=[...rounds,round]
-    if(updated.length===ROUND_COUNT)cb.current({score:score+round.score,rounds:updated})
+    if(updated.length===ROUND_COUNT&&!practiceRun.current)cb.current({score:score+round.score,rounds:updated})
     setRounds(updated);setPhase('compare')
   }
   function advance() {
@@ -89,7 +92,7 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
   const finishRef=useRef(finishRound);finishRef.current=finishRound
   const advanceRef=useRef(advance);advanceRef.current=advance
   useEffect(()=>{
-    if(phase!=='pick'||isPaused)return
+    if(phase!=='pick'||isPaused||practice)return
     const until=performance.now()+clock.current
     const interval=window.setInterval(()=>{
       clock.current=Math.max(0,until-performance.now())
@@ -97,7 +100,7 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
       if(!clock.current){window.clearInterval(interval);finishRef.current(null)}
     },80)
     return ()=>{clock.current=Math.max(0,until-performance.now());window.clearInterval(interval)}
-  },[phase,rounds.length,isPaused])
+  },[phase,rounds.length,isPaused,practice])
   useEffect(()=>{
     if(phase!=='compare'||resultRound?.guess||isPaused)return
     const timer=window.setTimeout(()=>advanceRef.current(),4200)
@@ -114,14 +117,14 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
     if(!d[e.key])return
     e.preventDefault();setColor([hsv[0],clamp(hsv[1]+d[e.key][0]),clamp(hsv[2]+d[e.key][1])])
   }
-  return <section className="cg-root" aria-label="COLOR GESSR" data-phase={phase}>
+  return <section className="cg-root" data-phase={phase} data-practice={practice}>
     <Observatory still={reducedMotion||lowGraphics||isPaused}/>
     <div className="cg-vignette" aria-hidden="true"/>
     <div className="cg-head">
-      <div><p className="cg-kicker">ЗИМНЯЯ ОБСЕРВАТОРИЯ · 03</p><h1>COLOR GESSR</h1></div>
+      <div><p className="cg-kicker">ЗИМНЯЯ ОБСЕРВАТОРИЯ · 03</p><h2 className="cg-game-name">COLOR GESSR</h2></div>
       {(phase==='pick'||phase==='compare')&&<div className="cg-counter">
         <span>Раунд <b>{Math.min(ROUND_COUNT,rounds.length+(phase==='pick'?1:0))} / {ROUND_COUNT}</b></span>
-        <span className={ms<=10000&&phase==='pick'?'cg-urgent':''}>Время <b>{String(Math.ceil(ms/1000)).padStart(2,'0')} с</b></span>
+        <span className={!practice&&ms<=10000&&phase==='pick'?'cg-urgent':''}>{practice?'Без таймера':<>Время <b>{String(Math.ceil(ms/1000)).padStart(2,'0')} с</b></>}</span>
         <span>Очки <b>{fmt(score)}</b></span>
       </div>}
     </div>
@@ -134,7 +137,8 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
       {phase==='ready'&&<>
         <p className="cg-kicker">ПОЛЕВАЯ КАЛИБРОВКА</p><h2>Поймай цвет на глаз</h2>
         <p>Повтори образец с помощью палитры. На каждый из 15 раундов даётся минута.</p>
-        <div className="cg-footer"><span>Рекорд <b>{fmt(best)} / 15 000</b></span><button className="cg-primary" onClick={start}>Начать наблюдение</button></div>
+        <div className="cg-footer"><span>Рекорд <b>{fmt(best)} / 15 000</b></span><button className="cg-primary" onClick={()=>start()}>Начать наблюдение</button></div>
+        <button className="cg-practice" onClick={()=>start(true)}>Тренировка без таймера</button>
       </>}
       {phase==='pick'&&<>
         <div className="cg-pick-head">
@@ -156,9 +160,10 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
           <label className="cg-hue">Тон <input aria-label="Цветовой тон" type="range" min="0" max="359.9" step="0.1" value={hsv[0]} onChange={e=>setColor([Number(e.target.value),hsv[1],hsv[2]])}/><output>{Math.round(hsv[0])}°</output></label>
         </div>
         <form className="cg-footer" onSubmit={e=>{e.preventDefault();if(!isPaused&&normalized)finishRound(normalized)}}>
-          <label className="cg-hex">HEX <input aria-label="HEX" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={isInvalid} title="Введите 3 или 6 шестнадцатеричных цифр" value={hex??guess} onChange={e=>{const code=e.target.value;setHex(code);const v=normalizeHex(code);if(v)setHSV(hexToHsv(v))}}/></label>
+          <label className="cg-hex">HEX <input aria-label="HEX" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-invalid={isInvalid} aria-describedby={isInvalid?'cg-hex-error':undefined} value={hex??guess} onChange={e=>{const code=e.target.value;setHex(code);const v=normalizeHex(code);if(v)setHSV(hexToHsv(v))}}/></label>
           <button type="submit" className="cg-primary" disabled={isInvalid||isPaused}>Подтвердить</button>
         </form>
+        {isInvalid&&<p id="cg-hex-error" className="cg-hex-error" role="status">Введите 3 или 6 цифр от 0 до 9 или букв A–F.</p>}
       </>}
       {phase==='compare'&&resultRound&&<>
         <h2 tabIndex={-1} ref={heading}>{resultRound.guess?'Сверка образцов':'Время вышло'}</h2>
@@ -176,7 +181,7 @@ export default function ColorGessr({best,onFinish,reducedMotion=false,lowGraphic
           <button aria-label="Следующий раунд" disabled={history+1>=ROUND_COUNT} onClick={()=>setHistory(i=>i+1)}>→</button>
         </nav>
         <Samples round={rounds[history]}/>
-        <div className="cg-footer"><span>Рекорд <b>{fmt(Math.max(best,score))}</b></span><button className="cg-primary" onClick={start}>Играть снова</button></div>
+        <div className="cg-footer"><span>{practice?'Без рейтинга':<>Рекорд <b>{fmt(Math.max(best,score))}</b></>}</span><button className="cg-primary" onClick={()=>start(practice)}>Играть снова</button></div>
       </>}
     </div>
   </section>

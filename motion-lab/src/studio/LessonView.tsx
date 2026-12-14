@@ -5,7 +5,7 @@
    здесь только основной поток урока и завершение.
    ============================================================ */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { lessonNeighbors, topicOf } from '../data/course';
@@ -15,6 +15,14 @@ import { Badge, Button, StatusBadge } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { DEMO_REGISTRY } from '../demos/registry';
 import { fadeUp, staggerChildren } from '../motion/presets';
+
+class DemoBoundary extends Component<{children:React.ReactNode},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){
+    return this.state.failed?<div className="card card-pad"><p role="alert">Демонстрация не загрузилась. Материал урока доступен ниже.</p><Button onClick={()=>location.reload()}>Повторить загрузку</Button></div>:this.props.children;
+  }
+}
 
 function Reveal({ open, children }: { open: boolean; children: React.ReactNode }) {
   return (
@@ -54,7 +62,6 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
   const [hintOpen, setHintOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const advanceTimer = useRef<number | null>(null);
   const copiedTimer = useRef<number | null>(null);
 
   const topic = topicOf(lesson.topicId);
@@ -71,8 +78,6 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
     setHintOpen(false);
     setCopied(false);
     return () => {
-      if (advanceTimer.current) window.clearTimeout(advanceTimer.current);
-      advanceTimer.current = null;
       if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,13 +95,9 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
   };
 
   const handleComplete = () => {
-    if (!ready || advanceTimer.current !== null) return;
+    if (!ready) return;
     setLessonCompleted(lesson.id, true);
-    toast('Урок завершён — меню программы заполнилось', 'success');
-    if (next) {
-      // Дать галочке «дозаполниться» в меню, затем открыть следующий урок
-      advanceTimer.current = window.setTimeout(() => onOpenLesson(next.id), reduceMotion ? 350 : 950);
-    }
+    toast('Урок завершён. Можно сверить результат или перейти дальше.', 'success');
   };
 
   const item = reduceMotion ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } } : fadeUp;
@@ -135,7 +136,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
           <p className="editorial-kicker">01 / Лаборатория</p>
           <h2 id="demo-heading">Демонстрация</h2>
         </header>
-        {Demo ? <><Demo /><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
+        {Demo ? <><DemoBoundary><Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}><Demo /></Suspense></DemoBoundary><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 
       {/* Параметры движения */}

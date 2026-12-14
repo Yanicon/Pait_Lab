@@ -116,7 +116,8 @@ export function PlaybackBar({ clock, noScrub, extra }: PlaybackBarProps) {
           max={Math.round(clock.duration)}
           step={1}
           value={Math.round(clock.t)}
-          onChange={(e) => clock.seek(Number(e.target.value))}
+          aria-valuetext={`${Math.round(clock.t)} мс из ${Math.round(clock.duration)} мс`}
+          onChange={(e) => { clock.pause(); clock.seek(Number(e.target.value)); }}
           aria-label="Перемотка по таймлайну"
           style={{
             background: `linear-gradient(to right, var(--accent) ${clock.progress * 100}%, var(--surface-3) ${clock.progress * 100}%)`,
@@ -141,12 +142,13 @@ export interface ParamProps {
   max: number;
   step?: number;
   unit?: string;
+  disabled?: boolean;
   onChange: (v: number) => void;
   style?: CSSProperties;
   format?: (v: number) => string;
 }
 
-export function Param({ label, value, min, max, step = 1, unit = '', onChange, style, format }: ParamProps) {
+export function Param({ label, value, min, max, step = 1, unit = '', disabled, onChange, style, format }: ParamProps) {
   const display = format ? format(value) : `${Math.round(value * 100) / 100}${unit}`;
   // Заполненная часть трека — как у системного слайдера: глаз видит текущее значение
   const fill = max > min ? ((value - min) / (max - min)) * 100 : 0;
@@ -159,10 +161,13 @@ export function Param({ label, value, min, max, step = 1, unit = '', onChange, s
       <input
         type="range"
         className="range"
+        disabled={disabled}
         min={min}
         max={max}
         step={step}
         value={value}
+        aria-label={label}
+        aria-valuetext={display}
         onChange={(e) => onChange(Number(e.target.value))}
         style={{
           background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${fill}%, var(--range-track) ${fill}%, var(--range-track) 100%)`,

@@ -96,6 +96,12 @@ export function cubicBezier(p1x: number, p1y: number, p2x: number, p2y: number):
   };
 }
 
+// Exact Bézier representation of 1 + (s + 1)(t - 1)^3 + s(t - 1)^2.
+// The handles and marker must describe the same function at every slider position.
+export function backPreset(s: number): CurvePreset {
+  return { id: 'spring', label: 'Ease Out Back', bezier: [1 / 3, 1 + s / 3, 2 / 3, 1], fn: easeOutBack(s), note: 'Один перелёт и возврат к цели' };
+}
+
 /* --- Каталог кривых для лаборатории --- */
 
 export interface CurvePreset {
@@ -112,7 +118,7 @@ export const CURVE_PRESETS: CurvePreset[] = [
   { id: 'ease-out', label: 'Ease Out', bezier: [0, 0, 0.58, 1], fn: easeOut, note: 'Замедление: появляющийся объект мягко останавливается' },
   { id: 'ease-in-out', label: 'Ease In Out', bezier: [0.42, 0, 0.58, 1], fn: easeInOut, note: 'Плавный старт и финиш: перемещение между состояниями' },
   { id: 'gentle', label: 'Gentle', bezier: [0.25, 0.1, 0.25, 1], fn: easeGentle, note: 'Мягкая универсальная кривая для большинства переходов' },
-  { id: 'spring', label: 'Spring', bezier: [0.34, 1.56, 0.64, 1], fn: easeOutBack(1.7), note: 'Упругость и перелёт: выразительный feedback' },
+  backPreset(1.7),
 ];
 
 export const getPreset = (id: string): CurvePreset => CURVE_PRESETS.find((p) => p.id === id) ?? CURVE_PRESETS[3];

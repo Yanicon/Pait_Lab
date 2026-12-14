@@ -12,6 +12,8 @@ type Feedback = { index: number; correct: boolean; until: number };
 const now = () => performance.now();
 
 export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
+  const [practice,setPractice] = useState(false);
+  const practiceRun=useRef(false);
   const [board, setBoard] = useState<Board | null>(null);
   const [result, setResult] = useState<ColorSenseResult | null>(null);
   const [time, setTime] = useState(LIMITS.start as number), [tally, setTally] = useState(0);
@@ -55,9 +57,10 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
     active.current = null;
     feedbackRef.current = null;
     const final = { score:r.score, maxGrid:r.maxGrid, wrong:r.wrong };
-    setResult(final); setTime(0); setFeedback(null); setDisplayBest(b => Math.max(b, final.score));
+    setResult(final); setTime(0); setFeedback(null);
+    if (!practiceRun.current) setDisplayBest(b => Math.max(b, final.score));
     if (sound && final.score > 0) audio.current?.play('reward');
-    onFinishRef.current(final);
+    if(!practiceRun.current)onFinishRef.current(final);
   }
 
   useEffect(() => {
@@ -65,8 +68,8 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
     const id = window.setInterval(() => {
       const r = active.current, t = now();
       if (!r) return;
-      if (t >= r.deadline) { finish(r); return; }
-      setTime(r.deadline - t);
+      if (!practiceRun.current && t >= r.deadline) { finish(r); return; }
+      if(!practiceRun.current)setTime(r.deadline - t);
       if (feedbackRef.current && t >= feedbackRef.current.until) {
         const f = feedbackRef.current;
         feedbackRef.current = null;
@@ -77,14 +80,16 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
     return () => clearInterval(id);
   }, [running, hold, sound]);
 
-  function start() {
+  function start(training = false) {
     if (hold || active.current) return;
     if (sound) {
       audio.current ??= createChristmasAudio();
       audio.current.settings(sound, false, hold);
       audio.current.gesture(); audio.current.play('select');
     }
+    practiceRun.current=training;setPractice(training);
     const r = begin(now());
+    if(training)r.deadline=Infinity;
     active.current = r; feedbackRef.current = null;
     restartFocus.current = true;
     setResult(null); setBoard(r.board); setTally(0); setTime(LIMITS.start);
@@ -99,8 +104,9 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
     const { run, correct } = next;
     active.current = run;
     if (sound) audio.current?.play(correct ? 'confirm' : 'error');
-    setTime(run.deadline - t); setTally(run.score);
-    setStatus(correct ? 'Верно. Плюс 5 секунд.' : 'Мимо. Минус 3 секунды.');
+    if(!practiceRun.current)setTime(run.deadline - t); setTally(run.score);
+    setStatus(practiceRun.current?(correct?'Верно.':'Попробуй ещё.'):(correct ? 'Верно. Плюс 5 секунд.' : 'Мимо. Минус 3 секунды.'));
+    if(practiceRun.current&&run.score>=10){finish(run);return;}
     if (t >= run.deadline) { finish(run); return; }
     const f = { index, correct, until: t + (reducedMotion ? 100 : 180) };
     returnFocus.current = correct && !!controls.current?.contains(document.activeElement);
@@ -116,14 +122,14 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
   }
   const whole = Math.max(0, Math.ceil(time / 1000));
   const subtitle = board ? 'МАСТЕРСКАЯ ЦВЕТА' : 'ЗИМНИЙ ГОРОД · МАСТЕРСКАЯ ЦВЕТА';
-  const recentBest = Math.max(displayBest,tally);
+  const recentBest = practice ? displayBest : Math.max(displayBest,tally);
   const maxLevel = LIMITS.maxGrid - 1;
-  return <section className="x-csense" data-active={running} data-motion={!reducedMotion} aria-label="COLOR SENSE">
+  return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}>
     <Workshop still={reducedMotion} low={lowGraphics} paused={hold} />
     <div className="x-csense-vignette" aria-hidden="true" />
     {!running ? <div className="x-csense-card">
       <p className="x-csense-mono">{result ? 'СМЕНА ЗАВЕРШЕНА' : subtitle}</p>
-      <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? 'Время вышло' : 'COLOR SENSE'}</h2>
+      <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? (practice?'Тренировка завершена':'Время вышло') : 'COLOR SENSE'}</h2>
       {result ? <>
         <dl className="x-csense-results"><div><dt>Верно</dt><dd data-test="sense-result-score">{result.score}</dd></div><div><dt>Сетка</dt><dd>{result.maxGrid}×{result.maxGrid}</dd></div><div><dt>Промахи</dt><dd>{result.wrong}</dd></div></dl>
         <p>Точность <strong>{result.score + result.wrong ? Math.round(100 * result.score / (result.score + result.wrong)) : 0}%</strong> · рекорд <strong>{recentBest}</strong></p>
@@ -132,12 +138,15 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
         <div className="x-csense-rules"><span>15 с на старте</span><span>+5 с за точный</span><span>−3 с за промах</span></div>
         <p className="x-csense-hint">Касание или стрелки + Enter · рекорд <strong>{displayBest}</strong></p>
       </>}
-      <button className="x-csense-cta" disabled={hold} type="button" onClick={start}>{result ? 'Играть ещё' : 'Начать игру'} <span aria-hidden="true">→</span></button>
+      <div className="cs-mode-actions">
+        <button className="x-csense-cta" disabled={hold} type="button" onClick={()=>start(false)}>{result&&!practice ? 'Играть ещё' : 'Начать игру'} <span aria-hidden="true">→</span></button>
+        <button className="cs-practice x-button" aria-label="Тренировка без таймера, с подсказкой и без рейтинга" disabled={hold} type="button" onClick={()=>start(true)}>Тренировка без таймера</button>
+      </div>
     </div> : <>
       <header className="x-csense-hud">
         <h2>COLOR SENSE</h2>
         <dl className="x-csense-scores">
-          <div className="x-csense-timer" data-hot={whole <= 5}><dt>Время</dt><dd role="timer" aria-label="Осталось секунд">{whole}<small> с</small></dd></div>
+          <div className="x-csense-timer" data-hot={!practice&&whole <= 5}><dt>{practice?'Режим':'Время'}</dt><dd>{practice?'Тренировка':<span role="timer" aria-label="Осталось секунд">{whole}<small> с</small></span>}</dd></div>
           <div><dt>Уровень</dt><dd>{Math.min(maxLevel,board.size-1)}</dd></div>
           <div><dt>Верно</dt><dd>{tally}</dd></div>
           <div><dt>Рекорд</dt><dd>{recentBest}</dd></div>
@@ -146,13 +155,13 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
       <div className="x-csense-play">
         <div className="x-csense-board" ref={controls} style={{'--grid':board.size} as CSSProperties} role="group" aria-label={'Цветовая сетка ' + board.size + ' на ' + board.size} data-size={board.size}>
           {Array.from({ length:board.size ** 2 }, (_,i) => <button key={i} type="button" className="x-csense-tile"
-            style={{ backgroundColor:colorAt(board,i) }} aria-label={'Плитка ' + (i + 1)}
+            style={{ backgroundColor:colorAt(board,i) }} aria-label={'Плитка ' + (i + 1)+(practice&&i===board.odd?' · другая':'')}
             tabIndex={i === focused ? 0 : -1} aria-disabled={hold || !!feedback}
             data-verdict={feedback?.index === i ? (feedback.correct ? 'right' : 'wrong') : undefined}
-            onFocus={() => setFocused(i)} onClick={() => pick(i)} onKeyDown={e => keys(e,i,board.size)}>{feedback?.index === i ? <span aria-hidden="true">{feedback.correct ? '✓' : '×'}</span> : null}</button>)}
+            onFocus={() => setFocused(i)} onClick={() => pick(i)} onKeyDown={e => keys(e,i,board.size)}>{feedback?.index === i ? <span aria-hidden="true">{feedback.correct ? '✓' : '×'}</span> : practice&&i===board.odd?<span className="cs-practice-mark" aria-hidden="true">◈</span>:null}</button>)}
         </div>
       </div>
-      <p className="x-csense-footer"><span>{board.size} × {board.size} · найдите другой оттенок</span><span role="status">{hold ? 'Пауза' : feedback ? (feedback.correct ? '+5 с · точно' : '−3 с · промах') : status}</span></p>
+      <p className="x-csense-footer"><span>{practice?'Без рейтинга · цель 10':board.size+' × '+board.size+' · найдите другой оттенок'}</span><span role="status">{hold ? 'Пауза' : feedback && !practice ? (feedback.correct ? '+5 с · точно' : '−3 с · промах') : status}</span></p>
     </>}
   </section>;
 }

@@ -25,6 +25,7 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
   const sizeCls = size === 'md' ? '' : `btn-${size}`;
   return (
     <button
+      type="button"
       className={`btn btn-${variant}${sizeCls ? ' ' + sizeCls : ''}${className ? ' ' + className : ''}`}
       disabled={disabled || loading}
       aria-busy={loading || undefined}

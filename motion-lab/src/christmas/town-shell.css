@@ -64,3 +64,19 @@
 
 html:has(.x-town), body:has(.x-town), #root:has(.x-town) {height:100dvh;min-height:0;overflow:hidden}
 .game-host:has(.x-town) {height:0;min-height:0}
+
+.x-town .x-imm-star[data-earned=true]{background:var(--x-mint);border-color:#a6b46a}
+.town-parcel{display:flex;align-items:center;gap:6px;border-top:1px solid var(--x-line);margin-top:7px;padding-top:5px}
+.town-parcel img{width:39px;height:39px;object-fit:contain}
+.town-parcel p{margin:0!important}
+.town-house{grid-template-rows:minmax(0,1fr)}
+.town-house-layout{max-height:100%;padding-block:7px}
+.town-house-card{max-height:100%;overflow:auto;overscroll-behavior:contain}
+@media (max-width:585px) and (orientation:portrait){.town-house-layout{grid-template-rows:auto minmax(0,1fr)}}
+@media (max-height:480px){.town-house-illustration img{height:min(24dvh,130px)}}
+@media (max-height:335px){.town-house-layout{width:calc(100% - 14px);grid-template-columns:minmax(32px,.25fr) minmax(0,1fr);padding-block:4px}.town-house-card{padding:7px}.town-house-card .x-kicker{display:none}.town-house-card h2{font-size:clamp(16px,4.1vw,25px)}.town-house-card p:not(.x-kicker){margin-block:4px}.town-parcel{margin-top:4px;padding-top:2px}.town-parcel img{width:26px;height:26px}.town-parcel .x-button{min-height:28px}.town-menu-progress{gap:4px!important}}
+@media(max-height:400px) {
+  .x-town .town-overlay {padding:8px 11px}
+  .x-town .town-menu-progress{padding-top:7px;gap:4px}
+  .x-town .town-menu-progress p{margin:2px 0}
+}

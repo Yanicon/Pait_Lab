@@ -194,7 +194,7 @@ export function DemoT6Screens() {
         caption="Список → детали: шапка сохраняется"
         tall
         label="Переход от списка к деталям внутри мини-экрана"
-        hint={isKeep ? 'Переход 200–350 мс: ни пустого кадра, ни мгновенной смены' : 'Антипример: шапка исчезает и появляется заново'}
+        hint={isKeep ? `Переход ${duration} мс. Шапка остаётся на месте.` : 'Антипример: шапка исчезает и появляется заново'}
         status={isKeep ? 'шапка живёт весь переход — контекст не исчезает' : 'шапка исчезает и появляется заново — контекст теряется'}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
@@ -207,7 +207,7 @@ export function DemoT6Screens() {
               <span>{screen === 'list' ? 'Материалы' : item.title}</span>
             </div>
             <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-              <div ref={listRef} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+              <div ref={listRef} {...(screen !== 'list' ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
                 <div className="mini-screen-body" style={{ gap: 12 }}>
                   {T6_SCREEN_ITEMS.map((it, i) => (
                     <button key={it.title} type="button" className="mini-item" onClick={() => openItem(i)}>
@@ -216,7 +216,7 @@ export function DemoT6Screens() {
                   ))}
                 </div>
               </div>
-              <div ref={detRef} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+              <div ref={detRef} {...(screen !== 'detail' ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
                 <div className="mini-screen-body" style={{ gap: 12 }}>
                   <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--stage-text)' }}>{item.title}</div>
                   <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>{item.lines[0]}</div>
@@ -288,7 +288,7 @@ export function DemoT6SharedElement() {
   const item = selected !== null ? T6_SHARE_CARDS[selected] : null;
 
   // Переход обложки и кроссфейд слоёв ведёт одна длительность
-  const sec = Math.max(0.01, duration / 1000);
+  const sec = reduced ? 0 : duration / 1000;
   const coverTransition = { type: 'tween' as const, duration: sec, ease: 'easeInOut' as const };
   const layerTransition = { duration: sec * 0.8, ease: 'easeOut' as const };
 
@@ -299,7 +299,7 @@ export function DemoT6SharedElement() {
         tall
         label="Shared element: перелёт обложки из карточки в шапку деталей"
         hint="Shared element: одна и та же обложка измеряется до и после смены экрана и доигрывает переход в новую позицию (First — Last — Invert — Play)"
-        status={`layoutId · ${duration} мс · ease-in-out · обложка 46×46 → 52×52`}
+        status={`Общий элемент · ${sec * 1000} мс · ease-in-out · обложка 46×46 → 52×52`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen is-wide">
@@ -426,7 +426,8 @@ export function DemoT6Modal() {
 
   const entered = phase === 'open';
   const instantClose = closeMode === 'instant' || reduced;
-  const overlayMs = reduced ? 0 : Math.max(120, Math.round(duration * 0.78));
+  const dialogMs = reduced ? 0 : phase === 'closing' ? T6_MODAL_CLOSE_MS : duration;
+  const overlayMs = reduced ? 0 : Math.max(120, Math.round(dialogMs * 0.78));
 
   useEffect(
     () => () => {
@@ -513,7 +514,7 @@ export function DemoT6Modal() {
         caption="Слой приходит ближе"
         tall
         label="Модальный слой: открытие и закрытие с обратной анимацией"
-        hint="Кнопка, клик по фону или Escape закрывают слой — с обратной анимацией"
+        hint="Закройте окно кнопкой, кликом по фону или клавишей Escape."
         status={`фаза: ${phaseLabel} · закрытие за ${!instantClose ? `${T6_MODAL_CLOSE_MS} мс` : '0 мс'}`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
@@ -561,7 +562,7 @@ export function DemoT6Modal() {
                     padding: 16,
                     opacity: entered ? 1 : 0,
                     transform: reduced || entered ? 'none' : 'translateY(16px) scale(0.97)',
-                    transition: `transform ${duration}ms cubic-bezier(0, 0, 0.58, 1), opacity ${duration}ms ease-out`,
+                    transition: `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1), opacity ${dialogMs}ms ease-out`,
                   }}
                 >
                   <div id={dialogTitle} style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
@@ -616,6 +617,7 @@ const T6_NAV_ITEMS = ['Новинки', 'Популярное', 'Архив'] as
 
 export function DemoT6Nav() {
   const [level, setLevel] = useState<1 | 2>(1);
+  const [section, setSection] = useState<string>(T6_NAV_ITEMS[0]);
   const [mode, setMode] = useState<'coordinated' | 'random'>('coordinated');
   const [duration, setDuration] = useState(300);
   const [lastDir, setLastDir] = useState<'push' | 'pop' | null>(null);
@@ -723,22 +725,22 @@ export function DemoT6Nav() {
       <DemoStage caption="Стек навигации: вперёд и назад зеркальны" tall label="Навигация между двумя уровнями с зеркальными направлениями" hint="Уровень вложенности кодируется направлением движения">
         <div style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
           <div className="mini-screen">
-            <div ref={l1Ref} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+            <div ref={l1Ref} {...(level !== 1 ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
               <div className="mini-screen-header">
                 <span>Каталог</span>
               </div>
               <div className="mini-screen-body" style={{ gap: 12 }}>
                 {T6_NAV_ITEMS.map((label) => (
-                  <button key={label} type="button" className="mini-item" onClick={push}>
+                  <button key={label} type="button" className="mini-item" onClick={() => { setSection(label); push(); }}>
                     {label}
                   </button>
                 ))}
               </div>
               <div ref={dimRef} style={{ position: 'absolute', inset: 0, background: '#000', opacity: 0, pointerEvents: 'none' }} />
             </div>
-            <div ref={l2Ref} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+            <div ref={l2Ref} {...(level !== 2 ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
               <div className="mini-screen-header">
-                <span>Уровень 2</span>
+                <span>{section}</span>
               </div>
               <div className="mini-screen-body" style={{ gap: 12 }}>
                 <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>
@@ -771,7 +773,7 @@ export function DemoT6Nav() {
             <span className="stage-readout" style={{ maxWidth: 190 }}>
               {broken ? 'Назад едет влево, как вперёд, — ориентация стека сломана' : 'Назад — точное зеркало вперёда'}
             </span>
-            <span className="stage-readout">Стек: {level === 2 ? 'Каталог → Уровень 2' : 'Каталог'}</span>
+            <span className="stage-readout">Стек: {level === 2 ? `Каталог → ${section}` : 'Каталог'}</span>
           </div>
         </div>
       </DemoStage>
@@ -780,7 +782,7 @@ export function DemoT6Nav() {
           ariaLabel="Согласованность направлений"
           options={[
             { value: 'coordinated', label: 'Согласованные направления' },
-            { value: 'random', label: 'Случайные' },
+            { value: 'random', label: 'Назад влево' },
           ]}
           value={mode}
           onChange={changeMode}
@@ -832,7 +834,7 @@ export function DemoT6ReducedMotion() {
   const { run, stop } = useRafTransition();
   const listRef = useRef<HTMLDivElement | null>(null);
   const detRef = useRef<HTMLDivElement | null>(null);
-  const titleRef = useRef<HTMLDivElement | null>(null);
+
   const poseRef = useRef<T6RMPose>({ ...T6_RM_IDLE });
 
   const applyPose = useCallback(() => {
@@ -858,32 +860,14 @@ export function DemoT6ReducedMotion() {
     [stop]
   );
 
-  const clearFlash = useCallback(() => {
-    const el = titleRef.current;
-    if (!el) return;
-    el.style.transition = 'none';
-    el.style.backgroundColor = 'transparent';
-  }, []);
-
-  // Подсветка заголовка для режима «Без движения»: рефлоу гарантирует старт перехода
-  const flashTitle = useCallback(() => {
-    const el = titleRef.current;
-    if (!el) return;
-    el.style.transition = 'none';
-    el.style.backgroundColor = 'rgba(255, 59, 0, 0.45)';
-    void el.offsetWidth;
-    el.style.transition = 'background-color 400ms ease-out';
-    el.style.backgroundColor = 'transparent';
-  }, []);
-
   const openDetail = () => {
     if (screen === 'detail') return;
     setScreen('detail');
     if (mode === 'none') {
-      // Мгновенная смена 0 мс + подсветка заголовка 400 мс
+      // Мгновенная смена без дополнительной анимации
       Object.assign(poseRef.current, T6_RM_FULL);
       applyPose();
-      flashTitle();
+
       return;
     }
     if (mode === 'soft') {
@@ -930,7 +914,7 @@ export function DemoT6ReducedMotion() {
     if (mode === 'none') {
       Object.assign(poseRef.current, T6_RM_IDLE);
       applyPose();
-      clearFlash();
+
       return;
     }
     if (mode === 'soft') {
@@ -974,11 +958,11 @@ export function DemoT6ReducedMotion() {
     Object.assign(poseRef.current, T6_RM_IDLE);
     applyPose();
     setScreen('list');
-    clearFlash();
+
   };
 
   const item = T6_RM_ITEMS[selected];
-  const modeHint = mode === 'full' ? 'Translate + fade · 280 мс · ease-out' : mode === 'soft' ? 'Только fade · 120 мс · без перемещений' : 'Мгновенная смена · подсветка заголовка 400 мс';
+  const modeHint = mode === 'full' ? 'Translate + fade · 280 мс · ease-out' : mode === 'soft' ? 'Только fade · 120 мс · без перемещений' : 'Мгновенная смена · 0 мс';
 
   return (
     <div className="demo-card">
@@ -989,7 +973,7 @@ export function DemoT6ReducedMotion() {
               <span>Настройки</span>
             </div>
             <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-              <div ref={listRef} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+              <div ref={listRef} {...(screen !== 'list' ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
                 <div className="mini-screen-body" style={{ gap: 12 }}>
                   {T6_RM_ITEMS.map((it, i) => (
                     <button
@@ -1006,15 +990,15 @@ export function DemoT6ReducedMotion() {
                     type="button"
                     className="mini-item"
                     onClick={openDetail}
-                    style={{ background: '#ff3b00', borderColor: 'transparent', color: '#fff', fontWeight: 700, textAlign: 'center' }}
+                    style={{ background: 'var(--accent-strong)', borderColor: 'transparent', color: '#fff', fontWeight: 700, textAlign: 'center' }}
                   >
                     Открыть детали
                   </button>
                 </div>
               </div>
-              <div ref={detRef} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
+              <div ref={detRef} {...(screen !== 'detail' ? { inert: '' } : {})} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
                 <div className="mini-screen-body" style={{ gap: 12 }}>
-                  <div ref={titleRef} style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--stage-text)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--stage-text)' }}>
                     {item.title}
                   </div>
                   <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>{item.lines[0]}</div>

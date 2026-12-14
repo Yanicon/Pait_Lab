@@ -5,51 +5,51 @@
    названием.
    ============================================================ */
 
-import type { ComponentType } from 'react';
-import { DemoT1Motion, DemoT1Keyframes, DemoT1Duration, DemoT1Distance, DemoT1Combine } from './theme1';
-import { DemoT2Linear, DemoT2EaseIn, DemoT2EaseOut, DemoT2EaseInOut, DemoT2Spring } from './theme2';
-import { DemoT3HoverPress, DemoT3Feedback, DemoT3Loading, DemoT3SuccessError, DemoT3Micro } from './theme3';
-import { DemoT4Morph, DemoT4Stroke, DemoT4Heart, DemoT4OutlineFilled, DemoT4System } from './theme4';
-import { DemoT5CardAppear, DemoT5Stagger, DemoT5Hierarchy, DemoT5Accordion, DemoT5Reorder } from './theme5';
-import { DemoT6Screens, DemoT6SharedElement, DemoT6Modal, DemoT6Nav, DemoT6ReducedMotion } from './theme6';
+import { lazy, type ComponentType } from 'react';
+const theme1=()=>import('./theme1');
+const theme2=()=>import('./theme2');
+const theme3=()=>import('./theme3');
+const theme4=()=>import('./theme4');
+const theme5=()=>import('./theme5');
+const theme6=()=>import('./theme6');
 
 export const DEMO_REGISTRY: Record<string, ComponentType> = {
   // Тема 1
-  't1-motion': DemoT1Motion,
-  't1-keyframes': DemoT1Keyframes,
-  't1-duration': DemoT1Duration,
-  't1-distance': DemoT1Distance,
-  't1-combine': DemoT1Combine,
+  't1-motion': lazy(()=>theme1().then(m=>({default:m.DemoT1Motion}))),
+  't1-keyframes': lazy(()=>theme1().then(m=>({default:m.DemoT1Keyframes}))),
+  't1-duration': lazy(()=>theme1().then(m=>({default:m.DemoT1Duration}))),
+  't1-distance': lazy(()=>theme1().then(m=>({default:m.DemoT1Distance}))),
+  't1-combine': lazy(()=>theme1().then(m=>({default:m.DemoT1Combine}))),
   // Тема 2
-  't2-linear': DemoT2Linear,
-  't2-ease-in': DemoT2EaseIn,
-  't2-ease-out': DemoT2EaseOut,
-  't2-ease-in-out': DemoT2EaseInOut,
-  't2-spring': DemoT2Spring,
+  't2-linear': lazy(()=>theme2().then(m=>({default:m.DemoT2Linear}))),
+  't2-ease-in': lazy(()=>theme2().then(m=>({default:m.DemoT2EaseIn}))),
+  't2-ease-out': lazy(()=>theme2().then(m=>({default:m.DemoT2EaseOut}))),
+  't2-ease-in-out': lazy(()=>theme2().then(m=>({default:m.DemoT2EaseInOut}))),
+  't2-spring': lazy(()=>theme2().then(m=>({default:m.DemoT2Spring}))),
   // Тема 3
-  't3-hover': DemoT3HoverPress,
-  't3-feedback': DemoT3Feedback,
-  't3-loading': DemoT3Loading,
-  't3-success': DemoT3SuccessError,
-  't3-micro': DemoT3Micro,
+  't3-hover': lazy(()=>theme3().then(m=>({default:m.DemoT3HoverPress}))),
+  't3-feedback': lazy(()=>theme3().then(m=>({default:m.DemoT3Feedback}))),
+  't3-loading': lazy(()=>theme3().then(m=>({default:m.DemoT3Loading}))),
+  't3-success': lazy(()=>theme3().then(m=>({default:m.DemoT3SuccessError}))),
+  't3-micro': lazy(()=>theme3().then(m=>({default:m.DemoT3Micro}))),
   // Тема 4
-  't4-morph': DemoT4Morph,
-  't4-stroke': DemoT4Stroke,
-  't4-heart': DemoT4Heart,
-  't4-fill': DemoT4OutlineFilled,
-  't4-system': DemoT4System,
+  't4-morph': lazy(()=>theme4().then(m=>({default:m.DemoT4Morph}))),
+  't4-stroke': lazy(()=>theme4().then(m=>({default:m.DemoT4Stroke}))),
+  't4-heart': lazy(()=>theme4().then(m=>({default:m.DemoT4Heart}))),
+  't4-fill': lazy(()=>theme4().then(m=>({default:m.DemoT4OutlineFilled}))),
+  't4-system': lazy(()=>theme4().then(m=>({default:m.DemoT4System}))),
   // Тема 5
-  't5-appear': DemoT5CardAppear,
-  't5-stagger': DemoT5Stagger,
-  't5-hierarchy': DemoT5Hierarchy,
-  't5-accordion': DemoT5Accordion,
-  't5-reorder': DemoT5Reorder,
+  't5-appear': lazy(()=>theme5().then(m=>({default:m.DemoT5CardAppear}))),
+  't5-stagger': lazy(()=>theme5().then(m=>({default:m.DemoT5Stagger}))),
+  't5-hierarchy': lazy(()=>theme5().then(m=>({default:m.DemoT5Hierarchy}))),
+  't5-accordion': lazy(()=>theme5().then(m=>({default:m.DemoT5Accordion}))),
+  't5-reorder': lazy(()=>theme5().then(m=>({default:m.DemoT5Reorder}))),
   // Тема 6
-  't6-screens': DemoT6Screens,
-  't6-shared': DemoT6SharedElement,
-  't6-modal': DemoT6Modal,
-  't6-nav': DemoT6Nav,
-  't6-reduced': DemoT6ReducedMotion,
+  't6-screens': lazy(()=>theme6().then(m=>({default:m.DemoT6Screens}))),
+  't6-shared': lazy(()=>theme6().then(m=>({default:m.DemoT6SharedElement}))),
+  't6-modal': lazy(()=>theme6().then(m=>({default:m.DemoT6Modal}))),
+  't6-nav': lazy(()=>theme6().then(m=>({default:m.DemoT6Nav}))),
+  't6-reduced': lazy(()=>theme6().then(m=>({default:m.DemoT6ReducedMotion}))),
 };
 
 const TITLES: Record<string, string> = {
@@ -62,9 +62,9 @@ const TITLES: Record<string, string> = {
   't2-ease-in': 'График ease-in: маркер вязнет на старте и срывается к финишу',
   't2-ease-out': 'График ease-out: быстрый старт и длинное торможение к цели',
   't2-ease-in-out': 'График ease-in-out: симметричная S-кривая старта и финиша',
-  't2-spring': 'График spring: перелёт цели и возврат против чрезмерного bounce пунктиром',
+  't2-spring': 'График Ease Out Back: перелёт цели и возврат с настраиваемой амплитудой',
   't3-hover': 'Живая кнопка с инспектором состояний idle / hover / active',
-  't3-feedback': 'Кнопка с мгновенной обратной связью: ripple, вспышка, тактильный сдвиг',
+  't3-feedback': 'Контраст кнопки с волной, пульсом и без отклика',
   't3-loading': 'Кнопка в состоянии loading: блокировка, спиннер и возврат в обычное состояние',
   't3-success': 'Кнопка с результатом операции: success и error без опоры только на цвет',
   't3-micro': 'Микроинтеракция «лайк»: триггер, последовательность свойств и результат',

@@ -80,7 +80,7 @@ try{
  const stats=page.locator('.ai-results');
  assert.ok(await stats.isVisible());
  assert.match(await stats.textContent(),/Награда: .+ монет/);
- assert.ok(await page.getByRole('region',{name:'Полёт завершён'}).isVisible());
+ assert.ok(await page.getByRole('dialog',{name:'Полёт завершён'}).isVisible());
  const serialized=await page.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entries(localStorage))));
  assert.match(serialized,/airlines_perfect/);
  assert.match(serialized,/airlines_launches/);

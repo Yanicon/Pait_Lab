@@ -7,15 +7,17 @@ import { type ToastItem } from '../ui/Kit';
 
 interface ToastContextValue {
   toast: (message: string, tone?: ToastItem['tone']) => void;
+  clear:()=>void;
 }
 
-const ToastContext = createContext<ToastContextValue>({ toast: () => {} });
+const ToastContext = createContext<ToastContextValue>({ toast: () => {},clear:()=>{} });
 
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
+  const clear=useCallback(()=>setItems([]),[]);
 
   const toast = useCallback((message: string, tone: ToastItem['tone'] = 'info') => {
     const id = ++idRef.current;
@@ -35,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={{ toast,clear }}>
       {children}
       <div className="toast-viewport" aria-live="polite">
         {items.map((t) => (

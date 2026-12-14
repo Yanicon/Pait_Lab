@@ -6,7 +6,7 @@ export type SenseResult = { score:number; maxGrid:number; wrong:number };
 export type GuessRound = { target:string;guess:string|null;deltaE:number|null;score:number };
 export type GessrResult = { score:number; rounds:GuessRound[] };
 type ScoreBook<T> = { best:number; attempts:number; recent:T|null };
-export type TownBook = { sense:ScoreBook<SenseResult>; gessr:ScoreBook<GessrResult>; mail:1|2|3|null };
+export type TownBook = { sense:ScoreBook<SenseResult>; gessr:ScoreBook<GessrResult>; mail:1|2|3|null; parcel:boolean };
 const LIMIT=1_000_000;
 const clamp = (n: unknown, max = LIMIT) => typeof n === 'number' && Number.isFinite(n) ? Math.min(max,Math.max(0,Math.floor(n))) : 0;
 const record = (v:unknown):Record<string,unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string,unknown> : {};
@@ -35,7 +35,7 @@ export function loadTown(profile:string):TownBook{
   const sense=s.recent?senseResult(s.recent):null,gessr=gessrResult(g.recent);
   return {sense:{best:Math.max(clamp(s.best),sense?.score??0),attempts:clamp(s.attempts),recent:sense},
     gessr:{best:Math.max(clamp(g.best,15000),gessr?.score??0),attempts:clamp(g.attempts),recent:gessr},
-    mail:data.mail===1||data.mail===2||data.mail===3?data.mail:null};
+    mail:data.mail===1||data.mail===2||data.mail===3?data.mail:null,parcel:data.parcel===true};
 }
 export function storeSense(profile:string,input:SenseResult){
   const book=loadTown(profile), result=senseResult(input);
@@ -52,6 +52,12 @@ export function storeGessr(profile:string,input:GessrResult){
 }
 export function leaveLetter(profile:string, id:NonNullable<TownBook['mail']>){
   const next=loadTown(profile);next.mail=id;
+  storage.setItem(key(profile),JSON.stringify(next));return next;
+}
+
+
+export function unwrapParcel(profile:string){
+  const next=loadTown(profile);next.parcel=true;
   storage.setItem(key(profile),JSON.stringify(next));return next;
 }
 

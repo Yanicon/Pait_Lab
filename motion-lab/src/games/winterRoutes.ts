@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 export const GAMES_URL = '#/games';
 export const COURSE_URL = '#';
 export const TOWN_LOCATIONS = {
-  santa: { slug: 'santa-house', title: 'Дом Санты', site: 'Ратуша · 01' },
+  santa: { slug: 'santa-house', title: 'Дом Санты', site: 'Почта Санты · 01' },
   sense: { slug: 'color-sense', title: 'Color Sense', site: 'Мастерская цвета · 02' },
   gessr: { slug: 'color-gessr', title: 'Color Gessr', site: 'Обсерватория · 03' },
   airlines: { slug: 'figma-airlines', title: 'Figma Airlines', site: 'Аэродром · 04' },
@@ -25,8 +25,9 @@ function subscribe(notify: () => void) {
   return () => { window.removeEventListener('hashchange', notify); window.removeEventListener('popstate', notify); };
 }
 const getHash = () => window.location.hash;
+export const useAppHash = () => useSyncExternalStore(subscribe,getHash,()=>'');
 export function useGamesRoute() {
-  const hash=useSyncExternalStore(subscribe,getHash,()=>''), route=parseGamesRoute(hash);
+  const hash=useAppHash(), route=parseGamesRoute(hash);
   const target=route?.screen==='game'?gameURL(route.game):route?GAMES_URL:null;
   useEffect(()=>{
     if(target&&hash!==target&&window.location.hash===hash){

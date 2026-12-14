@@ -73,3 +73,14 @@
   .town-status-overline{display:none;}
 }
 @media (prefers-reduced-motion:reduce){.town-pin{transition:none;}}
+
+.town-plaza3d {position:absolute;z-index:1;pointer-events:none;display:block}
+.town-actors {z-index:2}
+.town-next-star {color:#56564d;font-size:.66rem;line-height:1.08}
+@media (max-width:380px){.town-place small{font-size:.49rem}.town-pin {max-width:38vw}}
+@media (max-height:286px){.town-next-star{display:none}.town-progress-panel{bottom:3px}.town-pin{min-height:26px}}
+@media(max-height:286px){
+  .town-progress-panel{padding:3px 6px;min-width:0;gap:3px 5px}
+  .town-progress-name{font-size:.68rem}
+  .town-status-overline{display:none}
+}

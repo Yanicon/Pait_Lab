@@ -513,3 +513,5 @@
 }
 .editorial-site .outline-dot { border-radius: 50%; border-color: var(--ed-edge); }
 .editorial-site .outline-label { display: block; -webkit-line-clamp: unset; overflow: visible; overflow-wrap: anywhere; }
+
+.editorial-demonstration .demo-load{display:grid;place-items:center;min-height:clamp(170px,29vh,350px);padding:16px;background:var(--ed-well,#edede6);border-radius:var(--ed-radius-card,12px);color:var(--ed-muted,#56564d)}

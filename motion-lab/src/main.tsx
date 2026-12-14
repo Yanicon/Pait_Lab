@@ -8,6 +8,8 @@ import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/golos-text';
 import '@fontsource-variable/unbounded';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/cyrillic-500.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';

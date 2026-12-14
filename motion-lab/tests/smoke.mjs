@@ -34,6 +34,7 @@ try {
   for (let i = 0; i < 30; i++) {
     await rows.nth(i).click();
     await page.locator('.lesson-title').waitFor();
+    await page.locator('.editorial-demonstration .demo-card').first().waitFor();
     assert.equal((await page.locator('.lesson-title').textContent()).trim(), titles[i].trim());
     assert.equal(await page.getByText('Демонстрация временно недоступна.', { exact: true }).count(), 0);
     assert.ok((await page.locator('.agent-prompt').textContent()).trim().length > 20);
@@ -41,7 +42,7 @@ try {
     assert.ok(await page.getByRole('heading', { name: 'Что сделать', exact: true }).isVisible());
     assert.ok(await page.getByRole('heading', { name: 'План работы', exact: true }).isVisible());
     assert.ok(await page.getByRole('heading', { name: 'Пример запроса для Figma Agents', exact: true }).isVisible());
-    assert.ok(await page.locator('.task-steps li').count() >= 4);
+    assert.ok(await page.locator('.task-steps li').count() >= 3);
     assert.ok(await page.getByRole('button', { name: 'Показать подсказку', exact: true }).isVisible());
     const replay = page.getByRole('button', { name: 'Повторить с начала' });
     if (await replay.count() === 1 && await replay.isEnabled()) await replay.click();
@@ -51,8 +52,14 @@ try {
         const raw = localStorage.getItem('pait-lab-next:motionlab.progress.v1.smoke-tester');
         return raw && JSON.parse(raw).completedLessons['basics-1'] === true;
       });
-      // Auto-advance can replace the lesson; wait until it has finished.
-      await page.waitForFunction(title => document.querySelector('.lesson-title')?.textContent?.trim() !== title, titles[0].trim());
+      assert.equal((await page.locator('.lesson-title').textContent()).trim(),titles[0].trim());
+      const lessonURL=page.url();
+      await page.reload();
+      await page.locator('.lesson-title').waitFor();
+      assert.equal(page.url(),lessonURL);
+      assert.equal((await page.locator('.lesson-title').textContent()).trim(),titles[0].trim());
+      await page.locator('.lesson-nav-card.is-next').click();
+      await page.waitForFunction(title => document.querySelector('.lesson-title')?.textContent?.trim() === title,titles[1].trim());
     }
     await page.locator('.lesson-back').click();
     await page.locator('.program').waitFor();

@@ -23,6 +23,7 @@ export function Gate() {
   const [entering, setEntering] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<number | null>(null);
+  useEffect(()=>{document.title='Вход · PAIT Lab';},[]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   const handleSubmit = (e: FormEvent) => {

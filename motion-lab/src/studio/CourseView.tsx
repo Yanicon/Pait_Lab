@@ -145,7 +145,8 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
   const { progress } = useProgress();
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
   const pct = Math.round((doneTotal / ALL_LESSONS.length) * 100);
-  const continueLesson = nextLessonToContinue(ALL_LESSONS, progress);
+  const lastVisited = progress.lastLessonId && ALL_LESSONS.find(l => l.id === progress.lastLessonId && !progress.completedLessons[l.id]);
+  const continueLesson = lastVisited || nextLessonToContinue(ALL_LESSONS, progress);
   const topics = TOPICS.map((topic, index) => {
     const lessons = lessonsByTopic(topic.id);
     return { topic, index, lessons, done: lessons.filter(l => progress.completedLessons[l.id]).length, total: lessons.length };
@@ -162,7 +163,7 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
         <div className="editorial-hero-intro">
           <p className="hero-lead">Изучайте анимацию на живых примерах, повторяйте её в Figma и переносите в свои проекты.</p>
           {continueLesson && <Button size="lg" className="editorial-primary" onClick={() => onOpenLesson(continueLesson.id)}>
-            {doneTotal === 0 ? 'Начать первый урок' : 'Продолжить обучение'} <span aria-hidden="true">↗</span>
+            {!progress.lastLessonId && doneTotal === 0 ? 'Начать первый урок' : 'Продолжить обучение'} <span aria-hidden="true">↗</span>
           </Button>}
         </div>
         <EditorialArt />

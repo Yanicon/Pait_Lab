@@ -46,7 +46,7 @@ try{
   await page.locator('.gate-form button[type=submit]').click();
   await page.getByRole('link',{name:'Зимние игры'}).click();
   await page.getByRole('heading',{name:'Зимний город',level:1}).waitFor();
-  for(const [label,name] of [['Дом Санты','Дом Санты'],['Color Sense','Color Sense'],['Color Gessr','Color Gessr'],['Полёт макета','Figma Airlines']]){
+  for(const [label,name] of [['Дом Санты','Дом Санты'],['Color Sense','Color Sense'],['Color Gessr','Color Gessr'],['Figma Airlines','Figma Airlines']]){
     const button=page.getByRole('button',{name:label,exact:true}).first();
     await button.waitFor();
     await button.press('Enter');
@@ -77,6 +77,9 @@ try{
   await page.getByRole('button',{name:'Релиз без правок',exact:true}).click();
   await page.reload();
   await page.getByRole('status').filter({hasText:'самое редкое желание'}).waitFor();
+  await page.getByRole('button',{name:'Открыть подарок',exact:true}).click();
+  await page.reload();
+  await page.getByText('Подарок открыт.',{exact:true}).waitFor();
   await nav('color-sense','Color Sense');
   await page.getByRole('button',{name:'Начать игру'}).click();
   const tiles=page.getByRole('button',{name:/^Плитка \d+$/});

@@ -29,11 +29,13 @@ export interface ClockOptions {
 export function useClock(duration: number, options: ClockOptions = {}): Clock {
   const { autoplay = false, loop = true } = options;
   const [t, setT] = useState(0);
-  const [playing, setPlaying] = useState(autoplay);
+  const reduced = usePrefersReducedMotion();
+  const [playing, setPlaying] = useState(autoplay && !reduced);
+  useEffect(() => { if (reduced) setPlaying(false); }, [reduced]);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
   const tRef = useRef(0);
-  const playingRef = useRef(autoplay);
+  const playingRef = useRef(playing);
   const durRef = useRef(duration);
 
   durRef.current = duration;
@@ -55,7 +57,7 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
       let next = tRef.current + dt;
       const dur = durRef.current;
       if (next >= dur) {
-        if (loop) next = next % dur;
+        if (loop && !reduced) next = next % dur;
         else {
           next = dur;
           setPlaying(false);
@@ -71,7 +73,7 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
       rafRef.current = null;
       lastTsRef.current = null;
     };
-  }, [playing, loop]);
+  }, [playing, loop, reduced]);
 
   const play = useCallback(() => {
     if (tRef.current >= durRef.current) tRef.current = 0;

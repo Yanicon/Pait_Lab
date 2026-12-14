@@ -26,7 +26,10 @@ const SPRING_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 function useTimers() {
   const idsRef = useRef<number[]>([]);
   const set = useCallback((fn: () => void, delay: number) => {
-    const id = window.setTimeout(fn, delay);
+    const id = window.setTimeout(() => {
+      idsRef.current = idsRef.current.filter((item) => item !== id);
+      fn();
+    }, delay);
     idsRef.current.push(id);
     return id;
   }, []);
@@ -111,7 +114,7 @@ export const DemoT3HoverPress: FC = () => {
             onPointerUp={() => setPressed(false)}
             onPointerCancel={() => setPressed(false)}
             onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onBlur={() => { setFocused(false); setPressed(false); }}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
           >
@@ -162,7 +165,7 @@ export const DemoT3Feedback: FC = () => {
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const [pulsing, setPulsing] = useState(false);
   const rippleIdRef = useRef(0);
-  const { set: setTimer } = useTimers();
+  const { set: setTimer, clearAll } = useTimers();
 
   const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
     setCount((c) => c + 1);
@@ -177,18 +180,19 @@ export const DemoT3Feedback: FC = () => {
       setRipples((rs) => [...rs, { id, x, y }]);
       setTimer(() => setRipples((rs) => rs.filter((r) => r.id !== id)), dur + 100);
     } else {
+      clearAll();
       setPulsing(true);
-      setTimer(() => setPulsing(false), dur);
+      setTimer(() => setPulsing(false), dur / 2);
     }
   };
 
-  const feedbackDur = Math.max(80, Math.round(dur * 0.7));
+  const feedbackDur = dur / 2;
 
   return (
     <div className="demo-card">
       <DemoStage
-        caption="Feedback: отклик в тот же кадр"
-        hint="Кликните кнопку — волна стартует от точки касания"
+        caption="Отклик на нажатие"
+        hint="Нажмите кнопку. Счётчик работает даже без анимации."
         label="Демонстрация мгновенного отклика кнопки: ripple, пульс или его отсутствие"
       >
         <button
@@ -202,7 +206,7 @@ export const DemoT3Feedback: FC = () => {
             transition: `transform ${feedbackDur}ms ${STANDARD_EASE}, filter ${feedbackDur}ms ${STANDARD_EASE}, background 160ms`,
           }}
         >
-          Нажми и почувствуй
+          Отправить сообщение
           {ripples.map((r) => (
             <span key={r.id} className="ripple" style={{ left: r.x, top: r.y, animationDuration: `${dur}ms` }} />
           ))}
@@ -223,7 +227,7 @@ export const DemoT3Feedback: FC = () => {
             { value: 'none', label: 'Без отклика' },
           ]}
           value={mode}
-          onChange={setMode}
+          onChange={(next) => { clearAll(); setRipples([]); setPulsing(false); setMode(next); }}
         />
         <Param label="Длительность отклика" value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
@@ -243,7 +247,7 @@ export const DemoT3Loading: FC = () => {
   const [dupes, setDupes] = useState(0);
   const [lastMs, setLastMs] = useState<number | null>(null);
   const startRef = useRef(0);
-  const { set: setTimer } = useTimers();
+  const { set: setTimer, clearAll } = useTimers();
 
   const beginSend = () => {
     startRef.current = performance.now();
@@ -279,8 +283,8 @@ export const DemoT3Loading: FC = () => {
           disabled={loading && lock === 'on'}
           aria-busy={loading}
           style={{
-            minWidth: 210,
-            background: loading ? '#0060c9' : '#0071e3',
+            minWidth: 210, opacity: 1,
+            background: loading ? '#174b85' : '#005dbb',
             boxShadow: loading ? '0 4px 12px rgba(94, 92, 230, 0.25)' : '0 8px 20px rgba(94, 92, 230, 0.28)',
             transition: `background ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}, transform ${dur}ms ${STANDARD_EASE}, opacity 160ms`,
           }}
@@ -354,13 +358,13 @@ export const DemoT3SuccessError: FC = () => {
     setRuns((r) => r + 1);
     setOp('loading');
     setTimer(() => {
-      setOp(Math.random() < 0.5 ? 'success' : 'error');
+      setOp(runs % 2 === 0 ? 'success' : 'error');
       setTimer(() => setOp('idle'), 2500);
     }, 1400);
   };
 
   const isResult = op === 'success' || op === 'error';
-  const bg = op === 'success' ? '#34c759' : op === 'error' ? '#ff3b30' : op === 'loading' ? '#0060c9' : '#0071e3';
+  const bg = op === 'success' ? '#157141' : op === 'error' ? '#b32924' : op === 'loading' ? '#174b85' : '#005dbb';
   const stateText =
     op === 'idle'
       ? 'Кнопка готова к запуску'
@@ -380,7 +384,7 @@ export const DemoT3SuccessError: FC = () => {
     <div className="demo-card">
       <DemoStage
         caption="Три канала результата: иконка · текст · цвет"
-        hint="Запустите операцию и дождитесь результата — кнопка сама вернётся в idle"
+        hint="Запустите операцию дважды: сначала увидите успех, затем ошибку. После каждого результата кнопка вернётся в исходное состояние."
         label="Демонстрация показа результата операции иконкой, текстом и цветом"
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 56, flexWrap: 'wrap', width: '100%', padding: '0 24px' }}>
@@ -388,10 +392,10 @@ export const DemoT3SuccessError: FC = () => {
             type="button"
             className="demo-btn"
             onClick={startOperation}
-            disabled={op === 'loading'}
+            disabled={op !== 'idle'}
             aria-busy={op === 'loading'}
             style={{
-              minWidth: 230,
+              minWidth: 230, opacity: 1,
               background: bg,
               transform: isResult ? 'scale(1.04)' : 'scale(1)',
               boxShadow: isResult
@@ -446,7 +450,7 @@ export const DemoT3SuccessError: FC = () => {
           <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Операций: {runs}
           </span>
-          {mode === 'color' && isResult && <span className="badge badge-warning">Только цвет: нечитаемо при дальтонизме</span>}
+          {mode === 'color' && isResult && <span className="badge badge-warning">По одному цвету трудно отличить результаты</span>}
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -495,7 +499,7 @@ export const DemoT3Micro: FC = () => {
 
   const pulseRafRef = useRef<number | null>(null);
   const sparkIdRef = useRef(0);
-  const { set: setTimer } = useTimers();
+  const { set: setTimer, clearAll } = useTimers();
 
   useEffect(
     () => () => {
@@ -559,6 +563,9 @@ export const DemoT3Micro: FC = () => {
   }, [setTimer]);
 
   const handleLike = () => {
+    clearAll();
+    setSparks([]);
+    setBurst(false);
     if (!liked) {
       setLiked(true);
       setLikes((v) => v + 1);
@@ -587,7 +594,7 @@ export const DemoT3Micro: FC = () => {
   return (
     <div className="demo-card">
       <DemoStage
-        caption="Триггер → правило → feedback → результат"
+        caption="Нажатие → отклик → результат"
         hint="Нажмите сердце, затем снимите лайк повторным кликом"
         label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, пружинный пульс, счётчик и искры"
         status={`пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}

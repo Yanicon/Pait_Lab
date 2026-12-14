@@ -52,15 +52,15 @@ export function DemoT5CardAppear() {
         <Segmented
           ariaLabel="Режим появления"
           options={[
-            { value: 'opacity', label: 'Только opacity' },
-            { value: 'translate', label: 'Только translate' },
-            { value: 'both', label: 'Оба (эталон)' },
-            { value: 'fly', label: 'Вылет (плохой)' },
+            { value: 'opacity', label: 'Только проявление' },
+            { value: 'translate', label: 'Только подъём' },
+            { value: 'both', label: 'Оба свойства' },
+            { value: 'fly', label: 'Вылет' },
           ]}
           value={mode}
           onChange={(m) => { setMode(m); clock.replay(); }}
         />
-        {mode !== 'fly' && (
+        {mode !== 'fly' && mode !== 'opacity' && (
           <Param
             label="Дистанция"
             value={distance}
@@ -81,9 +81,7 @@ export function DemoT5CardAppear() {
           format={(v) => `${Math.round(v)} мс`}
         />
         <p className="demo-note">
-          Режим «вылет (плохой)» показывает, почему вход «из-за края» нарушает ожидание «элемент был здесь»: глаз провожает
-          траекторию вместо чтения содержимого, scale 0.85 выдаёт прилёт издалека, а линейная кривая бьёт резкой остановкой
-          в финале. Эталон — подъём 8–24 px вместе с opacity на ease-out.
+          При длинной траектории взгляд следует за карточкой. Для сводки попробуйте короткий подъём с проявлением и плавной остановкой.
         </p>
       </div>
     </div>
@@ -102,7 +100,7 @@ export function DemoT5Stagger() {
 
   return (
     <div className="demo-card">
-      <DemoStage caption="Волна появления списка" tall hint="Остановите скраббер на середине — строки застынут на разных процентах">
+      <DemoStage caption="Волна появления списка" tall hint="Передвиньте маркер на 240 мс и сравните прогресс строк.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
@@ -155,7 +153,7 @@ export function DemoT5Stagger() {
 type OrderMode = 'main-last' | 'main-first' | 'all-at-once';
 
 const ORDER_LABELS: Record<OrderMode, string> = {
-  'main-last': 'главное последним (эталон)',
+  'main-last': 'главное последним',
   'main-first': 'главное первым',
   'all-at-once': 'всё сразу',
 };
@@ -168,7 +166,7 @@ export function DemoT5Hierarchy() {
   const delays =
     mode === 'main-first'
       ? { title: base, image: base * 2, cta: 0, link: base * 3 }
-      : { title: 0, image: base, cta: base * 2, link: base * 3 };
+      : { title: 0, image: base, cta: base * 3, link: base * 2 };
   const lastDelay = Math.max(delays.title, delays.image, delays.cta, delays.link);
   const clock = useClock(lastDelay + itemDur + 500, { autoplay: true, loop: true });
 
@@ -206,7 +204,7 @@ export function DemoT5Hierarchy() {
                 <circle cx="9" cy="10" r="1.8" />
                 <path d="M4.5 17.5l4.5-4.5 3 3 3.5-3.5 3.5 3.5" strokeLinejoin="round" />
               </svg>
-              <span style={{ fontSize: '0.78rem', color: 'var(--stage-muted)' }}>Фото товара</span>
+              <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>Фото товара</span>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -227,7 +225,7 @@ export function DemoT5Hierarchy() {
         <Segmented
           ariaLabel="Порядок появления"
           options={[
-            { value: 'main-last', label: 'Главное последним (эталон)' },
+            { value: 'main-last', label: 'Главное последним' },
             { value: 'main-first', label: 'Главное первым' },
             { value: 'all-at-once', label: 'Всё сразу' },
           ]}
@@ -253,12 +251,12 @@ const ACC_EASINGS: Record<AccEase, string> = {
 
 const ACC_ITEMS = [
   {
-    q: 'Что входит в подписку?',
-    a: 'Доступ ко всем шести темам курса и ко всем будущим обновлениям в течение года. Отменить подписку можно в один клик прямо из профиля.',
+    q: 'С чего начать изучение анимации?',
+    a: 'Начните с положения и прозрачности. Включайте по одному свойству и наблюдайте, что меняется.',
   },
   {
-    q: 'Можно ли вернуть деньги?',
-    a: 'Да, в течение 14 дней с момента покупки и без объяснения причин. Возврат приходит на ту же карту в течение трёх рабочих дней.',
+    q: 'Как проверить результат?',
+    a: 'Запустите переход в обе стороны. Проверьте, понятно ли конечное состояние без движения.',
   },
 ];
 
@@ -276,7 +274,7 @@ export function DemoT5Accordion() {
 
   return (
     <div className="demo-card">
-      <DemoStage caption="Раскрывающиеся блоки" hint="Классический accordion: открытие одного блока закрывает второй">
+      <DemoStage caption="Раскрывающиеся блоки" hint="Откройте один ответ, чтобы закрыть другой.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(480px, 92%)' }}>
           {ACC_ITEMS.map((item, i) => {
             const isOpen = open === i;
@@ -328,6 +326,7 @@ export function DemoT5Accordion() {
                   id={`t5-acc-panel-${i}`}
                   role="region"
                   aria-labelledby={`t5-acc-head-${i}`}
+                  aria-hidden={!isOpen}
                   style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', transition: rowsTransition }}
                 >
                   <div style={{ overflow: 'hidden', minHeight: 0 }}>
@@ -345,8 +344,8 @@ export function DemoT5Accordion() {
           ariaLabel="Кривая раскрытия"
           options={[
             { value: 'ease', label: 'Ease' },
-            { value: 'ease-out', label: 'Ease-out' },
-            { value: 'spring', label: 'Spring' },
+            { value: 'ease-out', label: 'Ease Out' },
+            { value: 'spring', label: 'Ease Out Back' },
           ]}
           value={ease}
           onChange={setEase}
@@ -413,6 +412,7 @@ export function DemoT5Reorder() {
       const el = tileRefs.current.get(tile);
       const f = first.get(tile);
       if (!el || !f || typeof el.animate !== 'function') return;
+      el.getAnimations().forEach(animation => animation.cancel());
       const last = el.getBoundingClientRect();
       const dx = f.left - last.left;
       const dy = f.top - last.top;
@@ -442,7 +442,7 @@ export function DemoT5Reorder() {
               style={{ padding: '13px 12px', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', willChange: 'transform' }}
             >
               <span style={{ fontSize: '1.15rem', fontWeight: 700, color: '#7cc4ff', fontVariantNumeric: 'tabular-nums' }}>{tile + 1}</span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--stage-muted)' }}>{TILE_LABELS[tile]}</span>
+              <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>{TILE_LABELS[tile]}</span>
             </div>
           ))}
         </div>
@@ -452,7 +452,7 @@ export function DemoT5Reorder() {
           type="button"
           className="stage-chip"
           onClick={handleShuffle}
-          style={{ background: 'var(--accent)', color: '#fff', borderColor: 'transparent', padding: '9px 18px' }}
+          style={{ background: 'var(--accent-strong)', color: '#fff', borderColor: 'transparent', padding: '9px 18px' }}
         >
           Перестроить
         </button>
