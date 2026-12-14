@@ -439,3 +439,22 @@
   .param-head { flex-wrap: wrap; }
   .param-head b { margin-inline-start: auto; }
 }
+
+.project-bridge {display: grid;gap: var(--sp-3);min-width: 0;}
+.project-bridge-head {display: flex;align-items: baseline;justify-content: space-between;gap: var(--sp-1) var(--sp-3);flex-wrap: wrap;}
+.project-bridge-states {margin: 0;display: grid;grid-template-columns: repeat(2, minmax(0, 1fr));gap: var(--sp-3);}
+.project-bridge-states > div {min-width: 0;display: grid;align-content: start;gap: var(--sp-1);}
+.project-bridge-states dt {font-size: .8125rem;font-weight: 650;}
+.project-bridge-states dd {margin: 0;font-size: .875rem;overflow-wrap: anywhere;}
+.project-bridge-link {
+  min-height: 44px;justify-self: start;text-decoration: underline;text-underline-offset: .22em;
+  color: inherit;background: none;border: 0;padding-inline: 0;cursor: pointer;
+}
+.project-bridge-link:focus-visible {outline: 2px solid currentColor;outline-offset: 3px;border-radius: .2rem;}
+@media (max-width: 550px) { .project-bridge-states {grid-template-columns: minmax(0,1fr);} }
+.agent-details > summary {
+  display: list-item; width: fit-content; min-height: 44px; padding-block: 10px;
+  cursor: pointer; color: var(--ui-ink); font-size: .875rem;
+}
+.agent-details > summary:focus-visible {outline: 2px solid currentColor;outline-offset: 3px;border-radius: .2rem;}
+.agent-details > .agent-prompt {margin-block-start: var(--sp-2);}

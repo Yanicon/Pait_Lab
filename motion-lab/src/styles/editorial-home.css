@@ -307,3 +307,6 @@
   .profile-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .profile-actions > button { width: 100%; }
 }
+
+.footer-resource-group { display: grid; gap: var(--sp-3); margin-block-start: var(--sp-5); }
+.footer a.footer-link { scroll-margin-block-start: max(128px, var(--sp-9)); }

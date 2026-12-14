@@ -203,14 +203,27 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
             </div>
             {lesson.task.toolNote && <p className="task-toolnote small muted">{lesson.task.toolNote}</p>}
 
-            {/* Общая рекомендация ко всем заданиям курса */}
-            <Card variant="muted" className="task-interface-note">
-              <b className="small">Лучше всего — на вашем интерфейсе</b>
-              <p className="small">
-                Для лучшей практики желательно использовать ваши текущие интерфейсы и экраны: так приёмы урока сразу
-                встроятся в живой проект, а не останутся упражнением. Своего экрана под рукой нет — повторите пример из
-                демо и перенесите принцип на свою задачу позже.
-              </p>
+            <Card variant="muted" className="task-interface-note project-bridge">
+              <div className="project-bridge-head">
+                <Heading level={4}>Сквозной проект «Полка»</Heading>
+                <span className="small muted">Шаг {lesson.globalNumber} из 30</span>
+              </div>
+              <p className="small">Работайте в одном файле Figma Design. Размер экрана: 390 × 844 px.</p>
+              <dl className="project-bridge-states">
+                <div>
+                  <dt>Что уже должно быть</dt>
+                  <dd>{lesson.task.prerequisite}</dd>
+                </div>
+                <div>
+                  <dt>Что получится</dt>
+                  <dd>{lesson.task.artifact}</dd>
+                </div>
+              </dl>
+              {prev && (
+                <button type="button" className="project-bridge-link" onClick={() => onOpenLesson(prev.id)}>
+                  Вернуться к шагу {prev.globalNumber}
+                </button>
+              )}
             </Card>
 
             <div>
@@ -249,13 +262,13 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </Reveal>
             </div>
 
-            {/* Быстрый путь: Figma Agents */}
+            {/* Черновик запроса для Figma Agents */}
             <Card className="agent-card" variant="muted">
               <div className="agent-head">
                 <div className="stack gap-2">
                   <Heading level={3}>Пример запроса для Figma Agents</Heading>
                   <span className="small muted">
-                    Если Figma Agent доступен в вашем файле, вставьте запрос как черновик. Затем вручную проверьте состояния и триггеры в Present.
+                    Если агент доступен в вашем файле, используйте запрос как черновик. Проверьте состояния, триггеры и переходы в Present.
                   </span>
                 </div>
                 <Button variant="secondary" size="sm" onClick={copyAgentsPrompt} aria-label="Скопировать запрос для Figma Agents">
@@ -263,9 +276,14 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
                 </Button>
               </div>
               <p className="agent-note micro">
-                Замените названия экранов, размеры и параметры движения на свои.
+                {prev
+                  ? 'Продолжайте в том же файле. Проверьте прежние переходы после правок.'
+                  : 'Начните в новом файле Figma Design. Не используйте настоящие данные для входа.'}
               </p>
-              <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+              <details key={lesson.id} className="agent-details">
+                <summary>Показать текст запроса</summary>
+                <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+              </details>
             </Card>
 
             <div>

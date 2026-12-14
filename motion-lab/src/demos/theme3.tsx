@@ -15,8 +15,9 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
-import { clamp01, easeOut, easeOutBack, lerp } from './motion';
+import { clamp01, easeOut, lerp } from './motion';
 import './theme3.css';
+import { usePrefersReducedMotion } from './useClock';
 
 /* ---------- Общие помощники ---------- */
 
@@ -61,12 +62,11 @@ function ReadoutSlot({ options, children, warning = false, live = false }: {
 /* ---------- 3.1 Hover и press: состояния кнопки ---------- */
 
 const HOVER_READOUT_ENVELOPE = [
-  'transform: translateY(0) scale(1) · 700 мс',
-  'transform: translateY(-14px) scale(1) · 700 мс',
-  'transform: translateY(0) scale(0.90) · 700 мс',
+  'Сдвиг −14 px · масштаб 100% · 700 мс',
 ];
 
 export const DemoT3HoverPress: FC = () => {
+  const reduced = usePrefersReducedMotion();
   const [lift, setLift] = useState(3);
   const [compress, setCompress] = useState(0.96);
   const [dur, setDur] = useState(160);
@@ -109,21 +109,16 @@ export const DemoT3HoverPress: FC = () => {
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
         status={
           <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
-            {`transform: ${transform} · ${dur} мс`}
+            {`Сдвиг ${hovered && !pressed ? -lift : 0} px · масштаб ${pressed ? Math.round(compress * 100) : 100}% · ${reduced ? 0 : dur} мс`}
           </ReadoutSlot>
         }
       >
         <div className="button-inspector">
           <button
             type="button"
-            className="demo-btn"
-            style={{
-              transform,
-              boxShadow: shadow + ring,
-              transition: `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
-            }}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => {
+            className="t3-hit-area"
+            onPointerEnter={event => setHovered(event.pointerType !== 'touch')}
+            onPointerLeave={() => {
               setHovered(false);
               setPressed(false);
             }}
@@ -135,7 +130,13 @@ export const DemoT3HoverPress: FC = () => {
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
           >
-            Живая кнопка
+            <span className="demo-btn" style={{
+              transform,
+              boxShadow: shadow + ring,
+              transition: `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
+            }}>
+              Живая кнопка
+            </span>
           </button>
           <div className="state-inspector" aria-hidden="true">
             {rows.map((r) => (
@@ -157,8 +158,8 @@ export const DemoT3HoverPress: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Param label="Подъём при hover" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => v.toFixed(2)} />
+        <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
+        <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         <Param label="Длительность отклика" value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -176,6 +177,7 @@ interface Ripple {
 }
 
 export const DemoT3Feedback: FC = () => {
+  const reduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<FeedbackMode>('ripple');
   const [dur, setDur] = useState(280);
   const [count, setCount] = useState(0);
@@ -186,7 +188,7 @@ export const DemoT3Feedback: FC = () => {
 
   const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
     setCount((c) => c + 1);
-    if (mode === 'none') return;
+    if (mode === 'none' || reduced) return;
     if (mode === 'ripple') {
       const rect = e.currentTarget.getBoundingClientRect();
       // Клик с клавиатуры (Enter) приходит без координат — волна из центра
@@ -210,24 +212,25 @@ export const DemoT3Feedback: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Отклик на нажатие"
-        hint="Нажмите кнопку. Счётчик работает даже без анимации."
+        hint={reduced ? 'В системе включено уменьшение движения. Счётчик работает без волны и пульса.' : 'Нажмите кнопку. Счётчик работает даже без анимации.'}
         label="Демонстрация мгновенного отклика кнопки: ripple, пульс или его отсутствие"
       >
         <button
           type="button"
-          className="demo-btn"
+          className="t3-hit-area"
           onClick={handleClick}
-          style={{
+        >
+          <span className="demo-btn" style={{
             minWidth: 'min(220px, 100%)',
             transform: pulsing ? 'scale(0.94)' : 'scale(1)',
             filter: pulsing ? 'brightness(1.4)' : 'brightness(1)',
             transition: `transform ${feedbackDur}ms ${STANDARD_EASE}, filter ${feedbackDur}ms ${STANDARD_EASE}, background 160ms`,
-          }}
-        >
-          Отправить сообщение
-          {ripples.map((r) => (
-            <span key={r.id} className="ripple" style={{ left: r.x, top: r.y, animationDuration: `${dur}ms` }} />
-          ))}
+          }}>
+            Отправить сообщение
+            {ripples.map((r) => (
+              <span key={r.id} className="ripple" style={{ left: r.x, top: r.y, animationDuration: `${dur}ms` }} />
+            ))}
+          </span>
         </button>
         <div className="button-readout">
           <span className="stage-readout" aria-live="polite" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -293,7 +296,7 @@ export const DemoT3Loading: FC = () => {
   return (
     <DemoCard>
       <DemoStage
-        caption="Loading: блокировка и честное ожидание"
+        caption="Блокировка на время отправки"
         hint="Нажмите кнопку, затем во время отправки попробуйте нажать снова"
         label="Демонстрация состояния загрузки кнопки со спиннером и блокировкой повторных нажатий"
       >
@@ -509,6 +512,7 @@ const LIKE_CAPTIONS = ['лайков · контур', 'лайков · серд
 
 export const DemoT3Micro: FC = () => {
   const [pulseDur, setPulseDur] = useState(320);
+  const reduced = usePrefersReducedMotion();
   const [sparksOn, setSparksOn] = useState(true);
   const [liked, setLiked] = useState(false);
   const likes = liked ? 129 : 128;
@@ -533,22 +537,21 @@ export const DemoT3Micro: FC = () => {
     [],
   );
 
-  /** Пульс лайка: мгновенное сжатие 0.9 → рывок к 1.3 (easeOutBack) → мягкий возврат к 1 */
+  /** Same three transitions as Like in the Figma assignment: 70 + 160 + 160 ms by default. */
   const runPulse = useCallback((duration: number) => {
     if (pulseRafRef.current !== null) cancelAnimationFrame(pulseRafRef.current);
-    const back = easeOutBack(1.7);
     const t0 = performance.now();
-    const holdMs = 70; // мгновенное сжатие перед пружиной
+    const pressMs = 70;
     setScaleTransition('none');
     const step = (now: number) => {
-      const t = now - t0 - holdMs;
-      if (t < 0) {
-        setScale(0.9);
+      const elapsed = Math.max(0, now - t0);
+      if (elapsed < pressMs) {
+        setScale(lerp(1, 0.9, easeOut(elapsed / pressMs)));
         pulseRafRef.current = requestAnimationFrame(step);
         return;
       }
-      const p = clamp01(t / duration);
-      const s = p < 0.55 ? lerp(0.9, 1.32, back(p / 0.55)) : lerp(1.32, 1, easeOut((p - 0.55) / 0.45));
+      const p = clamp01((elapsed - pressMs) / duration);
+      const s = p < 0.5 ? lerp(0.9, 1.15, easeOut(p * 2)) : lerp(1.15, 1, easeOut(p * 2 - 1));
       setScale(s);
       if (p < 1) {
         pulseRafRef.current = requestAnimationFrame(step);
@@ -592,7 +595,23 @@ export const DemoT3Micro: FC = () => {
     }, 680);
   }, [setTimer]);
 
+  useEffect(() => {
+    if (!reduced) return;
+    clearAll();
+    if (pulseRafRef.current !== null) cancelAnimationFrame(pulseRafRef.current);
+    if (sparkRafRef.current !== null) cancelAnimationFrame(sparkRafRef.current);
+    setScale(1);
+    setSparks([]);
+    setPlus(false);
+    setPop(false);
+    setBurst(false);
+  }, [clearAll, reduced]);
+
   const handleLike = () => {
+    if (reduced) {
+      setLiked(value => !value);
+      return;
+    }
     clearAll();
     if (sparkRafRef.current !== null) {
       cancelAnimationFrame(sparkRafRef.current);
@@ -618,8 +637,7 @@ export const DemoT3Micro: FC = () => {
       setPlus(false);
       setPop(false);
       setScaleTransition(`transform 150ms ${STANDARD_EASE}`);
-      setScale(0.94);
-      setTimer(() => setScale(1), 90);
+      setScale(1);
     }
   };
 
@@ -628,8 +646,8 @@ export const DemoT3Micro: FC = () => {
       <DemoStage
         caption="Нажатие → отклик → результат"
         hint="Нажмите сердце, затем снимите лайк повторным кликом"
-        label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, пружинный пульс, счётчик и искры"
-        status={`пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
+        label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, короткий пульс, счётчик и искры"
+        status={reduced ? 'Без движения · только отметка и число' : `Пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
       >
         <div className="t3-like">
           <div className="t3-like-button">

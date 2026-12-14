@@ -63,10 +63,10 @@ export const DemoT4Morph: FC = () => {
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
-        caption="Морфинг menu → close"
+        caption="Из меню в крестик"
         hint="Крайние линии поворачиваются, средняя исчезает."
         label="Демонстрация морфинга иконки меню в крестик"
-        status={`${open ? 'close' : 'menu'} · ${duration} мс · ${easing}${reduced ? ' · reduced motion' : ''}`}
+        status={`${open ? 'Крестик' : 'Меню'} · ${reduced ? '0 мс' : `${duration} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
@@ -202,6 +202,7 @@ export const DemoT4Stroke: FC = () => {
             strokeWidth={2.2}
             strokeLinecap="round"
             style={{
+              visibility: pCircle === 0 ? 'hidden' : 'visible',
               strokeDasharray: lenC > 0 ? `${lenC} ${lenC}` : undefined,
               strokeDashoffset: lenC > 0 ? `${offC}` : undefined,
             }}
@@ -214,6 +215,7 @@ export const DemoT4Stroke: FC = () => {
             strokeLinecap="round"
             strokeLinejoin="round"
             style={{
+              visibility: pCheck === 0 ? 'hidden' : 'visible',
               strokeDasharray: lenK > 0 ? `${lenK} ${lenK}` : undefined,
               strokeDashoffset: lenK > 0 ? `${offK}` : undefined,
             }}
@@ -222,7 +224,7 @@ export const DemoT4Stroke: FC = () => {
         <div className="stroke-readout">
           <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--stage-text)' }}>{label}</span>
           <span className="stage-readout">
-            <span>Круг {offC.toFixed(1)}</span><span>Галочка {offK.toFixed(1)}</span>
+            <span>Круг {Math.round(pCircle * 100)}%</span><span>Галочка {Math.round(pCheck * 100)}%</span>
           </span>
         </div>
       </div>
@@ -232,9 +234,9 @@ export const DemoT4Stroke: FC = () => {
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
-        caption="Прорисовка контура · stroke-dashoffset"
-        hint="Передвиньте маркер времени, чтобы сравнить направление штрихов."
-        label="Демонстрация прорисовки SVG-иконки штрихом"
+        caption="Сначала круг, затем галочка"
+        hint="Нажмите отметку под шкалой: круг уже замкнулся, а галочка только начинает появляться. Сравните направление штрихов в двух строках."
+        label="Появление значка подтверждения по частям"
       >
         <div
           style={{
@@ -252,7 +254,7 @@ export const DemoT4Stroke: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} />
+        <PlaybackBar clock={clock} checkpoints={[segStart]} />
         <Param
           label="Длительность"
           value={duration}
@@ -293,20 +295,25 @@ export const DemoT4Heart: FC = () => {
   const [pulse, setPulse] = useState(1.35);
   const [burstMs, setBurstMs] = useState(620);
   const [sparksOn, setSparksOn] = useState(true);
+  const reduced = usePrefersReducedMotion();
   const burst = useClock(burstMs, { autoplay: false, loop: false });
+
+  useEffect(() => {
+    if (reduced) burst.seek(burstMs);
+  }, [burst.seek, burstMs, reduced]);
 
   const variantColor = variant === 'heart' ? '#ff5c7a' : '#ffc757';
 
-  // Пульс: подъём к пику на первых 42% длительности (easeOutBack), затем спад к 1
-  const shape = (p: number): number => (p < 0.42 ? easeOut(p / 0.42) : 1 - easeInOut(clamp01((p - 0.42) / 0.58)));
-  const scale = liked ? 1 + (pulse - 1) * shape(burst.progress) : 1;
+  // Два равных участка (по 310 мс при исходных настройках).
+  const shape = (p: number): number => (p < 0.5 ? easeOut(p * 2) : 1 - easeInOut(clamp01(p * 2 - 1)));
+  const scale = liked && !reduced ? 1 + (pulse - 1) * shape(burst.progress) : 1;
 
   const handleLike = () => {
     const next = !liked;
     setLiked(next);
     if (next) {
       setCount((c) => c + 1);
-      burst.replay();
+      if (!reduced) burst.replay();
     } else {
       setCount((c) => Math.max(0, c - 1));
       burst.pause();
@@ -332,7 +339,7 @@ export const DemoT4Heart: FC = () => {
           }}
         >
           <div style={{ position: 'relative', width: 200, height: 124, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {sparksOn &&
+            {sparksOn && !reduced &&
               liked &&
               Array.from({ length: SPARK_COUNT }, (_, i) => {
                 const p = itemProgress(burst.t, i * 26, Math.min(burstMs - i * 26, burstMs * 0.6), easeOut);
@@ -403,7 +410,7 @@ export const DemoT4Heart: FC = () => {
           </div>
           <div className="stage-readout icon-readout">
             <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
-            <span>Пульс ×{pulse.toFixed(2)}</span><span>{burstMs} мс</span>
+            <span>{reduced ? 'Без пульса' : `Пульс ×${pulse.toFixed(2)}`}</span><span>{reduced ? 0 : burstMs} мс</span>
           </div>
         </div>
       </DemoStage>
@@ -455,8 +462,9 @@ export const DemoT4OutlineFilled: FC = () => {
   const [active, setActive] = useState(false);
   const [duration, setDuration] = useState(360);
 
-  const d = Math.round(duration);
-  const driftMs = Math.round(duration * 2.4);
+  const reduced = usePrefersReducedMotion();
+  const d = reduced ? 0 : Math.round(duration);
+  const driftMs = Math.round(d * 2.4);
   const fillTransition = mode === 'jump' ? 'none' : `fill-opacity ${d}ms cubic-bezier(0, 0, 0.58, 1)`;
   const boxTransition =
     mode === 'jump'
@@ -471,7 +479,7 @@ export const DemoT4OutlineFilled: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Контур → заполненная"
-        hint="Переключите состояние и сравните, когда масштаб и заливка достигают цели."
+        hint={reduced ? 'В системе включено уменьшение движения. Масштаб и заливка меняются мгновенно.' : 'Переключите состояние и сравните, когда масштаб и заливка достигают цели.'}
         label="Демонстрация смены состояния иконки без резкого скачка"
       >
         <div
@@ -569,7 +577,7 @@ const SYSTEM_ICONS = [
 const KIND_LABELS: Record<ChaosConfig['kind'], string> = {
   spin: 'вращение',
   jump: 'прыжок',
-  blink: 'мигание',
+  blink: 'яркость',
 };
 
 type SystemMode = 'unified' | 'chaos';
@@ -622,8 +630,8 @@ export const DemoT4System: FC = () => {
         transform: `translateY(${((1 - p) * 20).toFixed(2)}px) scale(${(0.88 + 0.12 * pp).toFixed(3)})`,
       };
     }
-    const on = p > 0 && Math.floor(p * 4) % 2 === 0;
-    return { opacity: p === 0 ? 0.4 : on ? 1 : 0.15, transform: 'scale(1)' };
+    // One luminance swell rather than repeated, potentially rapid flashes.
+    return { opacity: 0.4 + pp * 0.6 - Math.sin(Math.PI * pp) * 0.42, transform: 'scale(1)' };
   };
 
   return (
@@ -632,7 +640,7 @@ export const DemoT4System: FC = () => {
         caption="Набор иконок: единый язык против хаоса"
         hint="Сравните единые правила движения и независимые эффекты на тех же трёх иконках."
         label="Сравнение системного и хаотичного наборов иконок"
-        status={`t = ${(clock.t / 1000).toFixed(2)} с`}
+        status={`${Math.round(clock.t)} мс`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="system-icons">

@@ -17,18 +17,30 @@ for (const [i, lesson] of ALL_LESSONS.entries()) {
   assert.equal(i + 1, lesson.globalNumber);
   assert.equal(i % 5 + 1, lesson.index);
   assert.ok(lesson.specs.length >= 3 && task.conditions.length >= 2 && task.steps.length >= 3 && task.criteria.length >= 3, id);
-  for (const paragraph of [lesson.demoGuide, ...lesson.whatHappens, ...lesson.whyItWorks, useCase.title, useCase.example,
+  assert.equal(task.tool, 'prototype', id);
+  if (i > 0) assert.equal(task.prerequisite, ALL_LESSONS[i - 1].task.artifact, id + ': previous result');
+  assert.match(task.agentsPrompt, /Проект «Полка».*Figma Design.*Prototype.*390 × 844 px/, id);
+  assert.ok(task.agentsPrompt.includes(`шаг ${i+1} из 30`), id);
+  for (const paragraph of [task.prerequisite, task.artifact, task.toolNote, lesson.goal, lesson.demoGuide, ...lesson.whatHappens, ...lesson.whyItWorks, useCase.title, useCase.example,
     useCase.avoid, task.hint, comparison.bad.text, comparison.good.text]) assert.ok(paragraph.trim(), id);
-  for (const line of [task.goal, ...task.conditions, ...task.steps, ...task.criteria]) {
+  for (const line of [task.goal, task.prerequisite, task.artifact, task.toolNote, task.hint, ...task.conditions, ...task.steps, ...task.criteria]) {
     assert.ok(task.agentsPrompt.includes(line), id + ': ' + line);
   }
   assert.doesNotMatch(task.agentsPrompt, /open overlay\s*→\s*smart animate/i);
 }
+assert.equal(new Set(ALL_LESSONS.map(({task}) => task.artifact)).size, 30);
 for (const [i, values] of [
-  [6, ['1000 мс', '240 px', 'Linear', 'Dissolve', '200 мс']],
+  [1, ['форма', 'Старт', 'Вход', '500 мс', 'Ease In Out']],
+  [6, ['1000 мс', '240 px', 'Linear', 'Instant', '−240']],
   [8, ['500 мс', '24', 'Ease Out', 'Ease In']],
-  [14, ['Ошибка сети', 'Перевод выполнен', '1400 мс', '240 мс']],
-  [26, ['280 мс', '−120 px', '400 px', 'Navigate to → Smart Animate']],
+  [14, ['Ошибка сети', 'Вход выполнен', 'Повторить', '1400 мс', '240 мс']],
+  [17, ['744 мс', '456 мс', 'поэтапное проявление']],
+  [22, ['Пять', '540 мс', '241 мс']],
+  [25, ['FLIP', 'Smart Animate', '320 мс']],
+  [26, ['280 мс', '−117 px', '390', 'Navigate to → Smart Animate']],
+  [28, ['Open overlay', 'Close overlay', 'Dissolve']],
+  [29, ['Главная', 'Сохранённые', '300 мс', 'Back']],
+  [30, ['Полный', 'Мягкий', 'Без движения', 'Instant', 'Dissolve', 'Сбой сети', 'Present']],
 ]) {
   const { task } = ALL_LESSONS[i - 1];
   for (const v of values) assert.ok(task.agentsPrompt.includes(v), i + ': ' + v);

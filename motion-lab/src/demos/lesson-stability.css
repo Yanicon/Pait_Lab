@@ -1,3 +1,27 @@
+/* Keep the timeline steady as 0 ms becomes 1000 ms, even on a 320 px screen. */
+.playback-bar .playback-time {
+  min-width: 13ch;
+  text-align: end;
+}
+.playback-marks {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  order: 3;
+  gap: var(--sp-2);
+}
+.playback-marks button {
+  min-height: var(--ui-control-min);
+  min-width: 10ch;
+  padding-inline: var(--sp-2);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+@container demo (max-width: 328px) {
+  .playback-bar .playback-time { font-size: .72rem; }
+  .playback-marks button { flex: 1; min-width: 0; white-space: nowrap; }
+}
+
 /* Theme 4–6: readouts and controls have their own layout, independent of the animation. */
 .demo-card:has(.stable-lesson-demo) .param-head {
   display: grid;
@@ -86,5 +110,6 @@ button.accordion-demo-question { cursor: pointer; }
 .navigation-status > span { grid-area: 1 / 1; }
 .navigation-status [aria-hidden] { visibility: hidden; }
 @container demo (max-width: 375px) {
+  .stroke-readout .stage-readout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .stable-lesson-demo .system-icon-readout { font-size: .72rem; }
 }

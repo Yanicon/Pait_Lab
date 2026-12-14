@@ -62,6 +62,26 @@ function useRafTransition(): {
   return { run, stop };
 }
 
+// Toggling inert would otherwise send keyboard users to the document body.
+// Transfer focus only on a navigation action, not when a demo control changes.
+function useScreenFocus(inDetail: boolean) {
+  const source = useRef<HTMLButtonElement | null>(null);
+  const back = useRef<HTMLButtonElement | null>(null);
+  const returning = useRef(false);
+
+  useLayoutEffect(() => {
+    if (inDetail) back.current?.focus({ preventScroll: true });
+    else if (returning.current) source.current?.focus({ preventScroll: true });
+    returning.current = false;
+  }, [inDetail]);
+
+  return {
+    back,
+    enter: (button: HTMLButtonElement) => { source.current = button; },
+    leave: () => { returning.current = true; },
+  };
+}
+
 /* ============================================================
    6.1 Связь экранов: переход сохраняет контекст
    ============================================================ */
@@ -93,10 +113,12 @@ const T6_SCREEN_ITEMS = [
 
 export function DemoT6Screens() {
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
+  const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
   const [mode, setMode] = useState<'keep' | 'hard'>('keep');
   const [duration, setDuration] = useState(280);
   const [hdrOn, setHdrOn] = useState(true);
+  const reduced = usePrefersReducedMotion();
 
   const { run, stop } = useRafTransition();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -128,7 +150,16 @@ export function DemoT6Screens() {
     [stop]
   );
 
+  useLayoutEffect(() => {
+    if (!reduced) return;
+    stop();
+    setHdrOn(true);
+    Object.assign(poseRef.current, screen === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
+    applyPose();
+  }, [reduced, screen, stop, applyPose]);
+
   const animatePose = (target: ScreenPose) => {
+    if (reduced) return;
     const from = { ...poseRef.current };
     run(
       duration,
@@ -159,7 +190,7 @@ export function DemoT6Screens() {
 
   const openItem = (id: number) => {
     setSelected(id);
-    if (mode === 'hard') {
+    if (mode === 'hard' && !reduced) {
       setScreen('detail');
       hardSwap('detail');
       return;
@@ -169,7 +200,7 @@ export function DemoT6Screens() {
   };
 
   const goBack = () => {
-    if (mode === 'hard') {
+    if (mode === 'hard' && !reduced) {
       setScreen('list');
       hardSwap('list');
       return;
@@ -196,7 +227,7 @@ export function DemoT6Screens() {
         tall
         label="Переход от списка к деталям внутри мини-экрана"
         hint="Переключите режим и проследите, остаётся ли шапка видимой во время перехода."
-        status={isKeep ? 'Шапка видна · плавно' : 'Шапка мигает · скачок'}
+        status={reduced ? 'Без движения · 0 мс' : isKeep ? 'Шапка видна · плавно' : 'Шапка мигает · скачок'}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -211,7 +242,7 @@ export function DemoT6Screens() {
               <div ref={listRef} inert={screen !== 'list'} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
                 <div className="mini-screen-body" style={{ gap: 12 }}>
                   {T6_SCREEN_ITEMS.map((it, i) => (
-                    <button key={it.title} type="button" className="mini-item" onClick={() => openItem(i)}>
+                    <button key={it.title} type="button" className="mini-item" onClick={e => { focus.enter(e.currentTarget); openItem(i); }}>
                       {it.title}
                     </button>
                   ))}
@@ -226,7 +257,8 @@ export function DemoT6Screens() {
                     type="button"
                     className="mini-item"
                     style={{ width: 'auto', alignSelf: 'flex-start', padding: '7px 14px' }}
-                    onClick={goBack}
+                    ref={focus.back}
+                    onClick={() => { focus.leave(); goBack(); }}
                   >
                     Назад
                   </button>
@@ -699,6 +731,8 @@ const T6_NAV_ITEMS = ['Новинки', 'Популярное', 'Архив'] as
 
 export function DemoT6Nav() {
   const [level, setLevel] = useState<1 | 2>(1);
+  const focus = useScreenFocus(level === 2);
+  const reduced = usePrefersReducedMotion();
   const [section, setSection] = useState<string>(T6_NAV_ITEMS[0]);
   const [mode, setMode] = useState<'coordinated' | 'random'>('coordinated');
   const [duration, setDuration] = useState(300);
@@ -731,10 +765,18 @@ export function DemoT6Nav() {
     [stop]
   );
 
+  useLayoutEffect(() => {
+    if (!reduced) return;
+    stop();
+    Object.assign(poseRef.current, level === 2 ? T6_NAV_PUSHED : T6_NAV_ROOT);
+    applyPose();
+  }, [reduced, level, stop, applyPose]);
+
   // Вперёд: новый слой въезжает справа (100% → 0), старый уходит влево с затемнением
   const push = () => {
     setLevel(2);
     setLastDir('push');
+    if (reduced) return;
     const from = { ...poseRef.current };
     run(
       duration,
@@ -754,6 +796,7 @@ export function DemoT6Nav() {
   const pop = () => {
     setLevel(1);
     setLastDir('pop');
+    if (reduced) return;
     const from = { ...poseRef.current };
     if (mode === 'random') {
       // Ориентация сломана: назад слой уезжает в ту же сторону, что и при «вперёд»
@@ -800,7 +843,6 @@ export function DemoT6Nav() {
 
   const forwardLike = lastDir === 'push' || (lastDir === 'pop' && mode === 'random');
   const backLike = lastDir === 'pop' && mode === 'coordinated';
-  const broken = mode === 'random' && lastDir === 'pop';
 
   return (
     <DemoCard>
@@ -813,7 +855,7 @@ export function DemoT6Nav() {
               </div>
               <div className="mini-screen-body" style={{ gap: 12 }}>
                 {T6_NAV_ITEMS.map((label) => (
-                  <button key={label} type="button" className="mini-item" onClick={() => { setSection(label); push(); }}>
+                  <button key={label} type="button" className="mini-item" onClick={e => { focus.enter(e.currentTarget); setSection(label); push(); }}>
                     {label}
                   </button>
                 ))}
@@ -826,13 +868,14 @@ export function DemoT6Nav() {
               </div>
               <div className="mini-screen-body" style={{ gap: 12 }}>
                 <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>
-                  Вы на уровень ниже: верхний слой приехал справа, нижний уехал влево и затемнился.
+                  {reduced ? 'Вы на уровень ниже. Нажмите «Назад», чтобы вернуться в каталог.' : 'Раздел открылся справа, а каталог сдвинулся влево и потемнел.'}
                 </div>
                 <button
                   type="button"
                   className="mini-item"
                   style={{ width: 'auto', alignSelf: 'flex-start', padding: '7px 14px' }}
-                  onClick={pop}
+                  ref={focus.back}
+                  onClick={() => { focus.leave(); pop(); }}
                 >
                   Назад
                 </button>
@@ -855,7 +898,7 @@ export function DemoT6Nav() {
             <span className="stage-readout navigation-status">
               <span aria-hidden="true">Назад: экран уходит вправо</span>
               <span aria-hidden="true">Назад: экран уходит влево</span>
-              <span>{broken ? 'Назад: экран уходит влево' : 'Назад: экран уходит вправо'}</span>
+              <span>{reduced ? 'Без движения · 0 мс' : mode === 'random' ? 'Назад: экран уходит влево' : 'Назад: экран уходит вправо'}</span>
             </span>
             <span className="stage-readout navigation-status">
               {T6_NAV_ITEMS.map(label => <span key={label} aria-hidden="true">Каталог → {label}</span>)}
@@ -916,6 +959,7 @@ export function DemoT6ReducedMotion() {
   const prefersReduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<T6RMMode>(() => (prefersReduced ? 'none' : 'full'));
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
+  const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
 
   const { run, stop } = useRafTransition();
@@ -946,6 +990,17 @@ export function DemoT6ReducedMotion() {
     },
     [stop]
   );
+
+  // A system change should stop a running transition too. The student can
+  // still explicitly select a different comparison mode after this.
+  useLayoutEffect(() => {
+    if (!prefersReduced) return;
+    stop();
+    setMode('none');
+    Object.assign(poseRef.current, T6_RM_IDLE);
+    applyPose();
+    setScreen('list');
+  }, [prefersReduced, stop, applyPose]);
 
   const openDetail = () => {
     if (screen === 'detail') return;
@@ -1076,7 +1131,7 @@ export function DemoT6ReducedMotion() {
                   <button
                     type="button"
                     className="mini-item"
-                    onClick={openDetail}
+                    onClick={e => { focus.enter(e.currentTarget); openDetail(); }}
                     style={{ background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)', fontWeight: 700, textAlign: 'center' }}
                   >
                     Открыть детали
@@ -1094,7 +1149,8 @@ export function DemoT6ReducedMotion() {
                     type="button"
                     className="mini-item"
                     style={{ width: 'auto', alignSelf: 'flex-start', padding: '7px 14px' }}
-                    onClick={goBack}
+                    ref={focus.back}
+                    onClick={() => { focus.leave(); goBack(); }}
                   >
                     Назад
                   </button>
@@ -1119,7 +1175,7 @@ export function DemoT6ReducedMotion() {
           onChange={changeMode}
         />
         <span className="demo-note">
-          Режим по умолчанию берётся из системной настройки: при включённом prefers-reduced-motion сцена стартует в режиме «Без движения».
+          Если в системе включено уменьшение движения, пример откроется в режиме «Без движения». В Figma сравните две версии перехода: Dissolve за 120 мс и Instant.
         </span>
       </div>
     </DemoCard>

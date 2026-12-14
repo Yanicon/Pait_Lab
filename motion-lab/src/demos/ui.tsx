@@ -11,7 +11,8 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Badge, Button } from '../components/ui/Kit';
 import { type Clock, usePrefersReducedMotion } from './useClock';
-import { sec } from './motion';
+import { ms } from './motion';
+import './lesson-stability.css';
 
 /* ---------- Иконки воспроизведения ---------- */
 
@@ -89,12 +90,11 @@ export function DemoStage({ children, caption, hint, status, tall, short, style,
 
 export interface PlaybackBarProps {
   clock: Clock;
-  /** Скрыть скраббер (для простых демо) */
-  noScrub?: boolean;
-  extra?: ReactNode;
+  /** Exact points to inspect, in ms, for the current parameter values. */
+  checkpoints?: number[];
 }
 
-export function PlaybackBar({ clock, noScrub, extra }: PlaybackBarProps) {
+export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
   const reduced = usePrefersReducedMotion();
   return (
     <div className="demo-controls playback-bar" role="group" aria-label="Управление воспроизведением">
@@ -108,25 +108,35 @@ export function PlaybackBar({ clock, noScrub, extra }: PlaybackBarProps) {
       <Button variant="secondary" className="playback-replay" onClick={clock.replay} aria-label="Повторить с начала">
         <span className="demo-button-label"><ReplayIcon /> С начала</span>
       </Button>
-      {!noScrub && (
-        <input
-          type="range"
-          className="scrub"
-          min={0}
-          max={Math.round(clock.duration)}
-          step={1}
-          value={Math.round(clock.t)}
-          aria-valuetext={`${Math.round(clock.t)} мс из ${Math.round(clock.duration)} мс`}
-          onChange={(e) => { clock.pause(); clock.seek(Number(e.target.value)); }}
-          aria-label="Перемотка по таймлайну"
-          style={{ '--fill': `${clock.progress * 100}%` } as CSSProperties}
-        />
-      )}
+      <input
+        type="range"
+        className="scrub"
+        min={0}
+        max={Math.round(clock.duration)}
+        step={1}
+        value={Math.round(clock.t)}
+        aria-valuetext={`${Math.round(clock.t)} мс из ${Math.round(clock.duration)} мс`}
+        onChange={(e) => { clock.pause(); clock.seek(Number(e.target.value)); }}
+        aria-label="Перемотка по шкале времени"
+        style={{ '--fill': `${clock.progress * 100}%` } as CSSProperties}
+      />
       <span className="playback-time">
-        {(clock.t / 1000).toFixed(2)} / {sec(clock.duration)}
+        {Math.round(clock.t)} / {ms(clock.duration)}
       </span>
       {reduced && <Badge>Без автозапуска</Badge>}
-      {extra}
+      {checkpoints && (
+        <div className="playback-marks" role="group" aria-label="Остановить на отметке">
+          {checkpoints.map((point, index) => {
+            const time = Math.round(point);
+            return (
+              <Button key={index} variant="secondary" aria-label={`Остановить на отметке ${ms(time)}`}
+                onClick={() => { clock.pause(); clock.seek(time); }}>
+                {ms(time)}
+              </Button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

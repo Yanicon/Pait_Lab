@@ -6,7 +6,7 @@
 
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { useMemo, useState } from 'react';
-import { useClock } from './useClock';
+import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, Ball, PlayIcon } from './ui';
 import { clamp01, itemProgress, easeInOut, easeOut } from './motion';
 
@@ -28,7 +28,7 @@ export function DemoT1Motion() {
         caption="Один объект · четыре свойства"
         tall
         hint="Отключайте свойства под сценой. Ползунок задаёт время движения в одну сторону."
-        status={`t = ${(clock.t / 1000).toFixed(2)} с · прогресс ${(e * 100).toFixed(0)}%`}
+        status={`${Math.round(clock.t)} мс · прогресс ${(e * 100).toFixed(0)}%`}
       >
         <div className="stage-track">
           <div
@@ -46,7 +46,7 @@ export function DemoT1Motion() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} noScrub />
+        <PlaybackBar clock={clock} />
         <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
         <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
         <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
@@ -68,7 +68,7 @@ function mixColor(t: number): string {
 
 export function DemoT1Keyframes() {
   const [bPos, setBPos] = useState(50);
-  const [trail, setTrail] = useState(true);
+  const [trail, setTrail] = useState(false);
   const duration = 1200;
   const clock = useClock(duration, { autoplay: true, loop: true });
 
@@ -93,7 +93,7 @@ export function DemoT1Keyframes() {
 
   return (
     <DemoCard>
-      <DemoStage caption="A → B → C" tall status="Ключевые кадры: 0%, 50%, 100%" hint="Три ключевых состояния; между ними — интерполяция">
+      <DemoStage caption="A → B → C" tall status="Ключевые кадры: 0%, 50%, 100%" hint="Нажмите «600 мс», чтобы остановиться в точке B. Между ключевыми состояниями программа рассчитывает промежуточные кадры.">
         <div className="stage-track stage-track-keys">
           {/* Траектория */}
           {trail && (
@@ -143,7 +143,7 @@ export function DemoT1Keyframes() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} />
+        <PlaybackBar clock={clock} checkpoints={[duration / 2]} />
         <Param label="Позиция точки B" value={bPos} min={20} max={80} step={1} onChange={setBPos} format={(v) => `${Math.round(v)}%`} />
         <StageChip on={trail} onClick={() => setTrail((v) => !v)}>Показать траекторию</StageChip>
       </div>
@@ -166,7 +166,7 @@ export function DemoT1Duration() {
 
   return (
     <DemoCard>
-      <DemoStage caption="Одно движение · три длительности" tall hint="Обратите внимание на разный «вес» движения">
+      <DemoStage caption="Одно движение · три длительности" tall hint="Задержка сдвигает старт всех трёх квадратов. Нажмите отметку под шкалой, чтобы увидеть финиш второго.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 26, width: 'min(560px, 100% - 56px)' }}>
           {variants.map((v) => {
             const p = itemProgress(clock.t, delay, v.dur, easeOut);
@@ -195,7 +195,7 @@ export function DemoT1Duration() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} />
+        <PlaybackBar clock={clock} checkpoints={[delay + 400]} />
         <Param label="Задержка (delay)" value={delay} min={0} max={1200} step={20} onChange={setDelay} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -205,6 +205,7 @@ export function DemoT1Duration() {
 /* ---------- 1.4 Расстояние и масштаб движения ---------- */
 
 export function DemoT1Distance() {
+  const reduced = usePrefersReducedMotion();
   const [distance, setDistance] = useState(120);
   const [duration, setDuration] = useState(360);
   const clock = useClock(duration, { autoplay: false, loop: false, poster: 1 });
@@ -249,10 +250,10 @@ export function DemoT1Distance() {
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <div className="playback-bar">
           <IconButton className="play-btn" label="Повторить появление" icon={<PlayIcon />} variant="primary" onClick={clock.replay} />
-          <span className="playback-time">{(t / 1000).toFixed(2)} с</span>
+          <span className="playback-time">{Math.round(t)} мс</span>
         </div>
-        <Param label="Дистанция правой карточки" value={distance} min={40} max={240} step={4} onChange={(v) => { setDistance(v); clock.replay(); }} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Длительность" value={duration} min={150} max={1500} step={10} onChange={(v) => { setDuration(v); clock.replay(); }} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Дистанция правой карточки" value={distance} min={40} max={240} step={4} onChange={(v) => { setDistance(v); if (!reduced) clock.replay(); }} format={(v) => `${Math.round(v)} px`} />
+        <Param label="Длительность" value={duration} min={150} max={1500} step={10} onChange={(v) => { setDuration(v); if (!reduced) clock.replay(); }} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
   );
@@ -304,7 +305,7 @@ export function DemoT1Combine() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} noScrub />
+        <PlaybackBar clock={clock} />
         <Segmented
           ariaLabel="Режим демо"
           options={[

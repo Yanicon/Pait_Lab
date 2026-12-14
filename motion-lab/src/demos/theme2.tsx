@@ -176,6 +176,10 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
     [springCompare, overshoot, defaultPresetId]
   );
   const eased = preset.fn(clock.progress);
+  const fractions = defaultPresetId === 'linear' ? [0.25, 0.5, 0.75]
+    : defaultPresetId === 'ease-in-out' ? [0.2, 0.5, 0.8]
+    : defaultPresetId === 'ease-in' ? [0.25]
+    : springCompare ? [4 / 7] : [0.5];
 
   // The comparison is a static path, not another moving object.
   const excessiveFn = useMemo(
@@ -190,12 +194,12 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
         hint={hint}
         tall
         label={stageLabel}
-        status={`t = ${(clock.t / 1000).toFixed(2)} с · прогресс ${Math.round(eased * 100)}%`}
+        status={`${Math.round(clock.t)} мс · прогресс ${Math.round(eased * 100)}%`}
       >
         <CurveGraph preset={preset} time={clock.progress} ghostFn={springCompare ? excessiveFn : undefined} />
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры лаборатории кривых">
-        <PlaybackBar clock={clock} />
+        <PlaybackBar clock={clock} checkpoints={fractions.map(position => position * duration)} />
         <Param
           label="Длительность"
           value={duration}
@@ -216,6 +220,9 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
             format={(v) => `×${v.toFixed(2)}`}
           />
         )}
+        <p className="demo-note">
+          В Figma откройте Curve → Custom bezier. Координаты двух точек: {preset.bezier.map(value => Number(value.toFixed(3))).join(', ')}.
+        </p>
       </div>
     </DemoCard>
   );
@@ -230,8 +237,8 @@ export function DemoT2Linear() {
     <CurveLab
       defaultPresetId="linear"
       defaultDuration={1000}
-      caption="Постоянная скорость · linear"
-      hint="cubic-bezier(0, 0, 1, 1) — прямая из угла в угол: маркер идёт по ней без ускорений и торможений. Равные отрезки за равное время."
+      caption="Постоянная скорость · Linear"
+      hint="Нажимайте отметки под шкалой. За каждую четверть времени маркер проходит четверть пути."
       stageLabel="График линейной кривой: постоянная скорость движения"
     />
   );
@@ -244,8 +251,8 @@ export function DemoT2EaseIn() {
     <CurveLab
       defaultPresetId="ease-in"
       defaultDuration={800}
-      caption="Разгон · ease-in"
-      hint="cubic-bezier(0.42, 0, 1, 1) — кривая прижата к оси времени и срывается вверх: медленный старт, стремительный финиш без торможения."
+      caption="Разгон · Ease In"
+      hint="В начале кривая почти горизонтальная: за четверть времени маркер проходит меньше десятой части пути. К финишу он ускоряется."
       stageLabel="График ease-in: разгон движения"
     />
   );
@@ -258,8 +265,8 @@ export function DemoT2EaseOut() {
     <CurveLab
       defaultPresetId="ease-out"
       defaultDuration={500}
-      caption="Мягкая остановка · ease-out"
-      hint="cubic-bezier(0, 0, 0.58, 1) — кривая резко уходит от нуля и выполаживается к цели: быстрый приход и длинное торможение."
+      caption="Мягкая остановка · Ease Out"
+      hint="К середине времени маркер проходит больше половины пути. У цели кривая выравнивается, движение плавно останавливается."
       stageLabel="График ease-out: замедление к остановке"
     />
   );
@@ -272,8 +279,8 @@ export function DemoT2EaseInOut() {
     <CurveLab
       defaultPresetId="ease-in-out"
       defaultDuration={800}
-      caption="Плавный старт и финиш · ease-in-out"
-      hint="cubic-bezier(0.42, 0, 0.58, 1) — симметричная S-кривая: элемент и уходит со своего места, и приходит на новое без рывков."
+      caption="Плавный старт и финиш · Ease In Out"
+      hint="По краям S-образной кривой маркер движется медленно, а в середине быстрее всего. Сравните три отметки."
       stageLabel="График ease-in-out: плавные старт и финиш"
     />
   );

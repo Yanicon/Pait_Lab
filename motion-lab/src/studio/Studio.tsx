@@ -18,6 +18,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
 import { ALL_LESSONS, getLesson } from '../data/course';
+import { FIGMA_RESOURCES, type ResourceLink } from '../data/figmaResources';
 import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
@@ -67,6 +68,26 @@ const SHOWCASE_LINKS = [
     note: 'Интерактивные эффекты с примерами и исходным кодом.',
   },
 ];
+
+function ResourceCards({ links }: { links: ResourceLink[] }) {
+  return (
+    <ul className="footer-links">
+      {links.map(({ name, url, note }) => (
+        <li key={url}>
+          <a className="footer-link" href={url} target="_blank" rel="noopener noreferrer">
+            <Card className="footer-link-body" padding={4}>
+              <div className="footer-link-head">
+                <Text className="footer-link-name" weight="semibold">{name}</Text>
+                <Icon icon="externalLink" size="sm" color="secondary" aria-hidden="true" />
+              </div>
+              <Text as="p" className="footer-link-note" color="secondary">{note}</Text>
+            </Card>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Studio() {
   const { user, signOut, rename } = useAuth();
@@ -293,24 +314,19 @@ export function Studio() {
       <footer className="footer" id="inspiration">
         <div className="shell-rail footer-showcase">
           <div className="footer-showcase-head">
-            <Heading level={2} className="footer-showcase-title">Где искать вдохновение</Heading>
+            <Heading level={2} className="footer-showcase-title">Полезные ссылки</Heading>
             <Text color="secondary" className="footer-showcase-note">Ссылки откроются в новой вкладке.</Text>
           </div>
-          <ul className="footer-links">
-            {SHOWCASE_LINKS.map((s) => (
-              <li key={s.url}>
-                <a className="footer-link" href={s.url} target="_blank" rel="noopener noreferrer">
-                  <Card className="footer-link-body" padding={4}>
-                    <div className="footer-link-head">
-                      <Text className="footer-link-name" weight="semibold">{s.name}</Text>
-                      <Icon icon="externalLink" size="sm" color="secondary" aria-hidden="true" />
-                    </div>
-                    <Text as="p" className="footer-link-note" color="secondary">{s.note}</Text>
-                  </Card>
-                </a>
-              </li>
-            ))}
-          </ul>
+          {FIGMA_RESOURCES.map(({ title, links }) => (
+            <section key={title} className="footer-resource-group" aria-label={title}>
+              <Heading level={3}>{title}</Heading>
+              <ResourceCards links={links} />
+            </section>
+          ))}
+          <section className="footer-resource-group" aria-label="Где искать вдохновение">
+            <Heading level={3}>Где искать вдохновение</Heading>
+            <ResourceCards links={SHOWCASE_LINKS} />
+          </section>
           <div className="footer-inner">
             <Text type="supporting">PAIT Lab · Анимация в интерфейсах</Text>
             <Text type="supporting">Прогресс сохраняется в этом браузере.</Text>

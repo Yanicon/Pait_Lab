@@ -1,4 +1,24 @@
-/* Scene layout only. Motion on each sample lives in theme3.tsx. */
+/* Only the visual face moves. A cursor at the edge must not leave the target
+   when a lift or a press starts. Keep keyboard focus on the stable button. */
+.t3-hit-area {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  border: none;
+  border-radius: var(--ui-control);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.t3-hit-area:focus-visible { outline: none; }
+.t3-hit-area:focus-visible > .demo-btn {
+  outline: 2px solid var(--stage-text);
+  outline-offset: 3px;
+}
+.t3-hit-area > .demo-btn { width: 100%; }
+.demo-scene > .t3-hit-area { width: min(220px, 100%); }
+
 .demo-scene > .button-readout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -15,6 +15,10 @@ export interface MotionSpec {
 export type FigmaTool = 'prototype' | 'motion';
 
 export interface LessonTask {
+  /** Что уже должно быть в сквозном прототипе до начала задания. */
+  prerequisite: string;
+  /** Проверяемый результат, которым заканчивается этот шаг. */
+  artifact: string;
   /** Конкретный результат, который нужно спроектировать в Figma */
   goal: string;
   /** Основной инструмент Figma: Smart-Animate прототип или таймлайн Figma Motion */

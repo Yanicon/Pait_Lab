@@ -1,7 +1,7 @@
 /* ============================================================
    Motion Lab — Тема 5: Блоки и композиция. Демо-компоненты.
    Появление карточек, stagger-ритм списка, staging и иерархия
-   внимания, раскрытие блоков и FLIP-перестроение сетки.
+   внимания, раскрытие блоков и Перестановка плиток в сетке.
    ============================================================ */
 
 import './lesson-stability.css';
@@ -16,6 +16,7 @@ import { clamp01, itemProgress, easeOut, linear } from './motion';
 type AppearMode = 'opacity' | 'translate' | 'both' | 'fly';
 
 export function DemoT5CardAppear() {
+  const reduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<AppearMode>('both');
   const [distance, setDistance] = useState(16);
   const [duration, setDuration] = useState(320);
@@ -60,16 +61,16 @@ export function DemoT5CardAppear() {
             { value: 'fly', label: 'Вылет' },
           ]}
           value={mode}
-          onChange={(m) => { setMode(m); clock.replay(); }}
+          onChange={(m) => { setMode(m); if (!reduced) clock.replay(); }}
         />
           <Param
             label="Дистанция"
             disabled={isFly || mode === 'opacity'}
-            value={distance}
-            min={4}
-            max={120}
+            value={mode === 'opacity' ? 0 : dist}
+            min={mode === 'opacity' ? 0 : 4}
+            max={isFly ? 140 : 120}
             step={1}
-            onChange={(v) => { setDistance(v); clock.replay(); }}
+            onChange={(v) => { setDistance(v); if (!reduced) clock.replay(); }}
             format={(v) => `${Math.round(v)} px`}
           />
         <Param
@@ -78,7 +79,7 @@ export function DemoT5CardAppear() {
           min={150}
           max={1600}
           step={10}
-          onChange={(v) => { setDuration(v); clock.replay(); }}
+          onChange={(v) => { setDuration(v); if (!reduced) clock.replay(); }}
           format={(v) => `${Math.round(v)} мс`}
         />
         <p className="demo-note">
@@ -101,7 +102,7 @@ export function DemoT5Stagger() {
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="Передвиньте маркер на 240 мс и сравните прогресс строк.">
+      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="На исходных настройках нажмите «240 мс». Пятая строка только начинает появляться, а первая уже почти на месте.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
@@ -133,16 +134,16 @@ export function DemoT5Stagger() {
             );
           })}
           <span className="stage-readout" style={{ marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
-            stagger {stagger} мс · элемент {itemDur} мс · бюджет списка {stagger * 4 + itemDur} мс
+            Интервал {stagger} мс · строка {itemDur} мс · весь список {stagger * 4 + itemDur} мс
           </span>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} />
+        <PlaybackBar clock={clock} checkpoints={[stagger * 4]} />
         <StageChip on={waveOn} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
           Показать волну
         </StageChip>
-        <Param label="Интервал stagger" value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Интервал между строками" value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" value={itemDur} min={150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -176,7 +177,7 @@ export function DemoT5Hierarchy() {
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Staging карточки товара" hint="Сравните, в какой момент видны товар и кнопка «Купить».">
+      <DemoStage className="stable-lesson-demo" caption="Порядок появления элементов карточки" hint="Сравните, в какой момент видны товар и кнопка «Купить».">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: 'min(340px, 86%)' }}>
           <div style={{ position: 'relative', ...anim(delays.title, false) }}>
             <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--stage-text)' }}>Кроссовки «Trail Pro»</span>
@@ -194,15 +195,18 @@ export function DemoT5Hierarchy() {
                 gap: 8,
               }}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-                <rect x="3.2" y="4.2" width="17.6" height="15.6" rx="3" />
-                <circle cx="9" cy="10" r="1.8" />
-                <path d="M4.5 17.5l4.5-4.5 3 3 3.5-3.5 3.5 3.5" strokeLinejoin="round" />
+              <svg width="176" height="80" viewBox="0 0 176 80" fill="none" role="img" aria-label="Белый кроссовок с оранжевой подошвой">
+                <ellipse cx="88" cy="68" rx="70" ry="5" fill="#121726" opacity=".52" />
+                <path d="M19 54q-1-18 7-35l6-3q11 17 31 9l8-12q5-4 12 3 27 23 54 24 15 1 19 13l-6 7H26Z" fill="#eef5ff" />
+                <path d="M20 50l4-16q21-1 35 13l20-13 9 2-17 18H39Z" fill="#92bbeb" />
+                <path d="M22 40q16 4 22 13l-22 2ZM84 52l16-13 27 6-14 8Z" fill="#295ba6" />
+                <path d="M81 22l-9 5m16 0-9 5m16 0-9 5m16 0-9 5" stroke="#264b87" strokeWidth="3" strokeLinecap="round" />
+                <path d="M15 50q49 7 97 2l43-4q6 4 3 11-22 7-51 7H24q-10-2-9-16Z" fill="#ff622e" />
+                <path d="M17 53q58 10 140-2M32 64h21m9 0h8m26 0h20" stroke="#fff4e9" strokeWidth="3" strokeLinecap="round" />
               </svg>
-              <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>Фото товара</span>
             </div>
           </div>
-          <b className="stage-readout">4 990 ₽</b>
+          <b className="stage-readout" style={anim(delays.title, false)}>4 990 ₽</b>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ position: 'relative', ...anim(delays.cta, true) }}>
               <div className="demo-btn" style={{ padding: '11px 26px', fontSize: '0.85rem', transition: 'none' }}>Купить</div>
@@ -355,9 +359,8 @@ export function DemoT5Accordion() {
           onChange={(v) => setInstant(v === 'instant')}
         />
         <p className="demo-note">
-          Заголовок — настоящая кнопка с aria-expanded и aria-controls; контент не удаляется из DOM, поэтому фокус сохраняется
-          при закрытии. Открытие одного блока закрывает второй — классическое поведение accordion. При prefers-reduced-motion
-          раскрытие выполняется мгновенно.
+          В Figma поместите ответ во фрейм с Clip content. В закрытом варианте уменьшите его высоту, в открытом покажите
+          ответ полностью и поверните стрелку на 180°. Сравните Smart Animate и Instant.
         </p>
       </div>
     </DemoCard>
@@ -397,6 +400,14 @@ export function DemoT5Reorder() {
     setPermIndex((i) => (i + 1) % FLIP_PERMS.length);
   };
 
+  function cancelTiles() {
+    tileRefs.current.forEach(tile => tile.getAnimations().forEach(animation => animation.cancel()));
+  }
+
+  useLayoutEffect(() => {
+    if (reduced || speed === 'jump') cancelTiles();
+  }, [speed, reduced]);
+
   // Last + Invert + Play: после рендера замеряем новые позиции и проигрываем
   // обратный transform до нуля через WAAPI (residual-стили не остаются).
   useLayoutEffect(() => {
@@ -424,7 +435,7 @@ export function DemoT5Reorder() {
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="FLIP-перестроение сетки" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
+      <DemoStage className="stable-lesson-demo" caption="Перестановка плиток в сетке" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
         <div className="flip-grid">
           {order.map((tile) => (
             <div
@@ -453,17 +464,18 @@ export function DemoT5Reorder() {
           value={speed}
           onChange={setSpeed}
         />
-        <Param label="Длительность FLIP" value={dur} min={200} max={1400} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность перехода" value={dur} min={200} max={1400} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
         <StageReset
           onClick={() => {
             firstRects.current = null;
+            cancelTiles();
             setPermIndex(0);
           }}
           label="В начало"
         />
         <p className="demo-note">
-          FLIP: First — замер старой позиции, Last — новая после рендера, Invert — обратный transform, Play — переход к нулю
-          за {dur} мс с ease-out. В режиме «Скачком» и при prefers-reduced-motion перестановка выполняется мгновенно.
+          В Figma дублируйте фрейм и переставьте плитки, сохранив имена и вложенность слоёв.
+          Для плавного перехода выберите Smart Animate, Ease Out и {dur} мс. Для сравнения поставьте Instant.
         </p>
       </div>
     </DemoCard>

@@ -43,6 +43,8 @@ try {
     assert.ok(await page.getByRole('heading', { name: 'План работы', exact: true }).isVisible());
     assert.ok(await page.getByRole('heading', { name: 'Пример запроса для Figma Agents', exact: true }).isVisible());
     assert.ok(await page.locator('.task-steps li').count() >= 3);
+    assert.equal(await page.locator('.project-bridge dd').count(), 2);
+    assert.ok(await page.locator('.project-bridge').getByText(`Шаг ${i + 1} из 30`, { exact: true }).isVisible());
     assert.ok(await page.getByRole('button', { name: 'Показать подсказку', exact: true }).isVisible());
     const replay = page.getByRole('button', { name: 'Повторить с начала' });
     if (await replay.count() === 1 && await replay.isEnabled()) await replay.click();
