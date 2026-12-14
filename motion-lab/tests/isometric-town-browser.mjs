@@ -11,16 +11,19 @@ const sizes=[[2048,1000],[1440,900],[1024,768],[768,900],[390,844],[320,568],[56
 const shots=process.env.PAIT_ISO_SHOTS;
 if(shots)await mkdir(shots,{recursive:true});
 try {
-  for(const mode of ['canvas','raster']){
+  for(const mode of ['night','raster']){
     const page=await browser.newPage({reducedMotion:'reduce'}),errors=[];
     page.on('pageerror',err=>errors.push(err.message));
-    if(mode==='raster')await page.addInitScript(()=>{HTMLCanvasElement.prototype.getContext=()=>null});
+    if(mode==='raster'){
+      await page.route('**/christmas/night/night-village-*.webp',r=>r.abort());
+      await page.addInitScript(()=>{HTMLCanvasElement.prototype.getContext=()=>null});
+    }
     await page.goto(base+'#/games');
     await page.locator('.gate-form input').fill('Isometric QA');
     await page.locator('.gate-form button[type=submit]').click();
-    const town=page.locator('.winter-town[data-city-renderer="'+(mode==='canvas'?'canvas-iso':'raster')+'"]');
+    const town=page.locator('.winter-town[data-city-renderer="'+(mode==='night'?'blender-plate':'raster')+'"]');
     await town.waitFor();
-    if(mode==='canvas')await town.and(page.locator('[data-city-plaza=three]')).waitFor();
+    if(mode==='night')await town.and(page.locator('[data-city-ready=yes][data-train-art=blender]')).waitFor();
     for(const [w,h] of sizes){
       await page.setViewportSize({width:w,height:h});
       await page.evaluate(async()=>{
@@ -38,17 +41,17 @@ try {
           if(a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)collisions.push([i,j]);
         }
         const css=getComputedStyle(el), png=css.backgroundImage.match(/url\("(.*)"\)/);
-        return {outside,collisions,art:png?.[1]};
+        return {outside,collisions,art:png?.[1]??el.querySelector('.night-plate')?.currentSrc};
       });
       assert.deepEqual(overlaps.outside,[],mode+' '+w+'×'+h+' clipped destinations');
       assert.deepEqual(overlaps.collisions,[],mode+' '+w+'×'+h+' overlapping controls');
-      if(mode==='raster')assert.ok((await page.request.get(overlaps.art)).ok(),mode+' '+w+'×'+h+' missing backdrop');
+      assert.ok((await page.request.get(overlaps.art)).ok(),mode+' '+w+'×'+h+' missing backdrop');
       if(shots&&[1440,390,568,320].includes(w))await town.screenshot({path:join(shots,w+'x'+h+'-'+mode+'.png')});
     }
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log('The four destinations and progress panel fit eight viewport sizes in live WebGL/Canvas and offline raster.');
+  console.log('The four destinations and progress panel fit eight viewport sizes in the baked night city and offline raster.');
 } finally {
   await browser.close();await new Promise(r=>host.httpServer.close(r));
 }

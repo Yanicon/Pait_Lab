@@ -120,7 +120,7 @@ async function visit(width,height) {
   await page.getByRole('link',{name:'Зимние игры',exact:true}).click();
   await ready('.winter-town[data-city-renderer] .town-pin');
   if (desktop && await page.locator('.winter-town[data-quality=full]').count()) {
-    await ready('.winter-town[data-city-plaza=three]');
+    await ready('.winter-town[data-city-ready=yes]');
   }
   await audit('14-town');
   await byButton('Меню').click();

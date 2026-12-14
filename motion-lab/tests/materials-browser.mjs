@@ -25,6 +25,8 @@ async function winter(withTextures) {
   page.on('response',r=>{
     if(r.ok()&&r.url().includes('/christmas/materials/')) delivered.add(new URL(r.url()).pathname.split('/').at(-1));
   });
+  // Exercise live material loading in the legacy renderer retained for a missing baked plate.
+  await page.route('**/christmas/night/night-village-*.webp',r=>r.abort());
   const canvas=page.locator('.winter-town[data-city-plaza="three"] .town-plaza3d');
   if(!withTextures)await page.route('**/christmas/materials/*',r=>r.abort());
   await enter(page,'#/games');
@@ -43,8 +45,9 @@ async function winter(withTextures) {
   if(withTextures)await page.locator('.x-scene3d[data-wood-material="polyhaven"]').waitFor();
   const house=await page.locator('.x-scene3d-canvas').screenshot(shots?{path:resolve(shots,withTextures?'oak-house.png':'oak-fallback.png')}:undefined);
   if(shots)await page.screenshot({path:resolve(shots,withTextures?'house.png':'house-fallback.png')});
-  await page.getByRole('button',{name:'Релиз без правок',exact:true}).click();
-  await page.getByRole('status').filter({hasText:'самое редкое желание'}).waitFor();
+  await page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
+  assert.equal(await page.locator('.town-house button').count(),0);
   if(withTextures)assert.deepEqual([...delivered].sort(),['oak-diffuse.webp','oak-roughness.webp','snow-diffuse.webp','snow-normal.webp','snowy-forest-light.hdr']);
   else assert.equal(delivered.size,0);
   await page.close();
@@ -71,7 +74,7 @@ try {
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('Poly Haven: actual ground and oak pixels, HDR environment, fallbacks and Santa interactions; two flat color games load no materials.');
+  console.log('Poly Haven: actual ground and oak pixels, HDR environment, fallbacks and the Santa greeting; two flat color games load no materials.');
 }finally{
   await browser.close();
   await new Promise(resolve=>host.httpServer.close(resolve));

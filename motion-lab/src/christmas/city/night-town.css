@@ -1,0 +1,26 @@
+/* The baked Cycles plate and the live objects share a square-pixel projector. */
+.winter-town.winter-night {
+  background: linear-gradient(168deg, #38446a, #344660 39%, #526988);
+}
+.winter-night .night-plate {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+}
+.winter-night::after {
+  background: linear-gradient(180deg, #07102412, transparent 20% 79%, #08112529);
+}
+.winter-night .town-pin {
+  --pin-width: min(196px, 33vw);
+}
+@media (max-width:680px) {
+  .winter-night .town-pin { --pin-width: min(150px, 39vw); }
+}
+@media (max-width:430px) {
+  .winter-night .town-pin { --pin-width: 40vw; }
+}
+@media (max-height:380px) {
+  .winter-night .town-pin { --pin-width: min(146px, 39vw); }
+}

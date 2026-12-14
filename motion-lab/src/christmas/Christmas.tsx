@@ -6,7 +6,7 @@ import { useReducedMotion } from 'framer-motion';
 import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
-import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, leaveLetter, unwrapParcel, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
+import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
 import { GameArt, GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
 import Scene3D from './scene3d';
@@ -117,28 +117,20 @@ function downloadTownDiploma(name:string, source:HTMLElement){
   const link=document.createElement('a');link.href=file;link.download='PAIT-Lab-Zimniy-Gorod.svg';link.click();
   setTimeout(()=>URL.revokeObjectURL(file),2000);
 }
-const letters=[
-  {id:1,label:'Больше снежных дней',reply:'Санта попросил прогноз: снег в городе ещё задержится.'},
-  {id:2,label:'Побольше тёплых встреч',reply:'Санта передал эльфам: горячее какао сегодня для всех.'},
-  {id:3,label:'Релиз без правок',reply:'Санта положил письмо в сейф. Это самое редкое желание.'},
-] as const;
-function SantaHouse({mail,parcel,onLetter,onParcel,motion,low}:{mail:TownBook['mail'];parcel:boolean;onLetter:(id:NonNullable<TownBook['mail']>)=>void;onParcel:()=>void;motion:boolean;low:boolean}){
-  const letter=letters.find(x=>x.id===mail);
+function SantaHouse({motion,low}:{motion:boolean;low:boolean}){
   return <section className="town-house" aria-labelledby="town-house-title">
     <div className="town-house-bg" aria-hidden="true"><Scene3D location="santa" motion={motion} quality={low?'low':'high'}/></div>
     <div className="town-house-layout">
       <div className="town-house-illustration" aria-hidden="true"><GameArt name="santa" eager/></div>
       <article className="town-house-card">
-        <h2 id="town-house-title">Письмо Санте</h2>
-        <p className="town-letter-intro">Выберите пожелание для города. Санта ответит на ваше письмо.</p>
-        <div className="town-letters" role="group" aria-label="Выберите пожелание">
-          {letters.map(x=><GameButton key={x.id} aria-pressed={x.id===mail} endContent={x.id===mail?<Check/>:undefined} onClick={()=>onLetter(x.id)}>{x.label}</GameButton>)}
-        </div>
-        <p className="town-letter-reply" role="status">{letter?.reply??'Здесь появится ответ Санты.'}</p>
-        <div className="town-parcel">
-          <GameArt name="gift" eager/>
-          {parcel?<p role="status"><strong>Подарок открыт.</strong> Внутри снежинка для макета!</p>:<GameButton primary onClick={onParcel}>Открыть подарок</GameButton>}
-        </div>
+        <p className="town-house-kicker">Открытка из Зимнего города · 2027</p>
+        <h2 id="town-house-title">С Новым годом и Рождеством!</h2>
+        <p className="town-house-wish">Пусть в новом году будет больше смелых идей, добрых коллег и вечеров, когда можно закрыть Figma и выдохнуть.</p>
+        <section className="town-house-advice" aria-labelledby="town-house-advice-title">
+          <h3 id="town-house-advice-title">Совет дизайнерам на 2027 год</h3>
+          <p>Перед тем как рисовать экран, запишите, кому он помогает, что человек хочет сделать и как вы поймёте, что у него получилось. Покажите черновик человеку из вашей аудитории. Не подсказывайте: посмотрите, на каком шаге он замешкается.</p>
+        </section>
+        <p className="town-house-signature">С теплом, Санта</p>
       </article>
     </div>
   </section>;
@@ -217,14 +209,14 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
-        {game&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:' / '+TOWN_MAX}</span></span>}
+        {game&&game!=='santa'&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:' / '+TOWN_MAX}</span></span>}
         <GameButton primary className="x-menu-toggle" aria-haspopup="dialog" aria-expanded={Boolean(overlay)} onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
       </nav>
     </header>
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
       <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
         {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&<SantaHouse mail={book.mail} parcel={book.parcel} onParcel={()=>{syncBook(unwrapParcel(profile));play('pack');}} onLetter={id=>{syncBook(leaveLetter(profile,id));play('deliver');}} motion={!reduced&&!paused} low={low}/>}
+        {game==='santa'&&<SantaHouse motion={!reduced&&!paused} low={low}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}
@@ -260,7 +252,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         </div>}
         <p className="x-small">{summary.perfect?'Город украшен полностью.':summary.archive?'В архиве прежних игр: '+summary.archive+' ★.':'Звёзды за рекорды украшают город.'}</p>
       </div>}
-      {overlay==='help'&&<><p>На карте четыре дороги: к Санте, двум цветовым играм и аэродрому.</p><p>Звёзды за лучшие результаты наряжают ёлку и оживляют город. Слабая попытка не отнимает звёзд. В меню во время игры таймер стоит.</p><p>В настройках можно отключить декоративное движение и звуки.</p></>}
+      {overlay==='help'&&<><p>На карте четыре дороги: в дом Санты с праздничной открыткой, к двум цветовым играм и на аэродром.</p><p>Звёзды за лучшие результаты наряжают ёлку и оживляют город. Слабая попытка не отнимает звёзд. В меню во время игры таймер стоит.</p><p>В настройках можно отключить декоративное движение и звуки.</p></>}
     </GameDialog>}
   </section>;
 }

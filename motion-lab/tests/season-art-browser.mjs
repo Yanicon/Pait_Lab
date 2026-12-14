@@ -26,13 +26,13 @@ try {
     await page.locator('.gate-form input').fill('Motion Lab');
     await page.locator('.gate-form button[type=submit]').click();
     await page.getByRole('link',{name:'Зимние игры',exact:true}).click();
-    const town=page.locator(width===1440?'.winter-town[data-city-plaza=three]':'.winter-town[data-city-renderer=canvas-iso]');
+    const town=page.locator('.winter-town[data-city-ready=yes]');
     await town.waitFor();
     assert.equal(await town.locator('.town-pin').count(),4);
     assert.equal(await town.locator('.town-actors').count(),1);
     const getLandscape=()=>town.getAttribute('data-city-landscape');
     log.push({width,height,scene:'town',landscape:await getLandscape(),plaza:await town.getAttribute('data-city-plaza')});
-    if(!isBaseline) assert.equal(await getLandscape(),'valley');
+    if(!isBaseline) assert.equal(await getLandscape(),'night-village');
     const capture=async (name,save)=>{
       await page.mouse.move(0,0);
       await page.evaluate(async()=>{

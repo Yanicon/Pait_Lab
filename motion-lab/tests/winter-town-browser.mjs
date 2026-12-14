@@ -74,12 +74,20 @@ try{
   console.log('City, four destinations and all common menus fit five viewports; retired routes return to city.');
   await page.setViewportSize({width:320,height:568});
   await nav('santa-house','Дом Санты');
-  await page.getByRole('button',{name:'Релиз без правок',exact:true}).click();
+  const greeting=page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true});
+  await greeting.waitFor();
+  await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
+  assert.equal(await page.locator('.town-house button, .town-house input, .town-house dialog').count(),0);
+  const old=await page.evaluate(()=>{
+    const profile=JSON.parse(localStorage.getItem('pait-lab-next:motionlab.session.v1')).id;
+    const key='pait-lab-next:winter-town/score-v1/'+encodeURIComponent(profile);
+    const value=JSON.stringify({...JSON.parse(localStorage.getItem(key)??'{}'),mail:3,parcel:true});
+    localStorage.setItem(key,value);return {key,value};
+  });
   await page.reload();
-  await page.getByRole('status').filter({hasText:'самое редкое желание'}).waitFor();
-  await page.getByRole('button',{name:'Открыть подарок',exact:true}).click();
-  await page.reload();
-  await page.getByText('Подарок открыт.',{exact:true}).waitFor();
+  await greeting.waitFor();
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),old.key),old.value,
+    'Viewing the greeting must preserve legacy wish and parcel data');
   await nav('color-sense','Color Sense');
   await page.getByRole('button',{name:'Начать игру'}).click();
   const tiles=page.getByRole('button',{name:/^Плитка \d+$/});
@@ -153,5 +161,5 @@ try{
   await page.getByRole('button',{name:'Скачать диплом'}).click();
   assert.equal((await diploma).suggestedFilename(),'PAIT-Lab-Zimniy-Gorod.svg');
   assert.deepEqual(allErrors,[]);assert.deepEqual(missing,[]);
-  console.log('Santa wish, real Color Sense round and timer pause, all 15 Color Gessr rounds at 1000, stars, settings and local ranking persist.');
+  console.log('Santa greeting, unchanged legacy storage, real Color Sense round and timer pause, all 15 Color Gessr rounds at 1000, stars, settings and local ranking persist.');
 }finally{await b.close();await new Promise(r=>server.close(r));}

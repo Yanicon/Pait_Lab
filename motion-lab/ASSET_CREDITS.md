@@ -56,3 +56,9 @@ python tools/christmas-art/validate.py public/christmas/art
 Локальные версии в `public/christmas/materials/` сжаты до WebP (256–512 px), оттенок снега адаптирован к палитре города. Браузер загружает файлы с сайта PAIT Lab, а не с Poly Haven. В цветовых играх эти материалы не загружаются.
 
 Карта освещения уменьшена до 512 × 256 с усреднением в линейном свете. Формат Radiance HDR и динамический диапазон сохранены.
+
+### Night village (web edition)
+The approved PAIT Lab Blender Cycles scene is baked into desktop and portrait plates, using the same orthographic world projection in the browser. Locomotive and wagon angle sprites are rendered from the actual Blender train. The live web route uses 450 paired rail samples extracted from the Blender scene. Textures and lighting are baked into the village, not fetched at runtime. The earlier lighter village stays available as a fallback if a night plate fails to load.
+
+- [Kenney Holiday Kit](https://kenney.nl/assets/holiday-kit), CC0 1.0: bench, sled, reindeer, snowmen and presents.
+- [Snow 02](https://polyhaven.com/a/snow_02) and [Snowy Forest Path 02](https://polyhaven.com/a/snowy_forest_path_02), Poly Haven, CC0 1.0: valley snow and HDR reflections. Village architecture, people, render, projection and train modeled for PAIT Lab.

@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 export const GAMES_URL = '#/games';
 export const COURSE_URL = '#';
 export const TOWN_LOCATIONS = {
-  santa: { slug: 'santa-house', title: 'Дом Санты', site: 'Почта Санты · 01' },
+  santa: { slug: 'santa-house', title: 'Дом Санты', site: 'Гостиная Санты · 01' },
   sense: { slug: 'color-sense', title: 'Color Sense', site: 'Мастерская цвета · 02' },
   gessr: { slug: 'color-gessr', title: 'Color Gessr', site: 'Обсерватория · 03' },
   airlines: { slug: 'figma-airlines', title: 'Figma Airlines', site: 'Аэродром · 04' },
