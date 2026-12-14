@@ -100,7 +100,7 @@ if (process.env.PAIT_COURSE_URL) {
       }
       if (n === 17) {
         await demo.locator('.scrub').press('End');
-        const offsets = await demo.locator('svg [stroke-dasharray]').evaluateAll(nodes => nodes.map(el => +el.style.strokeDashoffset));
+        const offsets = await demo.locator('svg [style*="stroke-dasharray"]').evaluateAll(nodes => nodes.map(el => +el.style.strokeDashoffset));
         assert.deepEqual(offsets, [0,0,0,0]);
       }
       if (n === 23) {
