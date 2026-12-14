@@ -11,19 +11,10 @@
   padding: var(--ui-panel-pad);
   overflow: clip;
   color: var(--ui-ink);
-  background: radial-gradient(ellipse at 68% 32%, #8caa97 0%, #456b5c 52%, #263d35 100%);
+  background: var(--ui-paper);
 }
-.x-csense-workshop, .x-csense-vignette {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: -1;
-}
-.x-csense-vignette {
-  background: radial-gradient(ellipse, transparent 50%, #16282361), linear-gradient(180deg, #0d1a1830, transparent 50%, #0d1a184a);
-}
+.x-csense .x-csense-card { align-self: center; }
+.x-csense .play-surface, .x-csense-board { box-shadow: none; }
 .x-csense[data-active=true] {
   --sense-size: min(100%, 560px);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -65,7 +56,6 @@
   border-radius: var(--ui-card);
   border: 1px solid var(--ui-line);
   background: var(--ui-surface);
-  box-shadow: var(--ui-overlay-shadow);
   padding: var(--sp-2);
 }
 .x-csense-tile {

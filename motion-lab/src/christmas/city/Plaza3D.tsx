@@ -7,17 +7,19 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Metric } from './model';
-import { baubleGeometry, plazaReflection, plazaShadow, plazaWood, spruceTier } from './plazaMaterials';
+import { baubleGeometry, plazaPeppermint, plazaReflection, plazaShadow, plazaWood, spruceTier } from './plazaMaterials';
+import { matchPlazaCamera, plazaFrame } from './plazaProjection';
 
 type Props = { metric: Metric; stage: number; animate: boolean; onReady: (ready: boolean)=>void };
 const COLORS = ['#e6263c','#f9b415','#45bde8','#f490c8','#5cc746'];
+const FOILS = ['#a9283e','#f2ca76','#bcd9e6','#d696a1','#7fc495'];
 export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
-  const width=Math.max(70,20.3*m.sx*11.3), height=Math.max(92,24.5*m.sz*7.75 + 10.33*m.sy*3.1);
+  const view=plazaFrame(m);
   const node=useRef<HTMLCanvasElement>(null), live=useRef(animate), invalidate=useRef<()=>void>(()=>{}), resize=useRef<()=>void>(()=>{});
-  const dims=useRef({width,height});
-  dims.current={width,height};live.current=animate;
+  const dims=useRef(view);
+  dims.current=view;live.current=animate;
   useEffect(()=>{invalidate.current()},[animate]);
-  useEffect(()=>{resize.current()},[width,height]);
+  useEffect(()=>{resize.current()},[view.width,view.height,view.right,view.upper,view.lower,view.elevation]);
   useEffect(()=>{
     const canvas=node.current;
     if(!canvas)return;
@@ -28,9 +30,8 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.65));
     renderer.setSize(dims.current.width,dims.current.height,false);
     const root=new Scene();
-    // Camera looks along the same diagonal as the Canvas map. Only central plaza objects render here.
-    const camera=new OrthographicCamera(-4.65,4.65,4.0,-4.0,.1,80);
-    camera.position.set(13,10.43,13);camera.lookAt(0,1.93,0);
+    const camera=new OrthographicCamera(-1,1,1,-1,.1,80);
+    matchPlazaCamera(camera,dims.current);
     renderer.toneMapping=NeutralToneMapping;
     const reflection=plazaReflection(), wood=plazaWood(), shadow=plazaShadow();
     root.environment=reflection;
@@ -51,16 +52,24 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     const glass=new MeshPhysicalMaterial({color:'#ffe6b1',roughness:.18,metalness:.02,transmission:.36,
       thickness:.16,ior:1.45,clearcoat:.8,transparent:true,opacity:.8});
     const amber=new MeshBasicMaterial({color:'#fff0af'});
-    const baubles=COLORS.map(color=>new MeshPhysicalMaterial({color,roughness:.26,clearcoat:1,clearcoatRoughness:.16,metalness:.22}));
+    const baubles=COLORS.map(color=>new MeshPhysicalMaterial({color,roughness:.29,clearcoat:1,clearcoatRoughness:.16,metalness:.12}));
+    const foils=FOILS.map(color=>new MeshPhysicalMaterial({color,roughness:.25,metalness:.73,clearcoat:.32}));
     const papers=COLORS.map(color=>new MeshStandardMaterial({color,roughness:.53,metalness:.08}));
     function place(geometry:BufferGeometry,material:Material,x:number,y:number,z:number,parent:Group|Scene=root){
       const shape=new Mesh(geometry,material);shape.position.set(x,y,z);parent.add(shape);return shape;
     }
-    const contact=place(new PlaneGeometry(5.35,4.6),shadow,.2,.025,.11);
+    const contact=place(new PlaneGeometry(5.35,4.6),shadow,.20,.025,.11);
     contact.rotation.x=-Math.PI/2;
     place(new CylinderGeometry(.21,.32,1.02,36),bark,0,.51,0,tree);
-    const snowyBed=place(new CylinderGeometry(1.43,1.58,.135,64),snow,0,.08,0,tree);
-    snowyBed.scale.set(1,1,.95);
+    // The snow bank only collars the trunk. Leave separate snow lobes to
+    // look like a soft accumulation on the paving, not a miniature pedestal.
+    const snowyBed=place(baubleGeometry(1,32,14),snow,0,.07,0,tree);
+    snowyBed.scale.set(1.24,.15,1.01);
+    const smallDrift=baubleGeometry(1,22,12);
+    for(const [x,z,r] of [[-.96,.36,.33],[-.65,.85,.39],[.55,.88,.47],[.94,.52,.33],[.27,-.82,.38]]){
+      const drift=place(smallDrift,snow,x,.087,z,tree);
+      drift.scale.set(r,.09,r*.66);
+    }
 
     const jewelShape=baubleGeometry(.138), bulbGeometry=baubleGeometry(.061,12,8), capShape=new CylinderGeometry(.049,.052,.054,12);
     const lights=[0,1,2].map(()=>new MeshStandardMaterial({color:'#ffe7a4',emissive:'#ffb53b',emissiveIntensity:.75,roughness:.36}));
@@ -88,7 +97,7 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
       for(let j=0;j<3+(stage>=5?2:0);j++){
         const a=Math.PI*2*j/(stage>=5?5:3)+.21+i*1.45;
         const r=radius*.945, h=start+rise*(.22+.052*Math.sin(a+i*.77)), color=(i+j)%baubles.length;
-        place(jewelShape,baubles[color],Math.cos(a)*r,h,Math.sin(a)*r,tree);
+        place(jewelShape,((i+j)%3===1?foils:baubles)[color],Math.cos(a)*r,h,Math.sin(a)*r,tree);
         place(capShape,gold,Math.cos(a)*r,h+.141,Math.sin(a)*r,tree);
       }
     }
@@ -106,6 +115,26 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
       place(flame,amber,x,1.43,z);
       place(lanternPlate,gold,x,1.2,z);place(lanternPlate,darkMetal,x,1.64,z);
       place(new CylinderGeometry(.028,.22,.21,4),gold,x,1.76,z).rotation.y=Math.PI/4;
+    }
+
+    // Original striped candy stakes, revealed with later plaza decorations.
+    // The enamel highlights pick up the same light cards as the glass baubles.
+    const peppermint=stage>=2?plazaPeppermint():null;
+    if(peppermint){
+      const candyPaint=new MeshPhysicalMaterial({map:peppermint,roughness:.24,clearcoat:.88,clearcoatRoughness:.11});
+      const caneCurve=new CatmullRomCurve3([
+        new Vector3(0,.04,0),new Vector3(0,.38,0),new Vector3(0,.75,0),
+        new Vector3(.016,1.10,0),new Vector3(.12,1.29,0),new Vector3(.32,1.30,0),
+        new Vector3(.46,1.15,0),new Vector3(.45,1.01,0),
+      ]);
+      const caneTube=new TubeGeometry(caneCurve,64,.072,12,false);
+      const caneCap=baubleGeometry(.072,12,8);
+      for(const [x,z,turn,scale] of [[-1.42,-.75,.48,.96],[1.44,-1.16,-.76,.86]]){
+        const candy=new Group();
+        candy.position.set(x,0,z);candy.rotation.y=turn;candy.scale.setScalar(scale);root.add(candy);
+        place(caneTube,candyPaint,0,0,0,candy);
+        place(caneCap,baubles[0],.45,1.01,0,candy);
+      }
     }
 
     const giftGeometry=new RoundedBoxGeometry(.48,.43,.48,3,.04);
@@ -148,7 +177,7 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     }
     const resume=()=>{stop();if(!document.hidden&&!lost)frame=requestAnimationFrame(draw);};
     invalidate.current=resume;
-    resize.current=()=>{renderer.setSize(dims.current.width,dims.current.height,false);resume();};
+    resize.current=()=>{const v=dims.current;renderer.setSize(v.width,v.height,false);matchPlazaCamera(camera,v);resume();};
     const onLost=(e:Event)=>{e.preventDefault();lost=true;ready=false;stop();onReady(false);};
     const restore=()=>{lost=false;resume();};
     document.addEventListener('visibilitychange',resume);
@@ -162,11 +191,11 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
       const geometries=new Set<BufferGeometry>(), materials=new Set<Material>();
       root.traverse(obj=>{if(obj instanceof Mesh){geometries.add(obj.geometry);for(const mat of Array.isArray(obj.material)?obj.material:[obj.material])materials.add(mat);}});
       [jewelShape,bulbGeometry,capShape].forEach(geometry=>geometries.add(geometry));
-      [reflection,wood,shadow.map].forEach(texture=>texture?.dispose());
-      [...lights,...spruce,...baubles,...papers,garland,gold,glass,darkMetal,ribbons].forEach(material=>materials.add(material));
+      [reflection,wood,shadow.map,peppermint].forEach(texture=>texture?.dispose());
+      [...lights,...spruce,...baubles,...foils,...papers,garland,gold,glass,darkMetal,ribbons].forEach(material=>materials.add(material));
       geometries.forEach(obj=>obj.dispose());materials.forEach(obj=>obj.dispose());renderer.dispose();
     };
   },[stage,onReady]);
   return <canvas className="town-plaza3d" ref={node} aria-hidden="true"
-    style={{width,height,left:m.ox-width/2,top:m.oy-height*.735}}/>;
+    style={{width:view.width,height:view.height,left:view.left,top:view.top}}/>;
 }

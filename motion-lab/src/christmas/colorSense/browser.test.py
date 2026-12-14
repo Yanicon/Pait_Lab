@@ -30,11 +30,15 @@ def fit(w,h):
  scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight],
  result:[window.innerWidth,window.innerHeight],
  overflow:[...q].filter(x=>{const a=x.getBoundingClientRect();return a.left<r.left-.5||a.right>r.right+.5||a.top<r.top-.5||a.bottom>r.bottom+.5}).map(x=>x.textContent),
- renders:g.querySelector('canvas').getContext('2d').getImageData(7,7,1,1).data[3]
+ background:[getComputedStyle(g).backgroundImage,getComputedStyle(g).backgroundColor],
+ hasScenery:!!g.querySelector('canvas, .x-csense-workshop, .x-csense-vignette')
  }}""")
- assert data['result']==data['scroll'] and not data['overflow'] and data['renders']==255,(w,h,data)
+ assert data['result']==data['scroll'] and not data['overflow'],(w,h,data)
+ background,rgb=data['background']
+ channels=rgb.removeprefix('rgb(').removesuffix(')').split(', ')
+ assert background=='none' and len(channels)==3 and len(set(channels))==1 and not data['hasScenery'],data
  return w
-dims=[(1440,900),(390,844),(320,568),(740,390),(568,320)]
+dims=[(1440,900),(390,844),(320,568),(768,1024),(740,390),(568,320)]
 for w,h in dims: fit(w,h)
 p.get_by_role('button',name='Начать игру').press('Enter')
 grid=game.locator('.x-csense-board')
@@ -80,5 +84,5 @@ for w,h in dims: fit(w,h)
 p.get_by_role('button',name='Играть ещё').click()
 expect(grid).to_have_attribute('data-size','2')
 assert not errors,errors
-print('Color Sense integrated browser: 5 viewport sizes, canvas renders, keyboard and pointer, 2×2 → 8×8, wrong penalties, paused clock survives 15 seconds, result persisted and restart.')
+print('Color Sense integrated browser: 6 viewport sizes, solid neutral backdrop, keyboard and pointer, 2×2 → 8×8, wrong penalties, paused clock survives 15 seconds, result persisted and restart.')
 b.close()

@@ -6,6 +6,7 @@
    и transform SVG-элементов. Никаких сторонних библиотек.
    ============================================================ */
 
+import './lesson-stability.css';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FC } from 'react';
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
@@ -61,7 +62,7 @@ export const DemoT4Morph: FC = () => {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Морфинг menu → close"
         hint="Крайние линии поворачиваются, средняя исчезает."
         label="Демонстрация морфинга иконки меню в крестик"
@@ -218,10 +219,10 @@ export const DemoT4Stroke: FC = () => {
             }}
           />
         </svg>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="stroke-readout">
           <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--stage-text)' }}>{label}</span>
           <span className="stage-readout">
-            Смещение: круг {offC.toFixed(1)} · галочка {offK.toFixed(1)}
+            <span>Круг {offC.toFixed(1)}</span><span>Галочка {offK.toFixed(1)}</span>
           </span>
         </div>
       </div>
@@ -230,7 +231,7 @@ export const DemoT4Stroke: FC = () => {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Прорисовка контура · stroke-dashoffset"
         hint="Передвиньте маркер времени, чтобы сравнить направление штрихов."
         label="Демонстрация прорисовки SVG-иконки штрихом"
@@ -314,9 +315,9 @@ export const DemoT4Heart: FC = () => {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Состояние иконки"
-        hint={liked ? 'Снимите отметку и сравните обратный переход.' : 'Нажмите иконку: контур наполнится цветом'}
+        hint="Поставьте отметку, затем снимите её и сравните переходы."
         label="Демонстрация иконки как эмоционального отклика"
       >
         <div
@@ -400,9 +401,10 @@ export const DemoT4Heart: FC = () => {
               </svg>
             </button>
           </div>
-          <span className="stage-readout">
-            {variant === 'heart' ? 'Нравится' : 'В закладках'} · {count} · пульс ×{pulse.toFixed(2)} · {burstMs} мс
-          </span>
+          <div className="stage-readout icon-readout">
+            <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
+            <span>Пульс ×{pulse.toFixed(2)}</span><span>{burstMs} мс</span>
+          </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -464,18 +466,12 @@ export const DemoT4OutlineFilled: FC = () => {
         : `transform ${driftMs}ms cubic-bezier(0, 0, 0.58, 1)`;
   const scale = active ? 1 : 0.9;
 
-  const hint =
-    mode === 'jump'
-      ? 'Подмена без перехода: глаз видит два разных объекта'
-      : mode === 'sync'
-        ? 'Заливка и масштаб меняются одновременно.'
-        : `Заливка: ${d} мс. Масштаб: ${driftMs} мс.`;
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Контур → заполненная"
-        hint={hint}
+        hint="Переключите состояние и сравните, когда масштаб и заливка достигают цели."
         label="Демонстрация смены состояния иконки без резкого скачка"
       >
         <div
@@ -525,10 +521,10 @@ export const DemoT4OutlineFilled: FC = () => {
               />
             </svg>
           </button>
-          <span className="stage-readout">
-            {active ? 'заполненная' : 'контур'} · fill-opacity {active ? 1 : 0} · scale {scale.toFixed(2)}
-            {mode === 'drift' ? ` · fill ${d} мс · transform ${driftMs} мс` : ''}
-          </span>
+          <div className="stage-readout icon-readout">
+            <span>Заливка {active ? 100 : 0}%</span><span>{mode === 'jump' ? 0 : d} мс</span>
+            <span>Масштаб {Math.round(scale * 100)}%</span><span>{mode === 'jump' ? 0 : mode === 'drift' ? driftMs : d} мс</span>
+          </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -630,18 +626,13 @@ export const DemoT4System: FC = () => {
     return { opacity: p === 0 ? 0.4 : on ? 1 : 0.15, transform: 'scale(1)' };
   };
 
-  const hint =
-    mode === 'unified'
-      ? 'Одна длительность, одна кривая, одно направление: набор читается как система'
-      : 'Разные длительности, кривые и направления: набор распадается на шум';
-
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Набор иконок: единый язык против хаоса"
-        hint={hint}
+        hint="Сравните единые правила движения и независимые эффекты на тех же трёх иконках."
         label="Сравнение системного и хаотичного наборов иконок"
-        status={`${mode === 'unified' ? 'режим A · единый язык' : 'режим B · хаос'} · t = ${(clock.t / 1000).toFixed(2)} с`}
+        status={`t = ${(clock.t / 1000).toFixed(2)} с`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="system-icons">
@@ -666,10 +657,10 @@ export const DemoT4System: FC = () => {
                     <path d={icon.d} />
                   </svg>
                 </div>
-                <span className="stage-readout">
+                <span className="stage-readout system-icon-readout">
                   <span>{mode === 'unified' ? base : chaos[i].dur} мс</span>
                   {mode === 'unified'
-                    ? <><span>ease-out</span><span>scale + opacity</span></>
+                    ? <><span>Ease Out</span><span>Масштаб</span></>
                     : <span>{KIND_LABELS[chaos[i].kind]}</span>}
                 </span>
               </div>

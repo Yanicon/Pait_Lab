@@ -62,12 +62,17 @@ try{
  assert.ok(await distance()>=38);
  await page.keyboard.press('Escape');
  await runUntil(async()=>await game.getAttribute('data-phase')==='pause',6,16);
+ const resumeButton=page.getByRole('button',{name:'Продолжить',exact:true});
+ assert.equal(await resumeButton.evaluate(e=>e===document.activeElement),true,'pause moves focus to the visible Continue button');
+ assert.equal(await field.evaluate(e=>e.inert),true,'dimmed flight stage cannot receive focus');
+ assert.equal(await page.locator('.ai-top').evaluate(e=>e.inert),true,'dimmed flight menus cannot receive focus');
  const pausedDistance=await distance();
  await page.waitForTimeout(450);
  assert.equal(await distance(),pausedDistance,'paused flight holds its distance');
  await page.keyboard.press('Escape');
  await runUntil(async()=>['airborne','bounce','slide'].includes(await game.getAttribute('data-phase')),6,16);
  await runUntil(async()=>await distance()>pausedDistance,40,25);
+ assert.equal(await field.evaluate(e=>e===document.activeElement),true,'resuming returns focus to the flight field');
  // Capture the aircraft and hide the tab atomically. The HUD is throttled
  // during flight, so read its exact distance when React commits the pause.
  const frozenPosition=await page.evaluate(()=>{

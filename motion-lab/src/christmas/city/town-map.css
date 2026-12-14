@@ -7,7 +7,7 @@
   min-height: 0;
   overflow: hidden;
   color: var(--ui-ink);
-  background: #cbdde1 var(--town-fallback) center / cover no-repeat;
+  background-color: #e3ecf7;
   font-family: var(--font);
 }
 .town-ground, .town-actors, .town-destinations {
@@ -22,6 +22,14 @@
 .town-plaza3d { position: absolute; z-index: 1; pointer-events: none; display: block; }
 .town-actors { z-index: 2; }
 .town-destinations { z-index: 3; }
+.winter-town[data-city-renderer=raster] {
+  background-image: var(--town-fallback);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+@media (max-aspect-ratio: 4/5) {
+  .winter-town[data-city-renderer=raster] { background-image: var(--town-fallback-tall); }
+}
 .winter-town[data-city-renderer=raster] :is(.town-ground,.town-actors) { visibility: hidden; }
 .winter-town::after {
   content: "";

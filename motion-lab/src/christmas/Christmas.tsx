@@ -208,7 +208,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     const route:Record<typeof destination,TownDestination>={santa:'santa',first:'sense',second:'gessr',flight:'airlines'};
     play('select');window.location.hash=gameURL(route[destination]);
   },[play]);
-  const colorOptions={reducedMotion:reduced,lowGraphics:low,sound:progress.settings.sound,paused};
+  const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={()=>audio.current?.gesture()} onKeyDownCapture={()=>audio.current?.gesture()} aria-labelledby="x-page-title">
     <header className="x-imm-top">

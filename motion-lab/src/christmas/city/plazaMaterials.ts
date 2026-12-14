@@ -52,6 +52,23 @@ export function plazaWood() {
   return t;
 }
 
+/** Peppermint glazes wrap continuously around the tube's UV seam. */
+export function plazaPeppermint() {
+  const t = map(192, 64, ctx => {
+    ctx.fillStyle = '#fff7ed';
+    ctx.fillRect(0, 0, 192, 64);
+    ctx.fillStyle = '#d91825';
+    for (let x = -24; x < 216; x += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x + 11, 0);
+      ctx.lineTo(x + 35, 64); ctx.lineTo(x + 24, 64);
+      ctx.closePath(); ctx.fill();
+    }
+  });
+  t.wrapT = RepeatWrapping;
+  return t;
+}
+
 /** Blurred geometry contact on a transparent WebGL canvas. */
 export function plazaShadow() {
   const t = map(64, 64, ctx => {

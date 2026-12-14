@@ -4,6 +4,7 @@
    element (layoutId), модальный слой, навигация и reduced motion.
    ============================================================ */
 
+import './lesson-stability.css';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePrefersReducedMotion } from './useClock';
@@ -190,12 +191,12 @@ export function DemoT6Screens() {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Список → детали: шапка сохраняется"
         tall
         label="Переход от списка к деталям внутри мини-экрана"
-        hint={isKeep ? `Переход ${duration} мс. Шапка остаётся на месте.` : 'Антипример: шапка исчезает и появляется заново'}
-        status={isKeep ? 'шапка живёт весь переход — контекст не исчезает' : 'шапка исчезает и появляется заново — контекст теряется'}
+        hint="Переключите режим и проследите, остаётся ли шапка видимой во время перехода."
+        status={isKeep ? 'Шапка видна · плавно' : 'Шапка мигает · скачок'}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
@@ -294,12 +295,12 @@ export function DemoT6SharedElement() {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Обложка продолжает движение"
         tall
         label="Shared element: перелёт обложки из карточки в шапку деталей"
         hint="Shared element: одна и та же обложка измеряется до и после смены экрана и доигрывает переход в новую позицию (First — Last — Invert — Play)"
-        status={`Общий элемент · ${sec * 1000} мс · ease-in-out · обложка 46×46 → 52×52`}
+        status={`Общий элемент · ${Math.round(sec * 1000)} мс · ease-in-out · обложка 46×46 → 52×52`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen is-wide">
@@ -510,7 +511,7 @@ export function DemoT6Modal() {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Слой приходит ближе"
         tall
         label="Модальный слой: открытие и закрытие с обратной анимацией"
@@ -722,7 +723,7 @@ export function DemoT6Nav() {
 
   return (
     <DemoCard>
-      <DemoStage caption="Стек навигации: вперёд и назад зеркальны" tall label="Навигация между двумя уровнями с зеркальными направлениями" hint="Уровень вложенности кодируется направлением движения">
+      <DemoStage className="stable-lesson-demo" caption="Стек навигации: вперёд и назад зеркальны" tall label="Навигация между двумя уровнями с зеркальными направлениями" hint="Уровень вложенности кодируется направлением движения">
         <div className="navigation-example">
           <div className="mini-screen">
             <div ref={l1Ref} inert={level !== 1} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
@@ -760,20 +761,25 @@ export function DemoT6Nav() {
           <div className="navigation-legend">
             <span
               className="stage-readout"
-              style={{ color: forwardLike ? 'var(--stage-accent)' : 'var(--stage-muted)', fontWeight: forwardLike ? 700 : 400 }}
+              style={{ color: forwardLike ? 'var(--stage-accent)' : 'var(--stage-muted)' }}
             >
               → вперёд
             </span>
             <span
               className="stage-readout"
-              style={{ color: backLike ? 'var(--stage-accent)' : 'var(--stage-muted)', fontWeight: backLike ? 700 : 400 }}
+              style={{ color: backLike ? 'var(--stage-accent)' : 'var(--stage-muted)' }}
             >
               ← назад
             </span>
-            <span className="stage-readout" style={{ maxWidth: 190 }}>
-              {broken ? 'Назад едет влево, как вперёд, — ориентация стека сломана' : 'При возврате экран едет в обратную сторону'}
+            <span className="stage-readout navigation-status">
+              <span aria-hidden="true">Назад: экран уходит вправо</span>
+              <span aria-hidden="true">Назад: экран уходит влево</span>
+              <span>{broken ? 'Назад: экран уходит влево' : 'Назад: экран уходит вправо'}</span>
             </span>
-            <span className="stage-readout">Стек: {level === 2 ? `Каталог → ${section}` : 'Каталог'}</span>
+            <span className="stage-readout navigation-status">
+              {T6_NAV_ITEMS.map(label => <span key={label} aria-hidden="true">Каталог → {label}</span>)}
+              <span>{level === 2 ? `Каталог → ${section}` : 'Каталог'}</span>
+            </span>
           </div>
         </div>
       </DemoStage>
@@ -962,11 +968,11 @@ export function DemoT6ReducedMotion() {
   };
 
   const item = T6_RM_ITEMS[selected];
-  const modeHint = mode === 'full' ? 'Translate + fade · 280 мс · ease-out' : mode === 'soft' ? 'Только fade · 120 мс · без перемещений' : 'Мгновенная смена · 0 мс';
+  const modeHint = mode === 'full' ? 'Длительность 280 мс' : mode === 'soft' ? 'Длительность 120 мс' : 'Длительность 0 мс';
 
   return (
     <DemoCard>
-      <DemoStage caption="Один переход — три режима" tall label="Один переход в трёх режимах: полное движение, сокращённое, без движения" hint={modeHint} status={`система сообщает: prefers-reduced-motion: ${prefersReduced ? 'reduce' : 'no-preference'}`}>
+      <DemoStage className="stable-lesson-demo" caption="Один переход — три режима" tall label="Один переход в трёх режимах: полное движение, сокращённое, без движения" hint="Выберите режим, откройте детали и сравните, что меняется в переходе." status={modeHint}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="mini-screen-header">

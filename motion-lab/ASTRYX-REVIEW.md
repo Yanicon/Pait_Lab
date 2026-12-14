@@ -4,7 +4,7 @@
 
 ## Как открыть
 
-Из корня репозитория в ветке для проверки:
+Из корня репозитория в ветке `main`:
 
 ```bash
 cd motion-lab
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Откройте http://localhost:3000/. Опубликованная версия GitHub Pages не изменена.
+Откройте http://localhost:3000/. Также доступна [опубликованная сборка GitHub Pages](https://yanicon.github.io/Pait_Lab/).
 
 ## Куда посмотреть
 

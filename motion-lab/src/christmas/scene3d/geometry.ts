@@ -169,7 +169,7 @@ function mockup(s:Solid){
 }
 const sceneTypes:Record<Model,{bg:string;viewer:V;target:V}>={
   map:{bg:'#b3c9cc',viewer:[0,10.7,17.8],target:[0,.13,-.45]},
-  santa:{bg:'#ad9689',viewer:[6.5,4.0,12.0],target:[0,1.30,0]},
+  santa:{bg:'#665067',viewer:[6.0,4.0,12.4],target:[0,1.43,0]},
   ux:{bg:'#a8c6ce',viewer:[6.8,5.3,15.2],target:[0,.9,0]},
   factory:{bg:'#92a4a6',viewer:[7.1,4.1,13.2],target:[0,1.00,0]},
   airlines:{bg:'#92b6c7',viewer:[4.0,3.8,15.0],target:[0,.90,0]}
@@ -195,8 +195,8 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
     // Rooms are open-front dollhouses: visible side and rear volumes, not an image plane.
     const isCabin=kind==='santa';
     const col=isCabin?'#bf895f':pal.blue;
-    s.box(0,isCabin?3.2:2,-4.7,18,isCabin?6.5:4.1,.38,col);
-    s.box(-8.8,isCabin?3.2:2,-1,.37,isCabin?6.5:4.1,7.8,isCabin?'#356a62':pal.steel);
+    s.box(0,isCabin?4.6:2,-4.7,isCabin?22:18,isCabin?9.3:4.1,.38,col);
+    s.box(-8.8,isCabin?4.6:2,-1,.37,isCabin?9.3:4.1,isCabin?11.8:7.8,isCabin?'#277164':pal.steel);
     if(isCabin){
       // Carved planks with chamfer catches, butt joints and short wood fibers.
       const boards=['#c88a59','#b77a4a','#c58453','#bf804b','#cc925d','#b0754b'];
@@ -211,17 +211,26 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
           if(!low)s.box(x+.15,.011,z+.94,.009,.004,.72,boards[(i+4)%boards.length]);
         }
       }
-      for(let i=0;i<14;i++){
+      for(let i=0;i<21;i++){
         const y=.18+i*.435;
-        s.box(0,y,-4.485,17.90,.421,.08,boards[(i+2)%boards.length]);
-        if(i%2===0)s.box(-8.58,y,-1,.05,.024,7.5,'#4e8174');
+        s.box(0,y,-4.485,21.8,.421,.08,boards[(i+2)%boards.length]);
+        if(i%2===0)s.box(-8.58,y,-1,.05,.024,11.4,'#529d88');
         for(const x of [-7.8,-3.25,1.30,5.86]) if(!low){
           s.box(x+(i%3)*.65,y+.09,-4.435,1.38,.012,.013,boards[(i+4)%boards.length]);
           s.box(x+(i%4)*.47,y-.077,-4.435,.73,.01,.013,boards[(i+1)%boards.length]);
         }
       }
-      for(const x of [-8.41,8.41])s.box(x,3.15,-4.41,.26,6.40,.17,'#845335');
-      s.box(0,4.14,-4.36,17.3,.24,.21,'#936140');
+      for(const x of [-8.41,8.41])s.box(x,4.58,-4.41,.26,9.25,.17,'#845335');
+      s.box(0,4.14,-4.36,21.3,.24,.21,'#936140');
+      s.box(0,6.12,-4.37,21.3,.37,.31,'#925630');
+      s.box(-8.53,4.14,-1,.22,.24,11.4,'#155747');
+      for(const x of [-6.4,-3.2,0,3.2,6.4]) {
+        const y=4.72,z=-4.235;
+        s.box(x,y,z,.49,.5,.13,'#c6862f');
+        s.box(x,y,z+.10,.35,.34,.075,'#538783');
+        s.box(x-.08,y+.03,z+.146,.021,.17,.018,'#d7f0da',.82);
+        s.box(x+.08,y-.04,z+.146,.021,.12,.018,'#ffe07d',.54);
+      }
       s.shadow(-3.3,-1.80,4.05,2.1,.29,.031,'#6d3843');
     }else{
       for(let i=0;i<19;i++)s.box(i-9,-.002,-.5,.025,.014,9,pal.wood);
@@ -296,6 +305,20 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
     s.box(11.15,.095,-1.43,14.4,.067,.067,pal.steel);
   }
   if(kind==='santa'){
+    // A woven runner pulls the letter table into the same room as the tree.
+    // Warm brass trim and red wool are separate solids with contact shadows.
+    s.shadow(-3.16,4.02,3.18,3.84,.22,.031,'#683940');
+    s.box(-3.25,.046,3.7,4.32,.07,6.75,'#9b263b');
+    s.box(-3.25,.090,3.7,4.08,.015,6.51,'#e5a84f');
+    s.box(-3.25,.104,3.7,3.91,.015,6.35,'#b32e44');
+    for(let i=0;i<16;i++){
+      const x=-5.15+i*.254;
+      for(const z of [.35,7.05])s.box(x,.044,z,.037,.025,.18,'#efd29a');
+    }
+    for(const z of [1.01,2.1,3.25,4.40,5.55,6.5])for(const x of [-5.0,-1.50]){
+      s.beam([x-.14,.117,z],[x+.14,.117,z+.21],.026,'#e09a56');
+      s.beam([x-.14,.117,z+.21],[x+.14,.117,z],.026,'#edc278');
+    }
     tree(s,-5.97,-1.99,3.59,0,true);
     for(let i=0;i<8;i++)gift(s,-6.9+(i%4)*.69,0,-.75+Math.floor(i/4)*.76,.49+i%3*.13,i%2?pal.red:pal.blue);
     s.box(5.43,.68,-3.85,2.25,1.41,.84,pal.red);s.box(5.43,1.42,-3.84,2.49,.18,1.0,pal.wood);

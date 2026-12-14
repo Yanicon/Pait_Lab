@@ -22,9 +22,8 @@ type Props={
   lowGraphics?:boolean;
   gameNames?:{first:string;second:string};
 };
-const fallback=import.meta.env.BASE_URL+'christmas/art/world.webp';
-const fallbackImage=typeof document==='undefined'?fallback:new URL(fallback,document.baseURI).href;
 const local=(name:string)=>import.meta.env.BASE_URL+'christmas/art/'+name+'.webp';
+const scenery=(file:string)=>`url(${typeof document==='undefined'?local(file):new URL(local(file),document.baseURI).href})`;
 const artNames=['elf','courier','designer','reindeer','conductor','developer','test-elf','support','analyst','snowman','gift','decor-3','santa','sleigh'];
 const points:Destination[]=['santa','first','second','flight'];
 const PHASE_WORDS=['Снежное утро','Первые огни','Ярмарка открыта','Город собирается','Праздничные улицы','Центральная площадь','Золотой Новый год'];
@@ -131,9 +130,9 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     onTravel(d);
   }
   return <section ref={panel} className="winter-town" aria-label="Новогодний город" data-city-renderer={canvas?'canvas-iso':'raster'} data-city-stage={stage}
-    data-city-plaza={usePlaza?'three':'fallback'} data-city-actors={actorCount(stage)} data-city-stars={earned} data-city-roads="4" data-train-carriages={lowGraphics?2:3}
+    data-city-landscape="valley" data-city-plaza={usePlaza?'three':'fallback'} data-city-actors={actorCount(stage)} data-city-stars={earned} data-city-roads="4" data-train-carriages={lowGraphics?2:3}
     data-quality={lowGraphics?'low':'full'} data-city-motion={reducedMotion||paused?'reduced':'animated'}
-    style={{'--town-fallback':`url(${fallbackImage})`} as CSSProperties}>
+    style={{'--town-fallback':scenery('valley-wide'),'--town-fallback-tall':scenery('valley-tall')} as CSSProperties}>
     <canvas ref={base} className="town-ground" aria-hidden="true"/>
     {canvas&&!lowGraphics&&<PlazaFallback onFail={()=>setPlazaReady(false)}><Suspense><Plaza3D metric={viewport} stage={stage} animate={!reducedMotion&&!paused} onReady={setPlazaReady}/></Suspense></PlazaFallback>}
     <canvas ref={actors} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
@@ -162,7 +161,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
         </svg>
         <span>{earned}<small> / 120</small></span>
       </strong>
-      {!reducedMotion&&<GameButton iconOnly className="town-pause"
+      {canvas&&!reducedMotion&&<GameButton iconOnly className="town-pause"
         aria-label={paused?'Возобновить анимацию города':'Приостановить анимацию города'}
         onClick={()=>setPaused(v=>!v)} aria-pressed={paused}
         icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

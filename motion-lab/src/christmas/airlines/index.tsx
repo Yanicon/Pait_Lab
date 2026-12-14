@@ -62,6 +62,7 @@ export default function Airlines(props:ChristmasGameProps) {
   const volumeCanvas=useRef<HTMLCanvasElement>(null);
   const panelTitle=useRef<HTMLHeadingElement>(null), pane=useRef<HTMLDialogElement>(null);
   const opener=useRef<string|null>(null);
+  const resumeButton=useRef<HTMLButtonElement>(null),wasPaused=useRef(false);
 
   const state=useRef<State>(newState());
   const preview=useRef(makeTrack(1));
@@ -96,6 +97,14 @@ export default function Airlines(props:ChristmasGameProps) {
     if(!dialog.open)dialog.showModal();
     panelTitle.current?.focus({preventScroll:true});
   },[panel]);
+  const showPause=state.current.phase==='pause'&&panel===null;
+  useLayoutEffect(()=>{
+    // The local pause overlay covers the arena, but the site header and its
+    // Back / Menu actions remain available. Never focus controls under it.
+    if(showPause)resumeButton.current?.focus({preventScroll:true});
+    else if(wasPaused.current)scene.current?.focus({preventScroll:true});
+    wasPaused.current=showPause;
+  },[showPause]);
   function toggle() {
     const s=state.current;
     if(s.phase==='finished'||modal.current)return;
@@ -258,12 +267,12 @@ export default function Airlines(props:ChristmasGameProps) {
   const compact=s.phase==='airborne'||s.phase==='bounce'||s.phase==='slide';
   const togglePanel=(id:typeof panel,start=0)=>{opener.current=id;props.sound('select');openPanel(panel===id?null:id,start);};
   return <section className="ai-game" data-phase={s.phase} data-mode={s.endless?'endless':'campaign'} data-panel={panel??'none'}>
-    <div ref={scene} tabIndex={0} role="group" aria-keyshortcuts="Space Escape"
+    <div ref={scene} inert={showPause} tabIndex={0} role="group" aria-keyshortcuts="Space Escape"
       aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" onClick={e=>{if(e.target===canvas.current)action();}} className="ai-stage">
       <canvas className="ai-canvas" aria-hidden="true" ref={canvas}/>
       <canvas className="ai-volume" aria-hidden="true" ref={volumeCanvas}/>
     </div>
-    {!panel&&<div className="ai-top">
+    {!panel&&<div className="ai-top" inert={showPause}>
     <header className="ai-head">
       <div className="ai-label play-surface"><span>{s.endless?'Бесконечный режим':'Кампания'}</span><strong>Рейс {String(version).padStart(2,'0')}</strong></div>
       <nav className="ai-tools" aria-label="Лётное меню">
@@ -285,9 +294,9 @@ export default function Airlines(props:ChristmasGameProps) {
       {r?.release&&s.phase==='finished'?<span className="ai-shield ai-finish">PRODUCTION · RELEASE</span>:null}
     </div>}
     </div>}
-    {!panel&&s.phase==='pause'&&<section className="ai-pause-overlay" aria-label="Пауза">
+    {showPause&&<section className="ai-pause-overlay" aria-label="Пауза">
       <div className="ai-pause-card play-surface"><p className="ai-eyebrow">Figma Airlines</p><h2>Пауза</h2>
-        <div className="ai-actions"><GameButton primary onClick={toggle}>Продолжить</GameButton><GameButton onClick={()=>reset(s.endless)}>Прервать без награды</GameButton></div></div>
+        <div className="ai-actions"><GameButton primary ref={resumeButton} onClick={toggle}>Продолжить</GameButton><GameButton onClick={()=>reset(s.endless)}>Прервать без награды</GameButton></div></div>
     </section>}
     {!panel&&s.phase!=='pause'&&<footer className="ai-controls play-surface" data-flight={compact}>
       <div className="ai-aim">

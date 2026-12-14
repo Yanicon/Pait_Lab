@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeOut, easeOutBack, lerp } from './motion';
+import './theme3.css';
 
 /* ---------- Общие помощники ---------- */
 
@@ -41,7 +42,29 @@ function useTimers() {
   return { set, clearAll };
 }
 
+// Let the longest localized option size its own slot. Hidden text is only
+// used for layout; screen readers get the current state exactly once.
+function ReadoutSlot({ options, children, warning = false, live = false }: {
+  options: readonly string[];
+  children: string;
+  warning?: boolean;
+  live?: boolean;
+}) {
+  return (
+    <span className={`t3-readout-slot ${warning ? 'button-warning' : 'stage-readout'}`}>
+      {options.map((text) => <span key={text} className="t3-readout-reserve" aria-hidden="true">{text}</span>)}
+      <span aria-live={live ? 'polite' : undefined}>{children}</span>
+    </span>
+  );
+}
+
 /* ---------- 3.1 Hover и press: состояния кнопки ---------- */
+
+const HOVER_READOUT_ENVELOPE = [
+  'transform: translateY(0) scale(1) · 700 мс',
+  'transform: translateY(-14px) scale(1) · 700 мс',
+  'transform: translateY(0) scale(0.90) · 700 мс',
+];
 
 export const DemoT3HoverPress: FC = () => {
   const [lift, setLift] = useState(3);
@@ -84,7 +107,11 @@ export const DemoT3HoverPress: FC = () => {
         caption="Состояния кнопки в реальном времени"
         hint="Наведите курсор и нажмите кнопку · клавиша Tab переводит фокус"
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
-        status={`transform: ${transform} · ${dur} мс`}
+        status={
+          <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
+            {`transform: ${transform} · ${dur} мс`}
+          </ReadoutSlot>
+        }
       >
         <div className="button-inspector">
           <button
@@ -177,6 +204,7 @@ export const DemoT3Feedback: FC = () => {
   };
 
   const feedbackDur = dur / 2;
+  const noFeedbackNotice = 'Действие без отклика — «мёртвая» кнопка';
 
   return (
     <DemoCard>
@@ -205,7 +233,9 @@ export const DemoT3Feedback: FC = () => {
           <span className="stage-readout" aria-live="polite" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Нажатий: {count}
           </span>
-          {mode === 'none' && <span className="button-warning">Действие без отклика — «мёртвая» кнопка</span>}
+          <ReadoutSlot options={[noFeedbackNotice]} warning>
+            {mode === 'none' ? noFeedbackNotice : ''}
+          </ReadoutSlot>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -237,7 +267,8 @@ export const DemoT3Loading: FC = () => {
   const [dupes, setDupes] = useState(0);
   const [lastMs, setLastMs] = useState<number | null>(null);
   const startRef = useRef(0);
-  const { set: setTimer, clearAll } = useTimers();
+  const { set: setTimer } = useTimers();
+  const duplicateNotice = 'Дубликаты: кнопку нажали во время отправки';
 
   const beginSend = () => {
     startRef.current = performance.now();
@@ -293,12 +324,12 @@ export const DemoT3Loading: FC = () => {
             Отправок: {sent}
             {dupes > 0 ? ` · дубликатов: ${dupes}` : ''}
           </span>
-          {lastMs !== null && !loading && (
-            <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              Последняя операция: {lastMs} мс
-            </span>
-          )}
-          {dupes > 0 && <span className="button-warning">Дубликаты: кнопку нажали во время отправки</span>}
+          <ReadoutSlot options={['Последняя операция: 9999 мс']}>
+            {lastMs !== null && !loading ? `Последняя операция: ${lastMs} мс` : ''}
+          </ReadoutSlot>
+          <ReadoutSlot options={[duplicateNotice]} warning>
+            {dupes > 0 ? duplicateNotice : ''}
+          </ReadoutSlot>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -321,6 +352,14 @@ export const DemoT3Loading: FC = () => {
 
 type ResultMode = 'full' | 'color';
 type OpState = 'idle' | 'loading' | 'success' | 'error';
+
+const OP_STATE_READOUT: Record<OpState, string> = {
+  idle: 'Кнопка готова к запуску',
+  loading: 'Операция выполняется…',
+  success: 'Успех: операция завершена',
+  error: 'Ошибка: операция не удалась',
+};
+const OP_RESULT_NOTICE = 'По одному цвету трудно отличить результаты';
 
 const CheckIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -355,14 +394,6 @@ export const DemoT3SuccessError: FC = () => {
 
   const isResult = op === 'success' || op === 'error';
   const bg = op === 'success' ? '#157141' : op === 'error' ? '#b32924' : op === 'loading' ? '#174b85' : '#005dbb';
-  const stateText =
-    op === 'idle'
-      ? 'Кнопка готова к запуску'
-      : op === 'loading'
-        ? 'Операция выполняется…'
-        : op === 'success'
-          ? 'Успех: операция завершена'
-          : 'Ошибка: операция не удалась';
 
   const channels = [
     { key: 'Иконка', on: isResult && mode === 'full' },
@@ -434,13 +465,13 @@ export const DemoT3SuccessError: FC = () => {
           </div>
         </div>
         <div className="button-readout">
-          <span className="stage-readout" aria-live="polite">
-            {stateText}
-          </span>
+          <ReadoutSlot options={Object.values(OP_STATE_READOUT)} live>{OP_STATE_READOUT[op]}</ReadoutSlot>
           <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
             Операций: {runs}
           </span>
-          {mode === 'color' && isResult && <span className="button-warning">По одному цвету трудно отличить результаты</span>}
+          <ReadoutSlot options={[OP_RESULT_NOTICE]} warning>
+            {mode === 'color' && isResult ? OP_RESULT_NOTICE : ''}
+          </ReadoutSlot>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -474,11 +505,13 @@ const SPARK_COLORS = ['#ff5c7a', '#ffd166', '#ff3b00', '#f4f1eb'];
 const HEART_PATH =
   'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
 
+const LIKE_CAPTIONS = ['лайков · контур', 'лайков · сердце залито'] as const;
+
 export const DemoT3Micro: FC = () => {
   const [pulseDur, setPulseDur] = useState(320);
   const [sparksOn, setSparksOn] = useState(true);
   const [liked, setLiked] = useState(false);
-  const [likes, setLikes] = useState(128);
+  const likes = liked ? 129 : 128;
   const [scale, setScale] = useState(1);
   const [scaleTransition, setScaleTransition] = useState(`transform 160ms ${SPRING_EASE}`);
   const [pop, setPop] = useState(false);
@@ -489,11 +522,13 @@ export const DemoT3Micro: FC = () => {
 
   const pulseRafRef = useRef<number | null>(null);
   const sparkIdRef = useRef(0);
+  const sparkRafRef = useRef<number | null>(null);
   const { set: setTimer, clearAll } = useTimers();
 
   useEffect(
     () => () => {
       if (pulseRafRef.current !== null) cancelAnimationFrame(pulseRafRef.current);
+      if (sparkRafRef.current !== null) cancelAnimationFrame(sparkRafRef.current);
     },
     [],
   );
@@ -545,7 +580,12 @@ export const DemoT3Micro: FC = () => {
     setBurst(false);
     setSparks(arr);
     // Два кадра: сначала фиксируем стартовые позиции, затем запускаем разлёт
-    requestAnimationFrame(() => requestAnimationFrame(() => setBurst(true)));
+    sparkRafRef.current = requestAnimationFrame(() => {
+      sparkRafRef.current = requestAnimationFrame(() => {
+        sparkRafRef.current = null;
+        setBurst(true);
+      });
+    });
     setTimer(() => {
       setSparks([]);
       setBurst(false);
@@ -554,11 +594,14 @@ export const DemoT3Micro: FC = () => {
 
   const handleLike = () => {
     clearAll();
+    if (sparkRafRef.current !== null) {
+      cancelAnimationFrame(sparkRafRef.current);
+      sparkRafRef.current = null;
+    }
     setSparks([]);
     setBurst(false);
     if (!liked) {
       setLiked(true);
-      setLikes((v) => v + 1);
       runPulse(pulseDur);
       if (sparksOn) spawnSparks();
       setPop(true);
@@ -572,7 +615,6 @@ export const DemoT3Micro: FC = () => {
         pulseRafRef.current = null;
       }
       setLiked(false);
-      setLikes((v) => v - 1);
       setPlus(false);
       setPop(false);
       setScaleTransition(`transform 150ms ${STANDARD_EASE}`);
@@ -589,8 +631,8 @@ export const DemoT3Micro: FC = () => {
         label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, пружинный пульс, счётчик и искры"
         status={`пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 40, width: '100%' }}>
-          <div style={{ position: 'relative' }}>
+        <div className="t3-like">
+          <div className="t3-like-button">
             <button
               type="button"
               className="demo-btn"
@@ -673,7 +715,7 @@ export const DemoT3Micro: FC = () => {
               +1
             </span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+          <div className="t3-like-readout">
             <span
               style={{
                 display: 'inline-block',
@@ -688,7 +730,7 @@ export const DemoT3Micro: FC = () => {
             >
               {likes}
             </span>
-            <span className="stage-readout">{liked ? 'лайков · сердце залито' : 'лайков · контур'}</span>
+            <ReadoutSlot options={LIKE_CAPTIONS}>{LIKE_CAPTIONS[liked ? 1 : 0]}</ReadoutSlot>
           </div>
         </div>
       </DemoStage>

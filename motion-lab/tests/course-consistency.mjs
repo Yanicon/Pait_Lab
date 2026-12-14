@@ -104,7 +104,8 @@ if (process.env.PAIT_COURSE_URL) {
         assert.deepEqual(offsets, [0,0,0,0]);
       }
       if (n === 23) {
-        assert.match(await demo.innerText(), /кнопка \+240 · ссылка \+160/);
+        assert.match(await demo.innerText(), /Ссылка \+160/);
+        assert.match(await demo.innerText(), /Кнопка \+240/);
       }
       if ([26,29,30].includes(n)) {
         if (n === 30) await demo.getByRole('button', { name:'Открыть детали'}).click();

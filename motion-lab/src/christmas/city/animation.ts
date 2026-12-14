@@ -95,7 +95,7 @@ function fly(c:CanvasRenderingContext2D,m:Metric,a:Assets,t:number,stage:number,
   const every=stage>=4?30:36, local=still?every*.19:((t+3.1)%every);
   const distance=local/10.7,s=Math.max(12,m.sz*30);
   const flying=local<10.7;
-  const head=m.w*(-.29+distance*1.60), h=m.h*(.111+Math.sin(distance*Math.PI)*.021);
+  const head=m.w*(-.29+distance*1.60), h=m.h*((m.portrait?.094:.061)+Math.sin(distance*Math.PI)*.015);
   const count=stage>=3?4:3;
   if(flying){
     const x0=head-count*s*.73-s*.46,b=still?0:Math.sin(t*4.2)*s*.04;
@@ -115,7 +115,7 @@ function fly(c:CanvasRenderingContext2D,m:Metric,a:Assets,t:number,stage:number,
     const launch=4.4+i*.91,age=local-launch;
     if(age<0||age>(every-6.2))continue;
     const d=launch/10.7, start=m.w*(-.29+d*1.60)-count*s*.73-s*.36, span=s*(1.12+i*.22);
-    const floor=m.h*(.374+i*.065),w=clamp(age/1.26), ground=m.h*.134+(floor-m.h*.134)*w*w;
+    const floor=m.h*(.374+i*.065),w=clamp(age/1.26), startY=m.h*((m.portrait?.094:.061)+Math.sin(d*Math.PI)*.015)+s*.18,ground=startY+(floor-startY)*w*w;
     const bump=w===1?Math.max(0,1-(age-1.26)*7.4)*Math.sin((age-1.26)*Math.PI*5.3)*s*.32:0;
     if(w===1)dotShade(c,start+span,ground,s*.19,s*.07,.17);
     sprite(c,a,i%2?'decor-3':'gift',start+span*w,ground-bump,s*.56,false,Math.sin(age*3.1)*.24*(1-w));

@@ -1,0 +1,90 @@
+/* Theme 4–6: readouts and controls have their own layout, independent of the animation. */
+.demo-card:has(.stable-lesson-demo) .param-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(7.5ch, 4.75rem);
+}
+.demo-card:has(.stable-lesson-demo) .param-head b { text-align: end; }
+
+.stroke-readout { display: grid; flex: 1 1 0; gap: var(--sp-1); min-width: 0; }
+.stroke-readout .stage-readout {
+  display: grid;
+  grid-template-columns: minmax(7.5ch, 2fr) minmax(10.5ch, 3fr);
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+.stable-lesson-demo .icon-readout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100% - var(--sp-5), 18rem);
+  gap: var(--sp-1) var(--sp-3);
+}
+.icon-readout > :nth-child(even) { text-align: end; }
+.system-icons .system-icon-readout {
+  display: grid;
+  grid-template-rows: repeat(3, 1.5em);
+  width: 100%;
+  line-height: 1.5;
+}
+.stable-lesson-demo .stage-status { line-height: 1.5; }
+
+.staged-delays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--sp-2);
+}
+.staged-delays span { white-space: nowrap; }
+
+.accordion-demo {
+  display: grid;
+  width: min(480px, 92%);
+}
+.accordion-demo-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.accordion-demo-layout[aria-hidden] { visibility: hidden; pointer-events: none; }
+.accordion-demo-reference { display: grid; }
+.accordion-demo-reference .accordion-demo-answer { grid-area: 1 / 1; }
+.accordion-demo-question {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  background: transparent;
+  border: none;
+  color: var(--stage-text);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 600;
+  text-align: left;
+}
+button.accordion-demo-question { cursor: pointer; }
+.accordion-demo-question > :last-child { width: 14px; flex: 0 0 14px; }
+.accordion-demo-answer {
+  margin: 0;
+  padding: 0 16px 14px;
+  font-size: .8rem;
+  line-height: 1.55;
+  color: var(--stage-muted);
+}
+
+.stable-lesson-demo .navigation-legend {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 12rem);
+  flex-shrink: 0;
+}
+.stable-lesson-demo .navigation-legend .stage-readout:nth-child(n+3) {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+}
+.navigation-status { display: grid; }
+.navigation-status > span { grid-area: 1 / 1; }
+.navigation-status [aria-hidden] { visibility: hidden; }
+@container demo (max-width: 375px) {
+  .stable-lesson-demo .system-icon-readout { font-size: .72rem; }
+}

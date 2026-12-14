@@ -26,17 +26,23 @@ try {
   await page.locator('.cg-root').waitFor()
   await page.clock.install()
   const dimensions=async()=>{
-    for(const [width,height] of [[1440,900],[390,844],[320,568],[568,320],[700,300]]){
+    for(const [width,height] of [[1440,900],[390,844],[320,568],[768,1024],[568,320],[700,300]]){
       await page.setViewportSize({width,height})
       await page.clock.runFor(60)
       await page.waitForFunction(h=>Math.abs(document.querySelector(".x-immersive").getBoundingClientRect().height-h)<1,height,{timeout:3500})
       const out=await page.locator('.cg-root').evaluate(el=>{
         const out=[]
         const scene=el.getBoundingClientRect()
+        const {backgroundColor,backgroundImage}=getComputedStyle(el)
+        const rgb=backgroundColor.match(/[0-9]+/g)??[]
+        if(backgroundImage!=='none'||rgb.length!==3||new Set(rgb).size!==1||el.querySelector('canvas,.cg-scene,.cg-vignette'))out.push(['non-flat backdrop',backgroundColor,backgroundImage])
+        const swatch=el.querySelector('.cg-target-color')
+        if(swatch&&(Math.min(swatch.clientWidth,swatch.clientHeight)<32||getComputedStyle(swatch).filter!=='none'))out.push(['invalid swatch surface',swatch.clientWidth,swatch.clientHeight])
         for(const node of el.querySelectorAll('.cg-head,.cg-target,.cg-dock,.cg-dock input,.cg-dock button')){
           const box=node.getBoundingClientRect()
           if(box.bottom>scene.bottom+1||box.right>scene.right+1||box.top<scene.top-1||box.left<scene.left-1)out.push([node.className||node.textContent,box.toJSON()])
         }
+        if([...el.querySelectorAll('.cg-history .x-button')].some(b=>b.scrollWidth>b.clientWidth+1))out.push(['clipped history control'])
         if(document.documentElement.scrollWidth>innerWidth+1)out.push(['document horizontal scroll',document.documentElement.scrollWidth])
         if(scene.bottom>innerHeight+1)out.push(['game vertical overflow',scene.bottom])
         return out
@@ -106,5 +112,5 @@ try {
   assert.match(await touch.locator('.cg-dock h2').textContent(),/Сверка/)
   await phone.close()
   assert.deepEqual(errors,[])
-  console.log('Color Gessr actual route: responsive, complete 15 rounds including timeout, history and saved best passed.')
+  console.log('Color Gessr actual route: solid neutral backdrop, responsive, complete 15 rounds including timeout, history and saved best passed.')
 }finally{await browser?.close();server.kill()}

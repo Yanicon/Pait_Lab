@@ -1,0 +1,29 @@
+/* Scene layout only. Motion on each sample lives in theme3.tsx. */
+.demo-scene > .button-readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-1);
+  width: 100%;
+}
+
+.t3-readout-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.t3-readout-slot > span { grid-area: 1 / 1; }
+.t3-readout-reserve { visibility: hidden; }
+
+.t3-like {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(var(--sp-3), 6cqi, var(--sp-5));
+  width: min(calc(100% - var(--sp-5)), 232px);
+}
+.t3-like-button { position: relative; }
+.t3-like-readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}

@@ -278,7 +278,11 @@ export function DemoT1Combine() {
 
   return (
     <DemoCard>
-      <DemoStage caption={isOver ? 'Перебор: всё сразу и сильно' : 'Доминанта + поддержка'} tall hint={isOver ? 'Поворот, сильное увеличение и длинный путь' : 'Ползунок задаёт длительность входа. На выход уходит столько же времени.'}>
+      <DemoStage
+        caption="Мера и перебор свойств"
+        tall
+        hint="В режиме «Перебор» путь длиннее, масштаб заметнее и появляется поворот. Ползунок задаёт одинаковую длительность входа и выхода."
+      >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
           <div
             className="stage-box"

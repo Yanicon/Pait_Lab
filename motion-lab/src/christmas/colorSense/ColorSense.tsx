@@ -1,19 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createChristmasAudio } from '../audio';
 import { answer, begin, colorAt, LIMITS, moveGrid, type Board, type ColorSenseResult, type Run } from './engine';
-import Workshop from './Workshop';
 import { GameButton } from '../kit';
 import '../game-ui.css';
 import './colorSense.css';
 
 export type ColorSenseProps = {
   best: number; onFinish: (result: ColorSenseResult) => void; reducedMotion?: boolean;
-  lowGraphics?: boolean; sound?: boolean; paused?: boolean;
+  sound?: boolean; paused?: boolean;
 };
 type Feedback = { index: number; correct: boolean; until: number };
 const now = () => performance.now();
 
-export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
+export default function ColorSense({ best, onFinish, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
   const [practice,setPractice] = useState(false);
   const practiceRun=useRef(false);
   const [board, setBoard] = useState<Board | null>(null);
@@ -126,8 +125,6 @@ export default function ColorSense({ best, onFinish, lowGraphics, reducedMotion,
   const recentBest = practice ? displayBest : Math.max(displayBest,tally);
   const maxLevel = LIMITS.maxGrid - 1;
   return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}>
-    <Workshop still={reducedMotion} low={lowGraphics} paused={hold} />
-    <div className="x-csense-vignette" aria-hidden="true" />
     {!running ? <div className="x-csense-card play-dock play-surface">
       <p className="play-kicker">{result ? (practice?'Без рейтинга':'Итоги игры') : 'Мастерская цвета'}</p>
       <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? (practice?'Тренировка завершена':'Время вышло') : 'Найди другой оттенок'}</h2>

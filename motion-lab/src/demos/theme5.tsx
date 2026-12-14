@@ -4,6 +4,7 @@
    внимания, раскрытие блоков и FLIP-перестроение сетки.
    ============================================================ */
 
+import './lesson-stability.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
@@ -31,14 +32,14 @@ export function DemoT5CardAppear() {
 
   return (
     <DemoCard>
-      <DemoStage
+      <DemoStage className="stable-lesson-demo"
         caption="Появление карточки"
-        hint={isFly ? '«Вылет»: линейная кривая и scale 0.85 — заметьте удар в финале' : 'Пунктирная рамка — финальное место карточки'}
-        status={isFly ? 'дистанция 140 px · scale 0.85 · linear' : `translateY ${Math.round(ty)} px · opacity ${opacity.toFixed(2)}`}
+        hint="Пунктир отмечает точку остановки. Сравните с «Вылетом»: там 140 px, Linear и начальный масштаб 85%."
+        status={`Сдвиг ${Math.round(ty)} px · видимость ${Math.round(opacity * 100)}%`}
       >
         <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ position: 'absolute', width: 240, height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
-          <div className="stage-box" style={{ width: 240, height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
+          <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
+          <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
               <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--stage-text)' }}>Сводка за неделю</span>
               <span style={{ width: '72%', height: 7, borderRadius: 0, background: 'rgba(255,59,0,0.55)' }} />
@@ -61,9 +62,9 @@ export function DemoT5CardAppear() {
           value={mode}
           onChange={(m) => { setMode(m); clock.replay(); }}
         />
-        {mode !== 'fly' && mode !== 'opacity' && (
           <Param
             label="Дистанция"
+            disabled={isFly || mode === 'opacity'}
             value={distance}
             min={4}
             max={120}
@@ -71,7 +72,6 @@ export function DemoT5CardAppear() {
             onChange={(v) => { setDistance(v); clock.replay(); }}
             format={(v) => `${Math.round(v)} px`}
           />
-        )}
         <Param
           label="Длительность"
           value={duration}
@@ -101,7 +101,7 @@ export function DemoT5Stagger() {
 
   return (
     <DemoCard>
-      <DemoStage caption="Волна появления списка" tall hint="Передвиньте маркер на 240 мс и сравните прогресс строк.">
+      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="Передвиньте маркер на 240 мс и сравните прогресс строк.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
@@ -153,12 +153,6 @@ export function DemoT5Stagger() {
 
 type OrderMode = 'main-last' | 'main-first' | 'all-at-once';
 
-const ORDER_LABELS: Record<OrderMode, string> = {
-  'main-last': 'главное последним',
-  'main-first': 'главное первым',
-  'all-at-once': 'всё сразу',
-};
-
 export function DemoT5Hierarchy() {
   const [mode, setMode] = useState<OrderMode>('main-last');
   const [step, setStep] = useState(80);
@@ -182,7 +176,7 @@ export function DemoT5Hierarchy() {
 
   return (
     <DemoCard>
-      <DemoStage caption="Staging карточки товара" hint={`Порядок: ${ORDER_LABELS[mode]} · движение ведёт взгляд`}>
+      <DemoStage className="stable-lesson-demo" caption="Staging карточки товара" hint="Сравните, в какой момент видны товар и кнопка «Купить».">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: 'min(340px, 86%)' }}>
           <div style={{ position: 'relative', ...anim(delays.title, false) }}>
             <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--stage-text)' }}>Кроссовки «Trail Pro»</span>
@@ -208,6 +202,7 @@ export function DemoT5Hierarchy() {
               <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>Фото товара</span>
             </div>
           </div>
+          <b className="stage-readout">4 990 ₽</b>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ position: 'relative', ...anim(delays.cta, true) }}>
               <div className="demo-btn" style={{ padding: '11px 26px', fontSize: '0.85rem', transition: 'none' }}>Купить</div>
@@ -216,9 +211,10 @@ export function DemoT5Hierarchy() {
               <span style={{ fontSize: '0.85rem', color: 'var(--stage-text)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Подробнее</span>
             </div>
           </div>
-          <span className="stage-readout" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            задержки: заголовок +{delays.title} · фото +{delays.image} · кнопка +{delays.cta} · ссылка +{delays.link} мс
-          </span>
+          <div className="stage-readout staged-delays" aria-label="Задержки в миллисекундах">
+            <span>Текст +{delays.title}</span><span>Фото +{delays.image}</span>
+            <span>Ссылка +{delays.link}</span><span>Кнопка +{delays.cta}</span>
+          </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -275,8 +271,20 @@ export function DemoT5Accordion() {
 
   return (
     <DemoCard>
-      <DemoStage caption="Раскрывающиеся блоки" hint="Откройте один ответ, чтобы закрыть другой.">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(480px, 92%)' }}>
+      <DemoStage className="stable-lesson-demo" caption="Раскрывающиеся блоки" hint="Откройте один ответ, чтобы закрыть другой.">
+        <div className="accordion-demo">
+          {/* Size the scene against the largest open answer, not the current state. */}
+          <div className="accordion-demo-layout" aria-hidden="true">
+            {ACC_ITEMS.map(item => (
+              <div key={item.q} className="stage-card" style={{ padding: 0 }}>
+                <div className="accordion-demo-question">{item.q}<span /></div>
+              </div>
+            ))}
+            <div className="accordion-demo-reference">
+              {ACC_ITEMS.map(item => <p key={item.q} className="accordion-demo-answer">{item.a}</p>)}
+            </div>
+          </div>
+          <div className="accordion-demo-layout">
           {ACC_ITEMS.map((item, i) => {
             const isOpen = open === i;
             return (
@@ -291,22 +299,7 @@ export function DemoT5Accordion() {
                   aria-expanded={isOpen}
                   aria-controls={`t5-acc-panel-${i}`}
                   onClick={() => toggle(i)}
-                  style={{
-                    display: 'flex',
-                    width: '100%',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    padding: '13px 16px',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--stage-text)',
-                    font: 'inherit',
-                    fontSize: '0.88rem',
-                    fontWeight: 600,
-                    textAlign: 'left',
-                  }}
+                  className="accordion-demo-question"
                 >
                   {item.q}
                   <svg
@@ -331,12 +324,13 @@ export function DemoT5Accordion() {
                   style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', transition: rowsTransition }}
                 >
                   <div style={{ overflow: 'hidden', minHeight: 0 }}>
-                    <p style={{ margin: 0, padding: '0 16px 14px', fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>{item.a}</p>
+                    <p className="accordion-demo-answer">{item.a}</p>
                   </div>
                 </div>
               </div>
             );
           })}
+          </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -430,7 +424,7 @@ export function DemoT5Reorder() {
 
   return (
     <DemoCard>
-      <DemoStage caption="FLIP-перестроение сетки" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
+      <DemoStage className="stable-lesson-demo" caption="FLIP-перестроение сетки" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
         <div className="flip-grid">
           {order.map((tile) => (
             <div
