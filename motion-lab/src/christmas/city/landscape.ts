@@ -1,4 +1,4 @@
-import type { Metric } from './model';
+import { project, type Metric } from './isometric';
 
 type Canvas=CanvasRenderingContext2D;
 type XY=[number,number];
@@ -90,8 +90,11 @@ export function paintValley(c:Canvas,m:Metric,low:boolean,snow?: HTMLImageElemen
   if(snow?.complete && snow.naturalWidth && typeof DOMMatrix!=='undefined'){
     const pattern=c.createPattern(snow,'repeat');
     if(pattern){
-      const till=Math.max(156,Math.min(390,227*m.sx));
-      pattern.setTransform(new DOMMatrix().translate(w*.13,base).scale(till/snow.naturalWidth,till*.57/snow.naturalHeight));
+      const a=project(m,0,0), x=project(m,12,0), z=project(m,0,12);
+      pattern.setTransform(new DOMMatrix([
+        (x[0]-a[0])/snow.naturalWidth,(x[1]-a[1])/snow.naturalWidth,
+        (z[0]-a[0])/snow.naturalHeight,(z[1]-a[1])/snow.naturalHeight,a[0],a[1],
+      ]));
       c.save();c.clip();c.globalCompositeOperation='multiply';c.globalAlpha=.30;
       c.fillStyle=pattern;c.fillRect(0,base*.94,w,h-base*.94);
       c.restore();

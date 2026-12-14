@@ -93,33 +93,44 @@ function smoke(c:CanvasRenderingContext2D,m:Metric,t:number,x:number,z:number,y:
 }
 function fly(c:CanvasRenderingContext2D,m:Metric,a:Assets,t:number,stage:number,still:boolean){
   const every=stage>=4?30:36, local=still?every*.19:((t+3.1)%every);
-  const distance=local/10.7,s=Math.max(12,m.sz*30);
-  const flying=local<10.7;
-  const head=m.w*(-.29+distance*1.60), h=m.h*((m.portrait?.094:.061)+Math.sin(distance*Math.PI)*.015);
+  const duration=10.7, s=Math.max(9,m.sz*30);
   const count=stage>=3?4:3;
-  if(flying){
-    const x0=head-count*s*.73-s*.46,b=still?0:Math.sin(t*4.2)*s*.04;
-    const y=h+b;
-    // The sleigh’s handrail, Santa and all deer share the same world clock.
-    sprite(c,a,'santa',x0-.17*s,y-.12*s,s*.78,false);
-    sprite(c,a,'sleigh',x0,y+.34*s,s*.66,false);
-    c.lineWidth=Math.max(.68,m.sz*1.8);c.strokeStyle='#865b39';c.beginPath();c.moveTo(x0+.32*s,y+s*.006);c.quadraticCurveTo(x0+s*.89,y+s*.29,head+.05*s,y+.047*s);c.stroke();
+  // Follow the same world axes as the streets: the team climbs across the
+  // northern bank and every gift drops to a physical point on the snow.
+  const path=(p:number,trail=0):[number,number,number]=>{
+    const d=p*47-22-trail;
+    return [.65*d-5,-.35*d-8,3.8+Math.sin(p*Math.PI)*.82];
+  };
+  if(local<duration){
+    const p=local/duration;
+    const at=(d:number,lift=0)=>{
+      const [x,z,height]=path(p,d);
+      return project(m,x,z,height+lift);
+    };
+    const [x0,y0]=at(count*.97+.55,still?0:Math.sin(t*4.2)*.07),[leadX,leadY]=at(.16);
+    sprite(c,a,'santa',x0-.17*s,y0-.12*s,s*.78,false);
+    sprite(c,a,'sleigh',x0,y0+.34*s,s*.66,false);
+    c.lineWidth=Math.max(.68,m.sz*1.8);c.strokeStyle='#865b39';c.beginPath();c.moveTo(x0+.32*s,y0+s*.006);
+    c.quadraticCurveTo((x0+leadX)*.5,(y0+leadY)*.5+s*.33,leadX+.05*s,leadY+.047*s);c.stroke();
     for(let i=0;i<count;i++){
-      const u=x0+(i+1)*s*.74,d=still?0:Math.sin(t*5.2+i*.9)*s*.08;
-      sprite(c,a,'reindeer',u,y+s*.235+d,s*.65,false,still?0:d*.051);
+      const d=still?0:Math.sin(t*5.2+i*.9)*.13;
+      const [x,y]=at((count-i-1)*.97,d);
+      sprite(c,a,'reindeer',x,y+s*.235,s*.65,false,still?0:d*.14);
     }
-    if(!still)whirl(c,x0-s*.62,y+s*.08,t,3,s*.39);
+    if(!still)whirl(c,x0-s*.62,y0+s*.08,t,3,s*.39);
   }
   if(still)return;
   for(let i=0;i<1+Math.floor(stage/2);i++){
     const launch=4.4+i*.91,age=local-launch;
     if(age<0||age>(every-6.2))continue;
-    const d=launch/10.7, start=m.w*(-.29+d*1.60)-count*s*.73-s*.36, span=s*(1.12+i*.22);
-    const floor=m.h*(.374+i*.065),w=clamp(age/1.26), startY=m.h*((m.portrait?.094:.061)+Math.sin(d*Math.PI)*.015)+s*.18,ground=startY+(floor-startY)*w*w;
-    const bump=w===1?Math.max(0,1-(age-1.26)*7.4)*Math.sin((age-1.26)*Math.PI*5.3)*s*.32:0;
-    if(w===1)dotShade(c,start+span,ground,s*.19,s*.07,.17);
-    sprite(c,a,i%2?'decor-3':'gift',start+span*w,ground-bump,s*.56,false,Math.sin(age*3.1)*.24*(1-w));
-    if(age>1.25&&age<1.92)whirl(c,start+span,floor-s*.13,t,4,s*.51*(2-age));
+    const [x,z,h]=path(launch/duration,count*.97+.55);
+    const w=clamp(age/1.26),groundX=x+w*(.92+i*.22),groundZ=z+w*.64;
+    const bump=w===1?Math.max(0,1-(age-1.26)*7.4)*Math.sin((age-1.26)*Math.PI*5.3)*.52:0;
+    const [px,py]=project(m,groundX,groundZ,Math.max(0,h*(1-w*w)+bump));
+    const [gx,gy]=project(m,groundX,groundZ);
+    if(w===1)dotShade(c,gx,gy,s*.19,s*.07,.17);
+    sprite(c,a,i%2?'decor-3':'gift',px,py,s*.56,false,Math.sin(age*3.1)*.24*(1-w));
+    if(age>1.25&&age<1.92)whirl(c,gx,gy-s*.13,t,4,s*.51*(2-age));
   }
 }
 function snowfall(c:CanvasRenderingContext2D,m:Metric,t:number,low:boolean){

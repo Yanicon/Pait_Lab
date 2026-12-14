@@ -150,7 +150,7 @@ function vehicle(c:Canvas,m:Metric,car:Car,low:boolean) {
       const points=Array.from({length:16},(_,i)=>ring(b,r,i));
       for(let i=0;i<16;i++) {
         const angle=(i+.5)*tau/16;
-        if(Math.cos(angle)*(tz-tx)+Math.sin(angle)<-.4)continue;
+        if(Math.cos(angle)*(tz-tx)+Math.sin(angle)<0)continue;
         polygon(c,[ring(a,r,i),ring(a,r,i+1),ring(b,r,i+1),ring(b,r,i)],paint,.46*m.sz);
       }
       if(front>0)polygon(c,points,gradient(c,ring(b,r,4),ring(b,r,12),colors));

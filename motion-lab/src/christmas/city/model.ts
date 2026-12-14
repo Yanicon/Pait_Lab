@@ -1,5 +1,7 @@
 import { HALF_GAUGE, TRACK_LENGTH, distanceToTrack, railAt } from './railPath';
 import { paintValley } from './landscape';
+import {project, type Metric} from './isometric';
+export {metric,project,type Metric} from './isometric';
 import { garland, windowSpill, type WindowLight } from './lighting';
 export type Destination='santa'|'first'|'second'|'flight';
 type Point=[number,number,number];
@@ -29,8 +31,8 @@ function haze(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,c
 }
 function contact(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,w:number,d:number) {
   const [u,v]=project(m,x,z);
-  haze(c,u+w*3*m.sx,v+1.6*d*m.sy,44*w*m.sx,21*d*m.sy,'#69609b54');
-  haze(c,u,v,28*w*m.sx,14*d*m.sy,'#41345776');
+  haze(c,u+w*3*m.sx,v+1.6*d*m.sy,Math.SQRT2*m.unit*w*1.52,Math.sqrt(2/3)*m.unit*d*1.52,'#69609b54');
+  haze(c,u,v,Math.SQRT2*m.unit*w,Math.sqrt(2/3)*m.unit*d,'#41345776');
 }
 function bead(c:CanvasRenderingContext2D,u:number,v:number,r:number,color:string) {
   const g=c.createRadialGradient(u-.33*r,v-.40*r,.03*r,u,v,r);
@@ -46,21 +48,6 @@ function shade(c:Color,scale:number):Color {
 }
 function ellipse(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,col:Fill) {c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),0,0,T);c.fillStyle=col;c.fill();}
 
-export type Metric={w:number;h:number; sx:number;sy:number;sz:number;ox:number;oy:number;portrait:boolean};
-export const metric=(w:number,h:number):Metric=>{
-  const portrait=w/h<.8;
-  return {w,h,sx:w/(portrait?887:1035),sy:h/(portrait?805:660),sz:Math.min(w/940,h/670)*(portrait?1.16:.904),ox:w*.5,oy:h*(portrait?.474:.465)-Math.max(0,Math.min(12,(450-h)*.16)),portrait};
-};
-export function project(m:Metric,x:number,z:number,y=0):P2 {
-  return [m.ox+(x-z)*20.3*m.sx, m.oy+(x+z)*10.33*m.sy-y*24.5*m.sz];
-}
-// Tall, narrow viewports distribute lots along more vertical streets. Local architecture keeps
-// the same recognisable proportions rather than stretching façades with the town footprint.
-function modelAt(m:Metric,x:number,z:number):Metric {
-  if(!m.portrait)return m;
-  const sy=Math.min(m.sy,m.sx*1.32);
-  return {...m,sy,oy:m.oy+(x+z)*10.33*(m.sy-sy)};
-}
 function poly(c:CanvasRenderingContext2D,m:Metric,pts:Point[],col:Fill,stroke?:Color,lw=.7){
   c.beginPath();pts.forEach(([x,z,y],i)=>{const [a,b]=project(m,x,z,y);i?c.lineTo(a,b):c.moveTo(a,b);});c.closePath();
   c.fillStyle=col;c.fill();
@@ -118,7 +105,6 @@ function strips(c:CanvasRenderingContext2D,m:Metric,axis:'x'|'z',x:number,z:numb
   }
 }
 function lamp(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,h=.83) {
-  m=modelAt(m,x,z);
   contact(c,m,x,z,.30,.21);
   box(c,m,x,z,0,.117,.117,h,RGB.steel);
   box(c,m,x,z,h,.28,.28,.34,RGB.light,RGB.cream);
@@ -137,11 +123,10 @@ function path(c:CanvasRenderingContext2D,m:Metric,p:Point[],w:number,col:Color) 
   }
 }
 function pine(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,h:number,festive=0,mist=false){
-  m=modelAt(m,x,z);
   contact(c,m,x,z,h*.46,h*.36);
   box(c,m,x,z,0,h*.125,h*.125,h*.25,RGB.brick);
   const tier=(y:number,r:number,rise:number,frost:boolean)=>{
-    const [u,v]=project(m,x,z,y),bottom=v+11*m.sy*r,top=project(m,x,z,y+rise)[1],w=28*m.sx*r,h=bottom-top;
+    const [u,v]=project(m,x,z,y),bottom=v+Math.sqrt(2/3)*m.unit*r,top=project(m,x,z,y+rise)[1],w=Math.SQRT2*m.unit*r,h=bottom-top;
     c.beginPath();c.moveTo(u-w,v);
     c.bezierCurveTo(u-w*.32,v-.46*h,u-w*.27,top,u,top);
     c.bezierCurveTo(u+w*.25,top,u+w*.31,v-.46*h,u+w,v);
@@ -203,7 +188,6 @@ function panes({x,z,k,palette,style}:House):WindowLight[] {
 }
 function home(c:CanvasRenderingContext2D,m:Metric,building:House,decor=0) {
   const {x,z,k,palette,style}=building;
-  m=modelAt(m,x,z);
   const {w,d,wall}=dimensions(k,style);
   const drawPanes=()=>panes(building).forEach(({axis,x,z,y,width,height})=>strips(c,m,axis,x,z,y,width,height,RGB.light));
   contact(c,m,x,z,w,d);
@@ -274,7 +258,7 @@ function splitFence(c:CanvasRenderingContext2D,m:Metric,ends:[number,number][]) 
   for(const y of [.14,.27])line(c,m,ends.map(([x,z])=>[x,z+.025,y]),'#b88461',Math.max(.7,m.sz*1.88));
 }
 function kiosk(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,k:number,blue:boolean) {
-  const local=modelAt(m,x,z),cup=blue?'#3480b0':'#bc6438',poster=blue?'#7cd0da':'#ffce65';
+  const local=m,cup=blue?'#3480b0':'#bc6438',poster=blue?'#7cd0da':'#ffce65';
   contact(c,local,x,z,1.07*k,.69*k);
   box(c,local,x,z,0,1.11*k,.83*k,.11*k,RGB.frost,RGB.snow);
   box(c,local,x,z,.11*k,.92*k,.57*k,.83*k,cup);
@@ -322,14 +306,22 @@ const littleLanes:Point[][]=[
   [[4.5,4.68,.03],[3.3,7.1,.03],[3.7,9.0,.03]]
 ];
 function drift(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,r:number,d:number,rise:number,mist:boolean) {
-  const local=modelAt(m,x,z);
-  const [u,v]=project(local,x,z,0),width=24.5*r*m.sx,depth=11*d*m.sy,h=24.5*rise*m.sz;
-  c.beginPath();c.moveTo(u-width,v);
-  c.bezierCurveTo(u-width*.63,v-depth-h,u+width*.29,v-depth-h,u+width,v-depth*.4);
-  c.bezierCurveTo(u+width*.75,v+depth*.83,u+.01*width,v+depth*.9,u-width,v);
-  c.closePath();
-  c.fillStyle=blend(c,u,v-depth-h,u,v+depth,mist?['#e1e9f4','#c5d6e8','#9bb6d7']:['#fdfdfa','#e9f1fb','#bdcfe5']);
-  c.fill();
+  // A soft snow bank footprint, oriented in the ground plane. The cap rises
+  // vertically through the same projection as nearby buildings.
+  const contour=(t:number,crown=0):Point=>{
+    const u=Math.cos(t)*r*(1-crown*.30),v=Math.sin(t)*d*(1-crown*.42);
+    return [x+(u+v)/Math.SQRT2,z+(v-u)/Math.SQRT2,rise*crown];
+  };
+  const n=28,lower=Array.from({length:n},(_,i)=>contour(i*T/n));
+  const upper=Array.from({length:n},(_,i)=>contour(i*T/n,.95));
+  const [u,v]=project(m,x,z),height=project(m,x,z,rise)[1];
+  const grad=blend(c,u,height-d*m.unit*.45,u,v+d*m.unit*.74,mist?['#e1e9f4','#c5d6e8','#9bb6d7']:['#fdfdfa','#e9f1fb','#bdcfe5']);
+  poly(c,m,lower,grad);
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n;
+    if(Math.sin((i+.5)*T/n)>=0)poly(c,m,[lower[i],lower[j],upper[j],upper[i]],grad);
+  }
+  poly(c,m,upper,grad);
 }
 function frostyRail(c:CanvasRenderingContext2D,m:Metric,detail:boolean) {
   const railLine=(offset:number,height?:number)=>Array.from({length:513},(_,i)=>railAt(i/512*TRACK_LENGTH).at(offset,height));
@@ -453,17 +445,7 @@ export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:b
   for(const [i,[start,end,minimum]] of spans.entries()){
     if(decorate<minimum)continue;
     const a=eave(start,end),b=eave(end,start);
-    // Apply each building's compressed portrait projection exactly at its mount.
-    // Interpolate the offset along the string rather than letting it detach at either end.
-    const mountedA=project(modelAt(m,start.x,start.z),...a),mountedB=project(modelAt(m,end.x,end.z),...b);
-    const originalA=at(...a),originalB=at(...b);
-    const spanX=b[0]-a[0],spanZ=b[1]-a[1],square=spanX*spanX+spanZ*spanZ;
-    const wireAt=(x:number,z:number,y:number):P2=>{
-      const t=((x-a[0])*spanX+(z-a[1])*spanZ)/square;
-      const [u,v]=at(x,z,y);
-      return [u,v+(mountedA[1]-originalA[1])*(1-t)+(mountedB[1]-originalB[1])*t];
-    };
-    place((a[0]+b[0])*.5,(a[1]+b[1])*.5,()=>garland(c,a,b,wireAt,m.sz,decorate,i,low));
+    place((a[0]+b[0])*.5,(a[1]+b[1])*.5,()=>garland(c,a,b,at,m.sz,decorate,i,low));
   }
   if(!plaza3d)place(0,0,()=>pine(c,m,0,0,5.25,decorate));
   buildings.sort((l,r)=>l.x+l.z-r.x-r.z).forEach(b=>b.draw());

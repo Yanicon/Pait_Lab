@@ -25,10 +25,8 @@
 .winter-town[data-city-renderer=raster] {
   background-image: var(--town-fallback);
   background-repeat: no-repeat;
-  background-size: 100% 100%;
-}
-@media (max-aspect-ratio: 4/5) {
-  .winter-town[data-city-renderer=raster] { background-image: var(--town-fallback-tall); }
+  background-size: var(--town-raster-size);
+  background-position: var(--town-raster-start);
 }
 .winter-town[data-city-renderer=raster] :is(.town-ground,.town-actors) { visibility: hidden; }
 .winter-town::after {
@@ -47,11 +45,12 @@
   gap: var(--sp-2);
   pointer-events: auto;
   position: absolute;
-  left: var(--town-x);
+  --pin-width: min(196px, 30vw);
+  left: clamp(calc(var(--pin-width) / 2 + 5px), var(--town-x), calc(100% - var(--pin-width) / 2 - 5px));
   top: calc(var(--town-y) + var(--sp-2));
   transform: translateX(-50%);
   min-height: var(--ui-control-min);
-  width: min(196px, 30vw);
+  width: var(--pin-width);
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--ui-control);
   color: var(--ui-ink);
@@ -115,18 +114,16 @@
   .town-pin {
     padding: var(--sp-1) var(--sp-2);
     gap: var(--sp-1);
-    width: min(164px, 39vw);
+    --pin-width: min(164px, 39vw);
     top: calc(var(--town-y) + var(--sp-1));
   }
-  .town-pin:is([data-destination=santa], [data-destination=second]) { left: min(26vw, var(--town-x)); }
-  .town-pin:is([data-destination=first], [data-destination=flight]) { left: max(74vw, var(--town-x)); }
   .town-pin .town-pin-arrow { display: none; }
   .town-place strong { font-size: .8125rem; }
   .town-pin-dot { width: 22px; }
   .town-progress-panel { gap: var(--sp-2); padding: var(--sp-3); }
 }
 @media (max-width: 430px) {
-  .town-pin { width: 41vw; }
+  .town-pin { --pin-width: 41vw; }
   .town-pin-dot { display: none; }
   .town-progress-panel {
     width: calc(100% - 2 * var(--sp-2));
@@ -140,7 +137,7 @@
 }
 @media (max-height: 380px) {
   .town-pin, .town-progress-panel .town-pause { min-height: 36px; }
-  .town-pin { width: min(158px, 39vw); }
+  .town-pin { --pin-width: min(158px, 39vw); }
   .town-place small, .town-pin .town-pin-arrow { display: none; }
   .town-progress-panel { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
 }

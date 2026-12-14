@@ -5,6 +5,7 @@ import { winterMaterial } from '../materialAssets';
 import { LAP_SECONDS } from './railPath';
 import { actorCount, lifeStage, paintLife } from './animation';
 import { lots, metric, paintBase, project, type Assets, type Destination, type Metric } from './model';
+import { rasterFrame } from './isometric';
 import './town-map.css';
 const Plaza3D=lazy(()=>import('./Plaza3D'));
 const milestone=[1,12,30,60,90,120];
@@ -137,10 +138,12 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     travelLock.current=now;
     onTravel(d);
   }
+  const raster=rasterFrame(viewport);
   return <section ref={panel} className="winter-town" aria-label="Новогодний город" data-city-renderer={canvas?'canvas-iso':'raster'} data-city-stage={stage}
     data-city-landscape="valley" data-city-plaza={usePlaza?'three':'fallback'} data-city-actors={actorCount(stage)} data-city-stars={earned} data-city-roads="4" data-train-carriages={lowGraphics?2:3}
     data-quality={lowGraphics?'low':'full'} data-city-motion={reducedMotion||paused?'reduced':'animated'}
-    style={{'--town-fallback':scenery('valley-wide'),'--town-fallback-tall':scenery('valley-tall')} as CSSProperties}>
+    style={{'--town-fallback':scenery('valley-'+raster.name),'--town-raster-size':raster.width+'px '+raster.height+'px',
+      '--town-raster-start':raster.left+'px '+raster.top+'px'} as CSSProperties}>
     <canvas ref={base} className="town-ground" aria-hidden="true"/>
     {canvas&&!lowGraphics&&<PlazaFallback onFail={()=>setPlazaReady(false)}><Suspense><Plaza3D metric={viewport} stage={stage} animate={!reducedMotion&&!paused} onReady={setPlazaReady}/></Suspense></PlazaFallback>}
     <canvas ref={actors} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>

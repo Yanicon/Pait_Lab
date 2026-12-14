@@ -1,5 +1,5 @@
 import { OrthographicCamera } from 'three';
-import { project, type Metric } from './model';
+import { ISO_ELEVATION, type Metric } from './isometric';
 
 /**
  * Match the map's projected world axes, not a separately sized illustration.
@@ -7,13 +7,10 @@ import { project, type Metric } from './model';
  * map point represent the same world location at every viewport.
  */
 export function plazaFrame(metric: Metric) {
-  const [ox, oy] = project(metric, 0, 0, 0);
-  const [x, z] = project(metric, 1, 0, 0);
-  const [, y] = project(metric, 0, 0, 1);
-  const a = x - ox, b = z - oy, c = oy - y;
-  const elevation = Math.atan2(Math.SQRT2 * b, c);
-  const horizontal = Math.SQRT2 * a;
-  const vertical = c / Math.cos(elevation);
+  const {ox,oy,unit:a}=metric;
+  const b=a/Math.sqrt(3),c=2*b;
+  const elevation=ISO_ELEVATION;
+  const pixelsPerUnit=Math.SQRT2*a;
   // Respect the full silhouette (the earned star reaches 5.5 world units)
   // and leave room for nearby lamps and their soft contact shadows.
   const pad = 8;
@@ -22,7 +19,7 @@ export function plazaFrame(metric: Metric) {
   const lower = Math.ceil(4.25 * b + pad);
   return {
     left: ox - width / 2, top: oy - upper, width, height: upper + lower,
-    right: width / (2 * horizontal), upper: upper / vertical, lower: lower / vertical,
+    right: width / (2 * pixelsPerUnit), upper: upper / pixelsPerUnit, lower: lower / pixelsPerUnit,
     elevation,
   };
 }

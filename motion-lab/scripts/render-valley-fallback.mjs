@@ -11,7 +11,7 @@ const resolve=path=>fileURLToPath(new URL(path,here));
 const snowData='data:image/webp;base64,'+(await readFile(resolve('public/christmas/materials/snow-diffuse.webp'))).toString('base64');
 const {outputFiles}=await build({
   stdin:{
-    contents:"export * from './src/christmas/city/model'; export {drawTrain} from './src/christmas/city/locomotive';",
+    contents:"export * from './src/christmas/city/model'; export {rasterMetric,rasterSources} from './src/christmas/city/isometric'; export {drawTrain} from './src/christmas/city/locomotive';",
     resolveDir:resolve('./'),
   },
   bundle:true,format:'iife',globalName:'Valley',write:false,
@@ -23,10 +23,11 @@ const browser=await chromium.launch({
 try {
   const page=await browser.newPage();
   await page.addScriptTag({content:outputFiles[0].text});
-  for(const [name,w,h] of [['wide',1300,760],['tall',550,1050]]) {
+  for(const [name,w,h] of await page.evaluate(()=>Valley.rasterSources)) {
     const encoded=await page.evaluate(async ([w,h,snowData])=>{
-      const c=document.createElement('canvas');c.width=w;c.height=h;
-      const paint=c.getContext('2d'), frame=Valley.metric(w,h);
+      const frame=Valley.rasterMetric(w,h);
+      const c=document.createElement('canvas');c.width=frame.w;c.height=frame.h;
+      const paint=c.getContext('2d');
       const snow=new Image();snow.src=snowData;await snow.decode();
       Valley.paintBase(paint,frame,0,false,false,snow);
       Valley.drawTrain(paint,frame,.15,true,false);
