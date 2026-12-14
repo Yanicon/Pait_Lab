@@ -71,9 +71,9 @@ try{
   const field=switchDialog.getByRole('textbox');await field.fill('Alternate Profile');await field.press('Enter');
   await p.getByRole('button',{name:'Профиль: Alternate Profile',exact:true}).waitFor();
   assert.ok(!resources.some(x=>x.includes('/Plaza3D-')));
-  await p.getByRole('link',{name:'Зимние игры',exact:true}).click();
+  await p.getByRole('link',{name:'Праздничная карта',exact:true}).click();
   const town=p.locator('.winter-town[data-city-ready=yes][data-train-art=blender]');await town.waitFor();
-  assert.ok(resources.some(x=>x.includes('/night/night-village-wide.webp')));
+  assert.ok(resources.some(x=>x.includes('/night/night-village-wide-clean.webp')));
   assert.ok(!resources.some(x=>x.includes('/Plaza3D-')));
   const canvas=town.locator('.town-actors');
   const unadorned=await canvas.screenshot();
@@ -128,7 +128,7 @@ try{
   const fallback=await app.newPage({viewport:{width:1360,height:900},reducedMotion:'reduce'});
   await fallback.route('**/christmas/night/night-village-*.webp',r=>r.abort());
   await fallback.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'||type==='webgl2'?null:original.call(this,type,...args);};});
-  await open(fallback);await fallback.getByRole('link',{name:'Зимние игры',exact:true}).click();
+  await open(fallback);await fallback.getByRole('link',{name:'Праздничная карта',exact:true}).click();
   const alt=fallback.locator('.winter-town[data-city-plaza=fallback][data-city-renderer=canvas-iso]');await alt.waitFor();
   await alt.getByRole('button',{name:'Color Sense',exact:true}).click();
   await fallback.getByRole('heading',{name:'Color Sense',level:1,exact:true}).waitFor();

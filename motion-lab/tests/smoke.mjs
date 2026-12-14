@@ -68,7 +68,7 @@ try {
   await page.reload();
   await page.locator('.program').waitFor();
   assert.ok(await rows.first().evaluate(el => el.classList.contains('is-done')));
-  await page.getByRole('link', { name: 'Зимние игры' }).click();
+  await page.getByRole('link', { name: 'Праздничная карта' }).click();
   await page.locator('.winter-town').waitFor();
   await page.getByRole('link', { name: 'PAIT Lab', exact: true }).click();
   await page.locator('.program').waitFor();

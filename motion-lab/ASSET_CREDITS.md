@@ -62,3 +62,5 @@ The approved PAIT Lab Blender Cycles scene is baked into desktop and portrait pl
 
 - [Kenney Holiday Kit](https://kenney.nl/assets/holiday-kit), CC0 1.0: bench, sled, reindeer, snowmen and presents.
 - [Snow 02](https://polyhaven.com/a/snow_02) and [Snowy Forest Path 02](https://polyhaven.com/a/snowy_forest_path_02), Poly Haven, CC0 1.0: valley snow and HDR reflections. Village architecture, people, render, projection and train modeled for PAIT Lab.
+
+The clean desktop and portrait plates are re-rendered from the same night-village Blender scene with the same camera calibration. Cycles uses 104 and 96 maximum samples respectively with Open Image Denoise on the beauty, albedo and normal passes. The live train, rails, destinations and world-to-screen coordinates are unchanged.

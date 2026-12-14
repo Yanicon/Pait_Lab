@@ -25,7 +25,7 @@ try {
     await page.goto(base);
     await page.locator('.gate-form input').fill('Motion Lab');
     await page.locator('.gate-form button[type=submit]').click();
-    await page.getByRole('link',{name:'Зимние игры',exact:true}).click();
+    await page.getByRole('link',{name:'Праздничная карта',exact:true}).click();
     const town=page.locator('.winter-town[data-city-ready=yes]');
     await town.waitFor();
     assert.equal(await town.locator('.town-pin').count(),4);

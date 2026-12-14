@@ -44,7 +44,7 @@ try{
   await page.goto(base);
   await page.locator('.gate-form input').fill(start);
   await page.locator('.gate-form button[type=submit]').click();
-  await page.getByRole('link',{name:'Зимние игры'}).click();
+  await page.getByRole('link',{name:'Праздничная карта'}).click();
   await page.getByRole('heading',{name:'Зимний город',level:1}).waitFor();
   for(const [label,name] of [['Дом Санты','Дом Санты'],['Color Sense','Color Sense'],['Color Gessr','Color Gessr'],['Figma Airlines','Figma Airlines']]){
     const button=page.getByRole('button',{name:label,exact:true}).first();

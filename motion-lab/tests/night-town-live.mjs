@@ -38,7 +38,7 @@ try{
   }
   assert.equal(await page.getByLabel('0 из 120 звёзд').textContent(),counter,'entering the cabin does not alter progress');
   await page.setViewportSize({width:390,height:844});
-  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-tall.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
+  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-tall-clean.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
   await page.emulateMedia({reducedMotion:'reduce'});
   await town.and(page.locator('[data-city-motion=reduced]')).waitFor();
   await page.waitForTimeout(110);

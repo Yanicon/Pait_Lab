@@ -197,7 +197,7 @@ export function Studio() {
               <span className="visually-hidden"> уроков</span>
             </Text>
             <AstryxButton ref={gamesLinkRef} className="winter-button pait-button" href={GAMES_URL}
-              variant="secondary" size="lg" label="Зимние игры">
+              variant="secondary" size="lg" label="Праздничная карта">
               <span className="winter-content">
                 <svg className="winter-button-flake" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
@@ -205,7 +205,7 @@ export function Studio() {
                     <path d="m9 4 3 2 3-2M9 20l3-2 3 2M4 10l3-1.5V5m13 5-3-1.5V5M4 14l3 1.5V19m13-5-3 1.5V19" />
                   </g>
                 </svg>
-                <span className="winter-label">Зимние игры</span>
+                <span className="winter-label">Праздничная карта</span>
               </span>
             </AstryxButton>
             <DropdownMenu

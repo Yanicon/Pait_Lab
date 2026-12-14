@@ -288,15 +288,21 @@
   .course-primary { width: 100%; }
 }
 @media (max-width: 470px) {
-  .winter-label { display: none; }
-  .winter-button { width: var(--ui-control-min); padding-inline: 0; }
+  .winter-button-flake { display: none; }
+  .topbar .winter-button.pait-button { padding-inline: var(--sp-2); }
+  .winter-label { font-size: .75rem; }
   .topbar-progress { margin: 0; }
   .gate-context { max-width: 10rem; }
   .gate-title,
   .hero-title { font-size: var(--text-heading-1-size); line-height: var(--text-heading-1-leading); }
 }
+@media (max-width: 425px) {
+  .topbar-progress { display: none; }
+}
 @media (max-width: 365px) {
-  .topbar-inner { gap: var(--sp-2); }
+  .topbar-inner, .topbar-side { gap: 6px; }
+  .topbar-logo .brand-lockup > svg { height: 20px; }
+  .topbar .winter-label { inline-size: 84px; white-space: normal; text-align: center; line-height: 1.12; }
   .course-facts { gap: var(--sp-1); }
   .profile-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .profile-actions > button { width: 100%; }
