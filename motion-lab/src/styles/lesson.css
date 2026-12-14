@@ -458,3 +458,11 @@
 }
 .agent-details > summary:focus-visible {outline: 2px solid currentColor;outline-offset: 3px;border-radius: .2rem;}
 .agent-details > .agent-prompt {margin-block-start: var(--sp-2);}
+
+.task-share-note {
+  padding: var(--sp-3);
+  border-inline-start: 2px solid var(--ui-edge);
+  background: var(--ui-well);
+  border-radius: var(--ui-control);
+  color: var(--ui-ink);
+}

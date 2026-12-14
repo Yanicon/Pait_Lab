@@ -13,6 +13,7 @@ import '../styles/lesson.css';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { lessonNeighbors, topicOf } from '../data/course';
+import { assignmentIntro, FINAL_ASSIGNMENT_NOTE } from '../data/lessons/defineLessons';
 import { useProgress } from '../progress/ProgressContext';
 import { lessonStatus } from '../progress/adapters/localProgress';
 import { Badge, Button, StatusBadge } from '../components/ui/Kit';
@@ -205,10 +206,10 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
 
             <Card variant="muted" className="task-interface-note project-bridge">
               <div className="project-bridge-head">
-                <Heading level={4}>Сквозной проект «Полка»</Heading>
+                <Heading level={4}>Сквозное задание</Heading>
                 <span className="small muted">Шаг {lesson.globalNumber} из 30</span>
               </div>
-              <p className="small">Работайте в одном файле Figma Design. Размер экрана: 390 × 844 px.</p>
+              <p className="small">{assignmentIntro(lesson.globalNumber)}</p>
               <dl className="project-bridge-states">
                 <div>
                   <dt>Что уже должно быть</dt>
@@ -277,8 +278,8 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </div>
               <p className="agent-note micro">
                 {prev
-                  ? 'Продолжайте в том же файле. Проверьте прежние переходы после правок.'
-                  : 'Начните в новом файле Figma Design. Не используйте настоящие данные для входа.'}
+                  ? 'Проверьте прежние переходы после правок.'
+                  : 'Для макета используйте только вымышленные данные.'}
               </p>
               <details key={lesson.id} className="agent-details">
                 <summary>Показать текст запроса</summary>
@@ -298,6 +299,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </ul>
             </div>
 
+            {!next && <p className="task-share-note">{FINAL_ASSIGNMENT_NOTE}</p>}
             <div className="task-complete-row">
               {taskProgress?.done ? (
                 <Badge tone="success">Задание отмечено выполненным</Badge>

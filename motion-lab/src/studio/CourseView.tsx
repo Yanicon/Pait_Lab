@@ -76,7 +76,7 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
             </Text>
           </div>
           <div className="hero-action">
-            <Text as="p" color="secondary" type="supporting">Проект «Полка» · 30 связанных заданий</Text>
+            <Text as="p" color="secondary" type="supporting">30 связанных заданий в Figma</Text>
             {continueLesson && (
               <Button size="lg" className="course-primary" onClick={() => onOpenLesson(continueLesson.id)}>
                 {cta}

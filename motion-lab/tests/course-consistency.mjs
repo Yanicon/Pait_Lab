@@ -2,13 +2,16 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 const code = (await build({
-  stdin: { contents: "export * from './src/data/course';export * from './src/demos/motion';", resolveDir: process.cwd() },
+  stdin: { contents: "export * from './src/data/course';export * from './src/demos/motion';export * from './src/data/lessons/defineLessons';", resolveDir: process.cwd() },
   bundle: true, format: 'esm', write: false,
 })).outputFiles[0].text;
-const { ALL_LESSONS, easeIn, easeOut, easeInOut, cubicBezier, backPreset } =
+const { ALL_LESSONS, assignmentIntro, FINAL_ASSIGNMENT_NOTE, easeIn, easeOut, easeInOut, cubicBezier, backPreset } =
   await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 assert.equal(ALL_LESSONS.length, 30);
+assert.equal(assignmentIntro(1), 'Создайте файл Figma Design, в котором будете собирать анимацию. Этот файл будет сквозным для всех уроков.');
+assert.equal(assignmentIntro(2), 'Дополняйте анимацию из прошлого урока.');
+assert.equal(FINAL_ASSIGNMENT_NOTE, 'После всех уроков вы можете поделиться получившейся анимацией с коллегами в чате Pait.');
 for (const key of ['id', 'demoId', 'title']) {
   assert.equal(new Set(ALL_LESSONS.map(lesson => lesson[key])).size, 30);
 }
@@ -19,8 +22,11 @@ for (const [i, lesson] of ALL_LESSONS.entries()) {
   assert.ok(lesson.specs.length >= 3 && task.conditions.length >= 2 && task.steps.length >= 3 && task.criteria.length >= 3, id);
   assert.equal(task.tool, 'prototype', id);
   if (i > 0) assert.equal(task.prerequisite, ALL_LESSONS[i - 1].task.artifact, id + ': previous result');
-  assert.match(task.agentsPrompt, /Проект «Полка».*Figma Design.*Prototype.*390 × 844 px/, id);
-  assert.ok(task.agentsPrompt.includes(`шаг ${i+1} из 30`), id);
+  assert.match(task.agentsPrompt, /Шаг \d+ из 30\. Figma Design, вкладка Prototype\. Экраны 390 × 844 px\./, id);
+  assert.ok(task.agentsPrompt.includes(`Шаг ${i+1} из 30`), id);
+  assert.equal(task.agentsPrompt.split('\n')[0], assignmentIntro(i + 1), id);
+  if (i > 0) assert.ok(task.agentsPrompt.includes('Продолжайте в том же файле.'), id);
+  assert.equal(task.agentsPrompt.includes(FINAL_ASSIGNMENT_NOTE), i === 29, id);
   for (const paragraph of [task.prerequisite, task.artifact, task.toolNote, lesson.goal, lesson.demoGuide, ...lesson.whatHappens, ...lesson.whyItWorks, useCase.title, useCase.example,
     useCase.avoid, task.hint, comparison.bad.text, comparison.good.text]) assert.ok(paragraph.trim(), id);
   for (const line of [task.goal, task.prerequisite, task.artifact, task.toolNote, task.hint, ...task.conditions, ...task.steps, ...task.criteria]) {

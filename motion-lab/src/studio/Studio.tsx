@@ -1,8 +1,8 @@
 /* ============================================================
-   Motion Lab — студия: единственная страница приложения.
+   PAIT Lab: общий каркас курса, уроков и полезных ссылок.
 
    Каркас: фиксированная шапка (логотип, прогресс, никнейм) и
-   два вида в одном окне — «Программа» и «Урок». У открытого
+   учебные маршруты. У открытого
    урока слева находится меню программы, которое заполняется по
    мере выполнения уроков. На мобильном меню превращается в
    выдвижную шторку.
@@ -12,13 +12,11 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Button as AstryxButton } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
 import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu';
 import { Icon } from '@astryxdesign/core/Icon';
-import { Heading, Text } from '@astryxdesign/core/Text';
+import { Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
 import { ALL_LESSONS, getLesson } from '../data/course';
-import { FIGMA_RESOURCES, type ResourceLink } from '../data/figmaResources';
 import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
@@ -27,7 +25,9 @@ import { COURSE_URL, GAMES_URL, useAppHash, useGamesRoute } from '../games/winte
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
+import { ResourcesView } from './ResourcesView';
 import '../styles/editorial-home.css';
+import '../styles/studio-navigation.css';
 import {
   viewVariants,
   viewVariantsReduced,
@@ -35,59 +35,7 @@ import {
 
 const WinterGames = lazy(() => import('../games/WinterGames').then(module => ({ default: module.WinterGames })));
 
-/* Витрины веб-анимации: куда смотреть, чтобы набирать глаз на движение */
-const SHOWCASE_LINKS = [
-  {
-    name: 'Awwwards',
-    url: 'https://www.awwwards.com',
-    note: 'Сайты с наградами и разборы интерактивных проектов.',
-  },
-  {
-    name: 'Godly',
-    url: 'https://godly.website',
-    note: 'Коллекция сайтов с необычной навигацией и анимацией.',
-  },
-  {
-    name: 'Minimal Gallery',
-    url: 'https://minimal.gallery',
-    note: 'Минималистичные интерфейсы с деликатной анимацией.',
-  },
-  {
-    name: 'Land-book',
-    url: 'https://land-book.com',
-    note: 'Лендинги, на которых можно изучать переходы между секциями.',
-  },
-  {
-    name: 'The FWA',
-    url: 'https://thefwa.com',
-    note: 'Эксперименты с графикой и интерактивными форматами.',
-  },
-  {
-    name: 'Codrops',
-    url: 'https://tympanus.net/codrops',
-    note: 'Интерактивные эффекты с примерами и исходным кодом.',
-  },
-];
-
-function ResourceCards({ links }: { links: ResourceLink[] }) {
-  return (
-    <ul className="footer-links">
-      {links.map(({ name, url, note }) => (
-        <li key={url}>
-          <a className="footer-link" href={url} target="_blank" rel="noopener noreferrer">
-            <Card className="footer-link-body" padding={4}>
-              <div className="footer-link-head">
-                <Text className="footer-link-name" weight="semibold">{name}</Text>
-                <Icon icon="externalLink" size="sm" color="secondary" aria-hidden="true" />
-              </div>
-              <Text as="p" className="footer-link-note" color="secondary">{note}</Text>
-            </Card>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const RESOURCES_URL = '#/resources';
 
 export function Studio() {
   const { user, signOut, rename } = useAuth();
@@ -97,17 +45,21 @@ export function Studio() {
 
   const hash = useAppHash();
   const openLessonId = /^#\/lesson\/([a-z0-9-]+)\/?$/.exec(hash)?.[1];
+  const inResources = hash === RESOURCES_URL || hash === RESOURCES_URL + '/';
   const courseHref = (id: string) => '#/lesson/' + id;
   const [renameOpen, setRenameOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false); // мобильная шторка с программой
   const [nickname, setNickname] = useState('');
   const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const topbarRef = useRef<HTMLElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   // Astryx Button forwards its ref to the anchor when href is present.
   const gamesLinkRef = useRef<HTMLButtonElement>(null);
   const wasInGames = useRef(false);
   const pendingCourseFocus = useRef(false);
+  const previousPage = useRef<'lesson' | 'resources' | 'course' | 'games' | null>(null);
   const gamesRoute = useGamesRoute();
   const inGames = gamesRoute !== null;
   useLayoutEffect(() => {
@@ -123,7 +75,37 @@ export function Studio() {
   }, [inGames,clear]);
 
   const lesson = openLessonId ? getLesson(openLessonId) : undefined;
-  useEffect(()=>{if(!inGames)document.title=lesson?lesson.title+' · PAIT Lab':'PAIT Lab — анимация в интерфейсах';},[inGames,lesson]);
+  const currentPage = inGames ? 'games' : inResources ? 'resources' : lesson ? 'lesson' : 'course';
+  useLayoutEffect(() => {
+    // All hash routes share one document. Browser history can otherwise restore
+    // old scroll coordinates after the new route already focused its heading.
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => { history.scrollRestoration = previous; };
+  }, []);
+  useEffect(() => {
+    if (inGames) return;
+    document.title = inResources
+      ? 'Полезные ссылки · PAIT Lab'
+      : lesson ? lesson.title + ' · PAIT Lab' : 'PAIT Lab — анимация в интерфейсах';
+  }, [inGames, inResources, lesson]);
+  useLayoutEffect(() => {
+    pendingCourseFocus.current = currentPage === 'course' &&
+      (previousPage.current === 'lesson' || previousPage.current === 'resources');
+    previousPage.current = currentPage;
+  }, [currentPage]);
+  useLayoutEffect(() => {
+    const topbar = topbarRef.current;
+    const shell = shellRef.current;
+    if (!topbar || !shell) return;
+    // The nav can wrap, and lessons also have a mobile drawer button.
+    // Use the real header height so keyboard focus never lands beneath it.
+    const updateHeight = () => shell.style.setProperty('--studio-header-height', topbar.offsetHeight + 'px');
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(topbar);
+    return () => observer.disconnect();
+  }, [inGames]);
   useLayoutEffect(() => {
     if (!inGames) {
       setDrawerOpen(false);
@@ -144,7 +126,6 @@ export function Studio() {
   };
 
   const backToCourse = () => {
-    if (lesson) pendingCourseFocus.current = true;
     if (window.location.hash) window.location.hash = COURSE_URL;
     setDrawerOpen(false);
     window.scrollTo({ top: 0 });
@@ -203,13 +184,20 @@ export function Studio() {
   }
 
   return (
-    <div className="studio editorial-site">
+    <div ref={shellRef} className="studio editorial-site">
       {/* Фиксированная шапка */}
-      <header className="topbar">
+      <header ref={topbarRef} className="topbar">
         <div className="shell-rail topbar-inner">
           <button type="button" className="topbar-logo" onClick={backToCourse} aria-label="PAIT Lab — к странице уроков">
             <BrandLockup />
           </button>
+
+          <nav className="studio-nav" aria-label="Разделы PAIT Lab">
+            <a className="studio-nav-link" href={COURSE_URL}
+              aria-current={inResources ? undefined : lesson ? 'location' : 'page'}>Уроки</a>
+            <a className="studio-nav-link" href={RESOURCES_URL}
+              aria-current={inResources ? 'page' : undefined}>Полезные ссылки</a>
+          </nav>
 
           <div className="topbar-side">
             <Text className="topbar-progress" type="supporting" hasTabularNumbers>
@@ -272,7 +260,11 @@ export function Studio() {
       {/* Основное содержимое: программа или урок */}
       <main className="shell-rail studio-main" id="main-content">
         <AnimatePresence mode="wait" initial={false}>
-          {lesson ? (
+          {inResources ? (
+            <motion.div key="resources" variants={view} initial="hidden" animate="visible" exit="exit">
+              <ResourcesView />
+            </motion.div>
+          ) : lesson ? (
             <motion.div key="lesson" className="lesson-grid" variants={view} initial="hidden" animate="visible" exit="exit">
               {/* ЛЕВОЕ меню программы: колонка слева, контент — справа */}
               <div className="lesson-aside lesson-aside-desktop">
@@ -311,26 +303,10 @@ export function Studio() {
         </dialog>
       )}
 
-      <footer className="footer" id="inspiration">
-        <div className="shell-rail footer-showcase">
-          <div className="footer-showcase-head">
-            <Heading level={2} className="footer-showcase-title">Полезные ссылки</Heading>
-            <Text color="secondary" className="footer-showcase-note">Ссылки откроются в новой вкладке.</Text>
-          </div>
-          {FIGMA_RESOURCES.map(({ title, links }) => (
-            <section key={title} className="footer-resource-group" aria-label={title}>
-              <Heading level={3}>{title}</Heading>
-              <ResourceCards links={links} />
-            </section>
-          ))}
-          <section className="footer-resource-group" aria-label="Где искать вдохновение">
-            <Heading level={3}>Где искать вдохновение</Heading>
-            <ResourceCards links={SHOWCASE_LINKS} />
-          </section>
-          <div className="footer-inner">
-            <Text type="supporting">PAIT Lab · Анимация в интерфейсах</Text>
-            <Text type="supporting">Прогресс сохраняется в этом браузере.</Text>
-          </div>
+      <footer className="footer studio-footer">
+        <div className="shell-rail footer-inner">
+          <Text type="supporting">PAIT Lab · Анимация в интерфейсах</Text>
+          <Text type="supporting">Прогресс сохраняется в этом браузере.</Text>
         </div>
       </footer>
 

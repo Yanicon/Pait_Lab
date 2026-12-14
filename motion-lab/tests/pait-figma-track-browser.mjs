@@ -81,9 +81,14 @@ try {
     assert.ok(pictures.every(p => p[1] > 80));
     assert.equal(await normal.locator('.lesson-row img').count(), 0);
   }
-  assert.equal(await normal.locator('.footer-resource-group').count(), 4);
+  assert.equal(await normal.locator('footer').getByRole('link', { name: /^Анимации в прототипе/ }).count(), 0);
+  await normal.getByRole('link', { name: 'Полезные ссылки', exact: true }).click();
+  await normal.waitForURL(/#\/resources$/);
+  await normal.getByRole('heading', { name: 'Полезные ссылки', exact: true }).waitFor();
   const refs = await normal.getByRole('link', { name: /^Анимации в прототипе/ }).getAttribute('href');
   assert.match(refs, /^https:\/\/help\.figma\.com/);
+  await normal.getByRole('link', { name: 'Уроки', exact: true }).click();
+  await normal.locator('.program').waitFor();
   assert.deepEqual(errors, []);
   await normal.close();
 
@@ -113,6 +118,16 @@ try {
           scroll: document.documentElement.scrollWidth - innerWidth };
       });
       assert.ok(bounds.copy && bounds.scroll <= 1, `${id} @ ${width} px: ${JSON.stringify(bounds)}`);
+      const intro = await steps.locator('p').textContent();
+      const prompt = await lesson.locator('.agent-prompt').textContent();
+      assert.match(intro, courseStep === 1 ? /Создайте файл Figma Design/ : /Дополняйте анимацию из прошлого урока/);
+      assert.ok(prompt.includes(intro.trim()), id);
+      assert.doesNotMatch(await lesson.textContent(), /(?<!\p{L})Полк[аиуе](?!\p{L})/u);
+      if (courseStep === 30) {
+        assert.match(await lesson.locator('.task-share-note').textContent(), /поделиться получившейся анимацией с коллегами в чате Pait/);
+      } else {
+        assert.equal(await lesson.locator('.task-share-note').count(), 0, id);
+      }
       const outputs = await steps.locator('dd').allTextContents();
       assert.equal(outputs.length, 2);
       assert.ok(outputs.every(text => text.trim().length > 8), id);
