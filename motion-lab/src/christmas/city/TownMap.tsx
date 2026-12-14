@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { GameButton } from '../kit';
+import { winterMaterial } from '../materialAssets';
 import { LAP_SECONDS } from './railPath';
 import { actorCount, lifeStage, paintLife } from './animation';
 import { lots, metric, paintBase, project, type Assets, type Destination, type Metric } from './model';
@@ -52,6 +53,12 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     let frame=0,last=0,painted=0,lastPaint=-Infinity,angle=Math.floor((clock.current+.57)/LAP_SECONDS);
     let visible=true,done=false, m:Metric=metric(1,1),audio:AudioContext|undefined;
     const assets:Assets={};
+    const snow=new Image();
+    const paintTerrain=()=>{
+      if(!c||m.w<=1||m.h<=1)return;
+      paintBase(c,m,earned,lowGraphics,usePlaza,snow);
+      if(snow.complete&&snow.naturalWidth>0)view.dataset.snowMaterial='polyhaven';
+    };
     const still=()=>reducedMotion||media.matches||paused;
     const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=0;lastPaint=-Infinity;};
     const start=()=>{ if(done||document.hidden||!visible||!c||!ctx||frame)return;frame=requestAnimationFrame(tick); };
@@ -98,7 +105,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
         target.width=Math.max(1,Math.round(w*dpr));target.height=Math.max(1,Math.round(h*dpr));
         ct.setTransform(target.width/w,0,0,target.height/h,0,0);ct.imageSmoothingEnabled=true;ct.imageSmoothingQuality='high';
       }
-      paintBase(c,m,earned,lowGraphics,usePlaza);paintLife(ctx,m,assets,earned,clock.current,still(),lowGraphics);
+      paintTerrain();paintLife(ctx,m,assets,earned,clock.current,still(),lowGraphics);
       setCanvas(true);start();
     };
     const onVisibility=()=>{if(document.hidden){stop();closeSound();}else {start();if(audio&&enabled.current&&!still())void audio.resume().catch(()=>{});}};
@@ -109,6 +116,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     media.addEventListener('change',onRed);
     view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
     size();
+    if(c){snow.onload=()=>{if(!done)paintTerrain();};snow.src=winterMaterial.snowDiffuse;}
     if(c&&ctx)for(const name of artNames){
       const img=new Image();assets[name]=img;
       img.onload=()=>{if(!done){start();if(still())paintLife(ctx,m,assets,earned,clock.current,true,lowGraphics);}};
@@ -118,7 +126,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
       done=true;stop();observed.disconnect();inView.disconnect();
       document.removeEventListener('visibilitychange',onVisibility);media.removeEventListener('change',onRed);
       view.removeEventListener('pointerdown',gesture);view.removeEventListener('keydown',gesture);
-      for(const art of Object.values(assets))art.onload=null;
+      snow.onload=null;for(const art of Object.values(assets))art.onload=null;
       if(audio)void audio.close().catch(()=>{});
     };
   },[earned,reducedMotion,paused,lowGraphics,usePlaza]);

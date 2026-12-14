@@ -43,3 +43,16 @@ python tools/christmas-art/validate.py public/christmas/art
 ```
 
 Можно передать список имён после каталога назначения (например, `world santa-hq tree-0`), чтобы перерендерить только их. Blender-файл не нужен: генератор содержит исходную геометрию, палитру, камеры и свет. PNG — временные полноразмерные пассы; добавлять их в репозиторий не требуется. Набор содержит 133 WebP. После сборки и установки Playwright/Chromium можно проверить декодирование под подкаталогом GitHub Pages: `node tools/christmas-art/verify-browser.mjs`.
+
+## Poly Haven: карты материалов зимней сцены
+
+| Материал | Автор и источник | Использование |
+| --- | --- | --- |
+| Snow 02 | Rob Tuytel · [Poly Haven](https://polyhaven.com/a/snow_02) | Цвет снега долины и площади, карта нормалей снега на площади |
+| Oak Wood Planks | Dimitrios Savva · [Poly Haven](https://polyhaven.com/a/oak_wood_planks) | Дубовые стойки фонарей, пол и деревянная отделка дома Санты; карта шероховатости на площади |
+| Snowy Forest Path 02 | Oliksiy Yakovlyev · [Poly Haven](https://polyhaven.com/a/snowy_forest_path_02) | Освещение и отражения площади, без замены её фона |
+
+Материалы опубликованы по лицензии [CC0](https://polyhaven.com/en/license).
+Локальные версии в `public/christmas/materials/` сжаты до WebP (256–512 px), оттенок снега адаптирован к палитре города. Браузер загружает файлы с сайта PAIT Lab, а не с Poly Haven. В цветовых играх эти материалы не загружаются.
+
+Карта освещения уменьшена до 512 × 256 с усреднением в линейном свете. Формат Radiance HDR и динамический диапазон сохранены.

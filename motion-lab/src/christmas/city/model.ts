@@ -1,5 +1,6 @@
 import { HALF_GAUGE, TRACK_LENGTH, distanceToTrack, railAt } from './railPath';
 import { paintValley } from './landscape';
+import { garland, windowSpill, type WindowLight } from './lighting';
 export type Destination='santa'|'first'|'second'|'flight';
 type Point=[number,number,number];
 type P2=[number,number];
@@ -177,11 +178,34 @@ function parcel(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,scale:numb
   strips(c,m,'z',x,z+.874*scale/2+.011,h+.307*scale,.110*scale,.54*scale,RGB.light,false);
 }
 function treeStage(stars:number){return [1,12,30,60,90,120].filter(v=>stars>=v).length;}
-function home(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,k:number,palette:Color,style:'home'|'atelier'|'santa'|'games'|'flight',decor=0) {
-  m=modelAt(m,x,z);
+type HouseKind='home'|'atelier'|'santa'|'games'|'flight';
+type House={x:number;z:number;k:number;palette:Color;style:HouseKind};
+function dimensions(k:number,style:HouseKind) {
   const long=style==='santa'?1.28:style==='atelier'?1.16:style==='flight'?1.38:1.03;
-  const w=k*1.70*long,d=k*1.47;
-  const wall=k*(style==='santa'?1.60:style==='flight'?1.21:1.32);
+  return {w:k*1.70*long,d:k*1.47,wall:k*(style==='santa'?1.60:style==='flight'?1.21:1.32)};
+}
+function panes({x,z,k,palette,style}:House):WindowLight[] {
+  const {w,d,wall}=dimensions(k,style);
+  const front=(u:number,y:number,width:number,height:number):WindowLight=>({axis:'z',x:x+u,z:z+d*.5+.013,y,width,height});
+  const right=(v:number,y:number,width:number,height:number):WindowLight=>({axis:'x',x:x+w*.5+.013,z:z+v,y,width,height});
+  if(style==='flight') {
+    // Tall control-cabin window: the spill starts from the tower and fans toward
+    // the apron rather than applying a glow to the opaque hangar shutters.
+    return [{axis:'z',x:x+.59*k,z:z+.16*k,y:wall+1.014*k,width:.29*k,height:.24*k}];
+  }
+  if(style==='games'&&palette===RGB.blue)return [
+    front(-w*.266,.26+wall*.54,w*.395,wall*.58),front(w*.266,.26+wall*.54,w*.395,wall*.58),
+    right(0,.27+wall*.54,d*.62,wall*.58),
+  ];
+  return [-1,1].flatMap(sign=>[
+    front(sign*w*.315,.27+wall*.58,w*.20,wall*.40),right(sign*d*.242,.24+wall*.59,d*.26,wall*.41),
+  ]);
+}
+function home(c:CanvasRenderingContext2D,m:Metric,building:House,decor=0) {
+  const {x,z,k,palette,style}=building;
+  m=modelAt(m,x,z);
+  const {w,d,wall}=dimensions(k,style);
+  const drawPanes=()=>panes(building).forEach(({axis,x,z,y,width,height})=>strips(c,m,axis,x,z,y,width,height,RGB.light));
   contact(c,m,x,z,w,d);
   box(c,m,x,z,0,w+.30,d+.34,.19,RGB.frost,RGB.snow);
   box(c,m,x,z,.19,w,d,wall,palette);
@@ -208,7 +232,7 @@ function home(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,k:number,pal
     box(c,m,x+.59*k,z-.14*k,1.19*k+wall,.66*k,.70*k,.11*k,RGB.snow);
     strips(c,m,'z',x,z+d/2+.014,.21+wall*.41,w*.73,wall*.68,RGB.steel,false);
     for(let i=0;i<7;i++)line(c,m,[[x-w*.365,z+d/2+.028,.27+wall*(.10+i*.092)],[x+w*.365,z+d/2+.028,.27+wall*(.10+i*.092)]],RGB.frost,Math.max(.35,m.sz*.66));
-    strips(c,m,'z',x+.59*k,z+.16*k,1.014*k+wall,.29*k,.24*k,RGB.light);
+    drawPanes();
     const [u,v]=project(m,x-.96*k,z-d*.03,wall+.65*k);star(c,u,v,Math.max(3,k*3.1*m.sz),RGB.light,RGB.brass);
   }else{
     roof(c,m,x,z,.185+wall,w+.24,d+.24,k*.56,palette);
@@ -223,16 +247,10 @@ function home(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,k:number,pal
       box(c,m,x,z+d/2+.14*k,.39+wall*.61,w*.78,.24*k,.12*k,style==='atelier'?RGB.red:RGB.blue);
       for(let j=0;j<5;j++)if(j%2===0)box(c,m,x+(j-2)*w*.14,z+d/2+.26*k,.39+wall*.62,w*.105,.028*k,.12*k,RGB.snow);
     }
+    drawPanes();
     if(glassStudio){
-      for(const s of [-1,1])strips(c,m,'z',x+s*w*.266,z+d*.500+.015,.26+wall*.54,w*.395,wall*.58,RGB.light);
-      strips(c,m,'x',x+w*.501+.017,z,.27+wall*.54,d*.62,wall*.58,RGB.light);
       box(c,m,x,z+d/2+.087,.14+wall*.91,w*.94,.165*k,.092*k,'#7ebfde','#b3def0');
       box(c,m,x+.5*k,z+d/2+.23,.08,.28,.21,.23,'#534d8b');
-    }else{
-      for(const s of [-1,1]){
-        strips(c,m,'z',x+s*w*.315,z+d*.500+.007,.27+wall*.58,w*.20,wall*.40,RGB.light);
-        strips(c,m,'x',x+w*.5+.011,z+s*d*.242,.24+wall*.59,d*.26,wall*.41,RGB.light);
-      }
     }
     strips(c,m,'z',x,z+d/2+.019,.21+wall*.33,w*.16,wall*.61,style==='santa'?RGB.fir:RGB.dark,false);
     if(pigmentStudio){
@@ -272,6 +290,29 @@ const homes=[
   [4.1,4.4,.74,RGB.brick,'atelier'],[5.9,6.8,.68,RGB.brick,'home'],[9.3,4.4,.69,RGB.violet,'home'],
   [-4.3,-10.0,.62,RGB.violet,'home'],[3.5,9.3,.62,RGB.brick,'home'],
 ] as const;
+const neighborhood=homes.map(([x,z,k,palette,style]):House=>({x,z,k,palette,style}));
+const venues=Object.fromEntries((Object.keys(lots) as Destination[]).map((id)=>{
+  const {x,z}=lots[id];
+  const palette=id==='santa'?RGB.red:id==='first'?RGB.blue:id==='second'?RGB.sage:RGB.brick;
+  return [id,{x,z,k:id==='santa'?1.34:1.28,palette,style:id==='santa'?'santa':id==='flight'?'flight':'games'} satisfies House];
+})) as Record<Destination,House>;
+/** Attach only to structural eaves, not to the house centre or a free-floating screen point. */
+function eave(h:House,other:House):Point {
+  const {w,d,wall}=dimensions(h.k,h.style);
+  const dx=other.x-h.x,dz=other.z-h.z;
+  if(h.style==='flight')return [h.x+Math.sign(dx)*w*.51,h.z+Math.sign(dz)*d*.32,wall+.33];
+  return [h.x+Math.sign(dx)*w*.48,h.z+Math.sign(dz)*(d*.5+.15),wall+.27];
+}
+const spans:readonly [a:House,b:House,stage:number][]=[
+  [venues.santa,neighborhood[1],0],
+  [neighborhood[1],neighborhood[12],0],
+  [venues.second,neighborhood[8],0],
+  [neighborhood[3],neighborhood[4],0],
+  [neighborhood[8],neighborhood[13],2],
+  [venues.first,neighborhood[12],2],
+  [neighborhood[9],venues.flight,3],
+  [neighborhood[6],neighborhood[7],4],
+];
 const littleLanes:Point[][]=[
   [[-4.1,.9,.03],[-4.2,-4.1,.03],[-6.6,-5.5,.03],[-10.6,-4.8,.03]],
   [[.85,-4.1,.03],[4.5,-4.1,.03],[6.3,-3.3,.03],[6.7,-6.9,.03]],
@@ -323,8 +364,8 @@ function pad(c:CanvasRenderingContext2D,m:Metric,x:number,z:number,s:number){
   box(c,m,x,z,.025,s*.79,s*.56,.045,RGB.frost);
   for(let i=-1;i<=1;i++)box(c,m,x+s*.16*i,z,.079,s*.078,s*.037,.025,RGB.snow);
 }
-export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:boolean,plaza3d=false) {
-  paintValley(c,m,low);
+export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:boolean,plaza3d=false,snow?: HTMLImageElement) {
+  paintValley(c,m,low,snow);
   let seed=127;
   const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return(seed>>>0)/4294967296;};
   for(let i=0;i<196;i++){
@@ -370,10 +411,16 @@ export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:b
   const decorate=treeStage(stars);
   const buildings: { x:number; z:number; draw:()=>void }[]=[];
   const place=(x:number,z:number,draw:()=>void)=>buildings.push({x,z,draw});
-  for(const [x,z,k,color,style] of homes)place(x,z,()=>home(c,m,x,z,k,color,style,decorate>=2?1:0));
-  for(const [type,loc] of Object.entries(lots)){
-    const {x,z}=loc, palette=type==='santa'?RGB.red:type==='first'?RGB.blue:type==='second'?RGB.sage:RGB.brick;
-    place(x,z,()=>{home(c,m,x,z,type==='santa'?1.34:1.28,palette,type==='santa'?'santa':type==='flight'?'flight':'games',Math.max(decorate,1)); if(type==='flight')pad(c,m,x-1.6,z+.21,2.25);});
+  const at=(x:number,z:number,y:number)=>project(m,x,z,y);
+  for(const home of [...neighborhood,...Object.values(venues)]){
+    // A window facing the ground plane emits regardless of progress or animation.
+    const lit=home.style==='home'||home.style==='atelier'?.66:.86;
+    panes(home).forEach(pane=>windowSpill(c,at,pane,pane.axis==='x'?lit*.76:lit));
+  }
+  for(const building of neighborhood)place(building.x,building.z,()=>home(c,m,building,decorate>=2?1:0));
+  for(const [type,building] of Object.entries(venues)){
+    const {x,z}=building;
+    place(x,z,()=>{home(c,m,building,Math.max(decorate,1)); if(type==='flight')pad(c,m,x-1.6,z+.21,2.25);});
   }
   for(let i=0;i<(low?67:104);i++){
     const a=rng()*T,r=4.4+rng()*9.7,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.84+rng()*1.27;
@@ -402,6 +449,21 @@ export function paintBase(c:CanvasRenderingContext2D,m:Metric,stars:number,low:b
   if(decorate)for(let i=0;i<decorate*3;i++){
     const a=.27+i*2.4,r=i%3===0?2.12:2.73,x=Math.cos(a)*r,z=Math.sin(a)*r;
     place(x,z,()=>parcel(c,m,x,z,.27+(i%4)*.078,[RGB.red,RGB.sage,RGB.blue,RGB.brass][i%4]));
+  }
+  for(const [i,[start,end,minimum]] of spans.entries()){
+    if(decorate<minimum)continue;
+    const a=eave(start,end),b=eave(end,start);
+    // Apply each building's compressed portrait projection exactly at its mount.
+    // Interpolate the offset along the string rather than letting it detach at either end.
+    const mountedA=project(modelAt(m,start.x,start.z),...a),mountedB=project(modelAt(m,end.x,end.z),...b);
+    const originalA=at(...a),originalB=at(...b);
+    const spanX=b[0]-a[0],spanZ=b[1]-a[1],square=spanX*spanX+spanZ*spanZ;
+    const wireAt=(x:number,z:number,y:number):P2=>{
+      const t=((x-a[0])*spanX+(z-a[1])*spanZ)/square;
+      const [u,v]=at(x,z,y);
+      return [u,v+(mountedA[1]-originalA[1])*(1-t)+(mountedB[1]-originalB[1])*t];
+    };
+    place((a[0]+b[0])*.5,(a[1]+b[1])*.5,()=>garland(c,a,b,wireAt,m.sz,decorate,i,low));
   }
   if(!plaza3d)place(0,0,()=>pine(c,m,0,0,5.25,decorate));
   buildings.sort((l,r)=>l.x+l.z-r.x-r.z).forEach(b=>b.draw());

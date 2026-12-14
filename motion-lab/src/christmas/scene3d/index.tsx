@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Model } from './geometry';
 import { createRenderer, type FrameRenderer } from './renderer';
+import { winterMaterial } from '../materialAssets';
 import './scene.css';
 
 type Props = { location:Model; motion:boolean; quality?:'auto'|'low'|'high' };
@@ -20,6 +21,7 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
     // Keep fine window frames and floor seams stable on fallback software WebGL.
     // Trading a little frame rate for legibility avoids the old ~18k pixel room.
     const house=location==='santa';
+    const oak=house?new Image():null;
     const canAnimate=()=>motion&&!reduce.matches;
     const stop=()=>{if(req)cancelAnimationFrame(req);req=0;last=0;paintTime=-Infinity;lag=0;};
     const redraw=(t:number)=>{
@@ -53,6 +55,9 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
       if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
       aspect=w/h;if(kick)request();
     };
+    const applyOak=()=>{
+      if(!disposed&&r&&oak&&r.loadOak(oak)){node.dataset.woodMaterial='polyhaven';request();}
+    };
     const setup=()=>{
       try{
         gl=surface.getContext('webgl',{alpha:false,antialias:house,depth:true,stencil:false,preserveDrawingBuffer:false,powerPreference:light?'low-power':'default'});
@@ -62,6 +67,8 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
         software=/swiftshader|llvmpipe|softpipe|software/i.test(label);
         node.dataset.backend=software?'software':'graphics';
         r=createRenderer(gl,location,light||software);
+        if(oak?.complete&&oak.naturalWidth>0)applyOak();
+        else if(oak&&!oak.getAttribute('src')){oak.onload=applyOak;oak.src=winterMaterial.oakDiffuse;}
         active=true;setCapable(true);size();request();return true;
       }catch{r?.release();r=null;setCapable(false);return false;}
     };
@@ -88,7 +95,7 @@ export default function Scene3D({location,motion,quality='auto'}:Props){
     },{rootMargin:'48px'});observe.observe(node);
     setCapable(false);setup();
     return ()=>{
-      disposed=true;stop();resize.disconnect();observe.disconnect();
+      disposed=true;if(oak)oak.onload=null;delete node.dataset.woodMaterial;stop();resize.disconnect();observe.disconnect();
       host?.removeEventListener('pointermove',mouse);host?.removeEventListener('pointerleave',reset);
       document.removeEventListener('visibilitychange',change);reduce.removeEventListener('change',change);
       surface.removeEventListener('webglcontextlost',lost);surface.removeEventListener('webglcontextrestored',restored);

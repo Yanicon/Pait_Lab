@@ -32,6 +32,10 @@ void main(){
 const fr=`
 precision mediump float;
 uniform vec3 uHaze;
+#ifdef SANTA_CABIN
+uniform sampler2D uOak;
+uniform bool uOakReady;
+#endif
 varying vec3 vNormal;
 varying vec3 vColor;
 varying float vLit;
@@ -42,14 +46,27 @@ void main(){
   float daylight=max(0.0,dot(n,normalize(vec3(-.43,.88,.40))));
   float cool=max(0.0,dot(n,normalize(vec3(.64,.36,-.37))));
   vec3 exposure=vec3(.572,.628,.69)+vec3(.54,.44,.34)*daylight+vec3(.069,.10,.123)*cool;
-  vec3 lit=vColor*exposure + vColor * vLit * .25;
+  vec3 pigment=vColor;
+  float emissive=vLit;
+#ifdef SANTA_CABIN
+  if(vLit>1.5){
+    emissive=0.0;
+    if(uOakReady){
+      // Grain runs along the boards on the floor, along each log on the wall.
+      vec2 uv=abs(n.y)>.62?vWorld.xz*vec2(.18,.19):vWorld.yx*vec2(.35,.15);
+      vec3 oak=texture2D(uOak,uv).rgb;
+      pigment*=mix(vec3(1),clamp(oak/vec3(.635,.460,.328),.60,1.45),.92);
+    }
+  }
+#endif
+  vec3 lit=pigment*exposure + pigment * emissive * .25;
   float floorBounce=smoothstep(-.2,.95,vWorld.y)*.048;
   lit+=floorBounce;
 #ifdef SANTA_CABIN
   float copper=max(0.0,dot(n,normalize(vec3(.58,.47,.74))));
   float sheen=pow(max(0.0,dot(n,normalize(vec3(.46,.79,.69)))),19.0);
-  lit+=vColor*vec3(.21,.09,.028)*copper+vec3(.13,.077,.034)*sheen;
-  lit+=max(vLit,0.0)*vec3(.17,.10,.045);
+  lit+=pigment*vec3(.21,.09,.028)*copper+vec3(.13,.077,.034)*sheen;
+  lit+=max(emissive,0.0)*vec3(.17,.10,.045);
   float fog=smoothstep(20.0,62.0,vDepth)*.46;
 #else
   float fog=smoothstep(12.0,56.0,vDepth)*.94;
@@ -103,16 +120,42 @@ const make=(gl:WebGLRenderingContext,list:Float32Array)=>{
   gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,list,gl.STATIC_DRAW);return b;
 };
 type Uploaded = { buffer:WebGLBuffer; count:number; move:Mesh['move'] };
-export type FrameRenderer={paint:(age:number,aspect:number,x:number,y:number,dpr:number,motion:boolean)=>boolean;release:()=>void};
+export type FrameRenderer={paint:(age:number,aspect:number,x:number,y:number,dpr:number,motion:boolean)=>boolean;loadOak:(image:HTMLImageElement)=>boolean;release:()=>void};
 export function createRenderer(gl:WebGLRenderingContext,kind:Model,low:boolean):FrameRenderer {
   const bg=tint(viewOf(kind).bg),{viewer,target}=viewOf(kind);
   const buffers:WebGLBuffer[]=[],progs:WebGLProgram[]=[];
-  const release=()=>{ for(const b of buffers)gl.deleteBuffer(b);for(const p of progs)gl.deleteProgram(p); };
+  let oak:WebGLTexture|null=null, oakReady=false;
+  const release=()=>{ for(const b of buffers)gl.deleteBuffer(b);for(const p of progs)gl.deleteProgram(p);if(oak)gl.deleteTexture(oak); };
+  function loadOak(image: HTMLImageElement){
+    if(kind!=='santa'||gl.isContextLost()||!image.naturalWidth)return false;
+    oak??=gl.createTexture();
+    if(!oak)return false;
+    try{
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,oak);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      oakReady=gl.getError()===gl.NO_ERROR;
+    } catch {oakReady=false;}
+    return oakReady;
+  }
   try {
     const p=program(gl,vr,kind==='santa'?'#define SANTA_CABIN\n'+fr:fr);progs.push(p);
+    if(kind==='santa'){
+      oak=gl.createTexture();
+      if(oak){
+        gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,oak);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      }
+    }
     const placements=['aPos','aNormal','aColor','aLit'].map(k=>gl.getAttribLocation(p,k));
     const read=(x:string)=>gl.getUniformLocation(p,x);
-    const u={camera:read('uCamera'),haze:read('uHaze'),move:read('uMove'),eye:read('uEye')};
+    const u={camera:read('uCamera'),haze:read('uHaze'),move:read('uMove'),eye:read('uEye'),oak:read('uOak'),oakReady:read('uOakReady')};
     const meshes:Uploaded[]=geometry(kind,low).map(m=>{
       const buffer=make(gl,m.data);buffers.push(buffer);return {buffer,count:m.data.length/10,move:m.move};
     });
@@ -128,7 +171,7 @@ export function createRenderer(gl:WebGLRenderingContext,kind:Model,low:boolean):
     }
     gl.clearColor(bg[0],bg[1],bg[2],1);gl.enable(gl.DEPTH_TEST);
     return {
-      release,
+      release,loadOak,
       paint(age,aspect,x,y,dpr,motion){
         if(gl.isContextLost())return false;
         const t=motion?age:0, roam=Math.sin(t*.27)*.44;
@@ -139,6 +182,8 @@ export function createRenderer(gl:WebGLRenderingContext,kind:Model,low:boolean):
         gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(p);
+        if(u.oakReady)gl.uniform1i(u.oakReady,oakReady?1:0);
+        if(oak&&u.oak){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,oak);gl.uniform1i(u.oak,0);}
         gl.uniformMatrix4fv(u.camera,false,camera);gl.uniform3fv(u.haze,bg);gl.uniform3fv(u.eye,eye);
         for(const m of meshes){
           gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);

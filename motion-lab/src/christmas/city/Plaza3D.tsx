@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
 import {
-  CatmullRomCurve3, CylinderGeometry, DirectionalLight, ExtrudeGeometry,
+  CatmullRomCurve3, CylinderGeometry, DirectionalLight, EquirectangularReflectionMapping, ExtrudeGeometry,
   Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  NeutralToneMapping, OrthographicCamera, PlaneGeometry, Scene, Shape, TorusGeometry, TubeGeometry,
-  Vector3, WebGLRenderer, type BufferGeometry, type Material,
+  NeutralToneMapping, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, Shape, SRGBColorSpace, TextureLoader, TorusGeometry, TubeGeometry,
+  Vector3, WebGLRenderer, type BufferGeometry, type Material, type Texture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import type { Metric } from './model';
 import { baubleGeometry, plazaPeppermint, plazaReflection, plazaShadow, plazaWood, spruceTier } from './plazaMaterials';
 import { matchPlazaCamera, plazaFrame } from './plazaProjection';
+import { winterMaterial } from '../materialAssets';
 
 type Props = { metric: Metric; stage: number; animate: boolean; onReady: (ready: boolean)=>void };
 const COLORS = ['#e6263c','#f9b415','#45bde8','#f490c8','#5cc746'];
@@ -41,6 +43,7 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     const rim=new DirectionalLight(0xaccdff,1.5);rim.position.set(6,5,-4);root.add(rim);
     const tree=new Group();root.add(tree);
     const bark=new MeshStandardMaterial({map:wood,color:'#a46a37',roughness:.72});
+    const oak=new MeshStandardMaterial({map:wood,color:'#e2b387',roughness:.73});
     const spruce=[
       new MeshPhysicalMaterial({color:'#247927',roughness:.49,clearcoat:.37,clearcoatRoughness:.44}),
       new MeshPhysicalMaterial({color:'#388a28',roughness:.47,clearcoat:.32,clearcoatRoughness:.42}),
@@ -109,7 +112,7 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     const flame=baubleGeometry(.072,12,8);
     for(const [x,z] of [[-1.94,.99],[1.84,.81]]){
       const ao=place(new PlaneGeometry(.8,.7),shadow,x,.029,z);ao.rotation.x=-Math.PI/2;
-      place(postBody,bark,x,.70,z);
+      place(postBody,oak,x,.70,z);
       place(new CylinderGeometry(.15,.19,.09,18),darkMetal,x,.055,z);
       place(lanternGlass,glass,x,1.42,z);
       place(flame,amber,x,1.43,z);
@@ -183,8 +186,40 @@ export default function Plaza3D({metric:m,stage,animate,onReady}:Props){
     document.addEventListener('visibilitychange',resume);
     canvas.addEventListener('webglcontextlost',onLost);
     canvas.addEventListener('webglcontextrestored',restore);
+    let ended=false;
+    const incoming: Texture[]=[];
+    const loader=new TextureLoader();
+    function load(url:string,color:boolean,key:'snowTexture'|'woodTexture'|null,apply:(texture:Texture)=>void){
+      const texture=loader.load(url,map=>{
+        if(ended){map.dispose();return;}
+        apply(map);
+        if(key)canvas!.dataset[key]='polyhaven';
+        resume();
+      },undefined,()=>{ /* keep the original material if a texture is unavailable */ });
+      if(color)texture.colorSpace=SRGBColorSpace;
+      texture.wrapS=texture.wrapT=RepeatWrapping;
+      incoming.push(texture);
+    }
+    load(winterMaterial.snowDiffuse,true,'snowTexture',m=>{snow.map=m;snow.needsUpdate=true;});
+    load(winterMaterial.snowNormal,false,null,m=>{snow.normalMap=m;snow.normalScale.set(.27,.27);snow.needsUpdate=true;});
+    load(winterMaterial.oakDiffuse,true,'woodTexture',m=>{oak.map=m;oak.color.set('#fff2dd');oak.needsUpdate=true;});
+    load(winterMaterial.oakRoughness,false,null,m=>{oak.roughnessMap=m;oak.roughness=1;oak.needsUpdate=true;});
+    // A real high-dynamic-range environment gives the lacquer and brass
+    // outdoor reflections. It never replaces the illustrated valley backdrop.
+    const environment=new HDRLoader().load(winterMaterial.forestLight,map=>{
+      if(ended){map.dispose();return;}
+      map.mapping=EquirectangularReflectionMapping;
+      root.environment=map;
+      root.environmentIntensity=.58;
+      root.environmentRotation.y=-.63;
+      canvas.dataset.environment='snowy-forest-path-02';
+      resume();
+    },undefined,()=>{ /* keep the original light cards */ });
+    incoming.push(environment);
     resume();
     return ()=>{
+      ended=true;incoming.forEach(texture=>texture.dispose());
+      delete canvas.dataset.snowTexture;delete canvas.dataset.woodTexture;delete canvas.dataset.environment;
       stop();invalidate.current=()=>{};resize.current=()=>{};
       document.removeEventListener('visibilitychange',resume);
       canvas.removeEventListener('webglcontextlost',onLost);canvas.removeEventListener('webglcontextrestored',restore);

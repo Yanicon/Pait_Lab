@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium }=createRequire(import.meta.url)('playwright');
 const here=new URL('../',import.meta.url);
 const resolve=path=>fileURLToPath(new URL(path,here));
+const snowData='data:image/webp;base64,'+(await readFile(resolve('public/christmas/materials/snow-diffuse.webp'))).toString('base64');
 const {outputFiles}=await build({
   stdin:{
     contents:"export * from './src/christmas/city/model'; export {drawTrain} from './src/christmas/city/locomotive';",
@@ -23,13 +24,14 @@ try {
   const page=await browser.newPage();
   await page.addScriptTag({content:outputFiles[0].text});
   for(const [name,w,h] of [['wide',1300,760],['tall',550,1050]]) {
-    const encoded=await page.evaluate(([w,h])=>{
+    const encoded=await page.evaluate(async ([w,h,snowData])=>{
       const c=document.createElement('canvas');c.width=w;c.height=h;
       const paint=c.getContext('2d'), frame=Valley.metric(w,h);
-      Valley.paintBase(paint,frame,0,false);
+      const snow=new Image();snow.src=snowData;await snow.decode();
+      Valley.paintBase(paint,frame,0,false,false,snow);
       Valley.drawTrain(paint,frame,.15,true,false);
       return c.toDataURL('image/webp',.88).split(',')[1];
-    },[w,h]);
+    },[w,h,snowData]);
     await writeFile(resolve('public/christmas/art/valley-'+name+'.webp'),Buffer.from(encoded,'base64'));
     console.log('Prepared valley-'+name+'.webp');
   }

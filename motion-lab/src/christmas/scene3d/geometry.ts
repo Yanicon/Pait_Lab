@@ -2,6 +2,9 @@ export type Model = 'map'|'santa'|'ux'|'factory'|'airlines';
 type V = [number,number,number];
 type RGB = [number,number,number];
 export type Mesh = { data: Float32Array; move?: (s:number)=>V };
+// The renderer's material channel is also used for modest emissive values;
+// 2 labels a surface as oak, without making the wood emissive.
+const OAK_SURFACE=2;
 const pal={
   snow:'#edece6',frost:'#ccdce2',pine:'#4b6c61',spruce:'#375b53',ink:'#263b47',
   red:'#ac5654',wood:'#81695c',gold:'#efbd74',cream:'#fff0c8',blue:'#628696',
@@ -202,7 +205,7 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
       const boards=['#c88a59','#b77a4a','#c58453','#bf804b','#cc925d','#b0754b'];
       for(let i=0;i<18;i++){
         const x=i-8.5, offset=(i%2)*2.1;
-        s.box(x,-.01,.60,.986,.035,17,boards[i%boards.length]);
+        s.box(x,-.01,.60,.986,.035,17,boards[i%boards.length],OAK_SURFACE);
         for(let j=0;j<5;j++){
           const z=-5.45+j*3.1+offset;
           if(z>8.5)continue;
@@ -213,16 +216,16 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
       }
       for(let i=0;i<21;i++){
         const y=.18+i*.435;
-        s.box(0,y,-4.485,21.8,.421,.08,boards[(i+2)%boards.length]);
+        s.box(0,y,-4.485,21.8,.421,.08,boards[(i+2)%boards.length],OAK_SURFACE);
         if(i%2===0)s.box(-8.58,y,-1,.05,.024,11.4,'#529d88');
         for(const x of [-7.8,-3.25,1.30,5.86]) if(!low){
           s.box(x+(i%3)*.65,y+.09,-4.435,1.38,.012,.013,boards[(i+4)%boards.length]);
           s.box(x+(i%4)*.47,y-.077,-4.435,.73,.01,.013,boards[(i+1)%boards.length]);
         }
       }
-      for(const x of [-8.41,8.41])s.box(x,4.58,-4.41,.26,9.25,.17,'#845335');
+      for(const x of [-8.41,8.41])s.box(x,4.58,-4.41,.26,9.25,.17,'#845335',OAK_SURFACE);
       s.box(0,4.14,-4.36,21.3,.24,.21,'#936140');
-      s.box(0,6.12,-4.37,21.3,.37,.31,'#925630');
+      s.box(0,6.12,-4.37,21.3,.37,.31,'#925630',OAK_SURFACE);
       s.box(-8.53,4.14,-1,.22,.24,11.4,'#155747');
       for(const x of [-6.4,-3.2,0,3.2,6.4]) {
         const y=4.72,z=-4.235;
@@ -321,11 +324,11 @@ export function geometry(kind:Model,low:boolean):Mesh[]{
     }
     tree(s,-5.97,-1.99,3.59,0,true);
     for(let i=0;i<8;i++)gift(s,-6.9+(i%4)*.69,0,-.75+Math.floor(i/4)*.76,.49+i%3*.13,i%2?pal.red:pal.blue);
-    s.box(5.43,.68,-3.85,2.25,1.41,.84,pal.red);s.box(5.43,1.42,-3.84,2.49,.18,1.0,pal.wood);
+    s.box(5.43,.68,-3.85,2.25,1.41,.84,pal.red);s.box(5.43,1.42,-3.84,2.49,.18,1.0,pal.wood,OAK_SURFACE);
     s.box(5.43,.48,-3.388,1.40,.70,.089,pal.ink);
     for(let i=0;i<3;i++){const f=new Solid();f.cone(5.06+i*.36,.18,-3.26,.23,.015,.52-i*.08,pal.ribbon,9,.85);moving.push(f.build(t=>[Math.sin(t*5+i)*.047,Math.sin(t*4.8+i)*.058,0]));}
     for(const x of [-2.7,.2,3.1]){
-      s.box(x,.71,-2.31,1.87,.11,.92,pal.wood);
+      s.box(x,.71,-2.31,1.87,.11,.92,pal.wood,OAK_SURFACE);
       for(const d of [-1,1])s.box(x+.82*d,.35,-2.32,.075,.71,.76,pal.ink);
       s.box(x,1.00,-2.58,.72,.48,.11,pal.dark);
       s.box(x,.45,-1.36,.51,.099,.46,pal.red);

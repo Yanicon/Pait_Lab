@@ -64,7 +64,7 @@ function wave(c:Canvas,m:Metric,y:number,profile:number[],amplitude:number,color
 }
 
 /** Complete ground to the horizon. No snow silhouette encloses the village. */
-export function paintValley(c:Canvas,m:Metric,low:boolean) {
+export function paintValley(c:Canvas,m:Metric,low:boolean,snow?: HTMLImageElement) {
   const {w,h}=m, base=h*(m.portrait?.175:Math.max(.075,.112-Math.max(0,320-h)*.00024));
   c.fillStyle=palette(c,0,h*.36,SKY);c.fillRect(0,0,w,h);
   glow(c,w*moonAt,h*.064,w*.16,h*.16,'#ffe9c16c');
@@ -85,6 +85,18 @@ export function paintValley(c:Canvas,m:Metric,low:boolean) {
   wave(c,m,base*1.08,[.2,-.75,-.10,.22,.60,.40,-.18,.08,-.2],h*.024,['#b4bfdc','#c9d7ea','#e2edf7']);
   forest(c,m,base*1.17,low?39:73,Math.min(w,h)*.036,['#819abb','#7392b4']);
   wave(c,m,base*1.155,[-.30,-.31,.45,.16,.32,.5,.31,-.23,-.42],h*.018,['#c7d7e9','#edf3f8','#fbfcf9','#c8dff1']);
+  // The last wave is also the snow mask. Keep texture out of the sky and
+  // distant silhouettes and compress its repeats along the projected z axis.
+  if(snow?.complete && snow.naturalWidth && typeof DOMMatrix!=='undefined'){
+    const pattern=c.createPattern(snow,'repeat');
+    if(pattern){
+      const till=Math.max(156,Math.min(390,227*m.sx));
+      pattern.setTransform(new DOMMatrix().translate(w*.13,base).scale(till/snow.naturalWidth,till*.57/snow.naturalHeight));
+      c.save();c.clip();c.globalCompositeOperation='multiply';c.globalAlpha=.30;
+      c.fillStyle=pattern;c.fillRect(0,base*.94,w,h-base*.94);
+      c.restore();
+    }
+  }
   glow(c,w*.48,h*.49,w*.50,h*.34,'#fff7dd8f');
 
   // Long sweeps of reflected light descend from the shoulders of the valley.

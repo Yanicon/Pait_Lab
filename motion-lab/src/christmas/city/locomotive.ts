@@ -32,6 +32,47 @@ function glow(c:Canvas,[x,y]:XY,r:number,color:string) {
   c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=g;c.fill();
 }
 
+// Lamps share the train's world-space frame. Keep the beam independent of
+// the visible-face tests below: the direction shouldn't snap on bends.
+function lamp(c:Canvas,at:XY,r:number,tone='#fff0bb') {
+  glow(c,at,r*3.1,'#ffb840b8');
+  c.beginPath();c.arc(...at,r,0,tau);c.fillStyle=tone;c.fill();
+}
+function snowLight(c:Canvas,m:Metric,car:Car,offset:number,along:number,wide:number,brightness:number) {
+  const h=-RAIL_HEIGHT+.018;
+  const [x,y]=project(m,...car.at(offset,0,h));
+  const [ux,uy]=project(m,...car.at(offset+along,0,h));
+  const [vx,vy]=project(m,...car.at(offset,wide,h));
+  c.save();
+  // Both axes lie on the ground, so the snow pool foreshortens on a turn
+  // rather than floating upright as a screen-space oval.
+  c.transform(ux-x,uy-y,vx-x,vy-y,x,y);
+  c.globalAlpha*=brightness;
+  const reflection=c.createRadialGradient(0,0,.03,0,0,1);
+  reflection.addColorStop(0,'#fff2bfe0');reflection.addColorStop(.36,'#ffcc6db0');
+  reflection.addColorStop(.72,'#ffc47149');reflection.addColorStop(1,'#ffd48800');
+  c.beginPath();c.arc(0,0,1,0,tau);c.fillStyle=reflection;c.fill();
+  c.restore();
+}
+function headlight(c:Canvas,m:Metric,engine:Car) {
+  const pt=(u:number,v:number,h:number)=>project(m,...engine.at(u,v,h));
+  const lens=pt(.94,0,.86), reach=3.62, tip=-RAIL_HEIGHT+.06;
+  const target=pt(reach,0,tip);
+  snowLight(c,m,engine,2.52,1.62,.76,.62);
+  // A short soft-edged beam slopes from the lamp to its patch on the snow.
+  const beam=c.createLinearGradient(...lens,...target);
+  beam.addColorStop(0,'#fff6cab8');beam.addColorStop(.37,'#ffdf946b');
+  beam.addColorStop(.74,'#ffd38036');beam.addColorStop(1,'#ffd38000');
+  c.beginPath();c.moveTo(...pt(.94,-.08,.86));
+  c.quadraticCurveTo(...pt(2.2,-.33,.39),...pt(reach,-.67,tip));
+  c.lineTo(...pt(reach,.67,tip));
+  c.quadraticCurveTo(...pt(2.2,.33,.39),...pt(.94,.08,.86));
+  c.closePath();c.fillStyle=beam;c.fill();
+  const core=c.createLinearGradient(...lens,...target);
+  core.addColorStop(0,'#fffbe9ce');core.addColorStop(.63,'#ffedb23e');core.addColorStop(1,'#ffedb200');
+  polygon(c,[pt(.94,-.042,.86),pt(reach,-.29,tip),pt(reach,.29,tip),pt(.94,.042,.86)],core);
+}
+
 // Draw the wheel as a disc in the local tangent/vertical plane, not a billboard.
 // Its lowest point is the very same rail sample painted by frostyRing.
 function wheel(c:Canvas,m:Metric,axle:Car['front'],side:number,rotation:number) {
@@ -48,7 +89,7 @@ function wheel(c:Canvas,m:Metric,axle:Car['front'],side:number,rotation:number) 
   disc(.052,brass[1]);
 }
 
-function vehicle(c:Canvas,m:Metric,car:Car) {
+function vehicle(c:Canvas,m:Metric,car:Car,low:boolean) {
   const {tx,tz,s,index}=car;
   const near=tz-tx>=0?1:-1, front=tx+tz>=0?1:-1;
   const point=(u:number,v:number,h:number)=>project(m,...car.at(u,v,h));
@@ -76,14 +117,27 @@ function vehicle(c:Canvas,m:Metric,car:Car) {
       hull(u,0,.91+high,.50,.092,.03,brass);
       hull(u,0,.94+high,.13,.14,.08,brass);
     }
+    const count=low?3:5;
+    let previous:XY|undefined;
+    for(let i=0;i<count;i++){
+      const u=-.66+i/(count-1)*1.32, h=.815-.16*(1-(u/.66)**2);
+      const hook=point(u,near*.494,h);
+      if(previous)rod(c,previous,hook,'#562e249c',Math.max(.45,m.sz*.65));
+      lamp(c,point(u,near*.50,h-.036),Math.max(.95,1.68*m.sz),i%2?'#ffcd68':'#fff3c9');
+      previous=hook;
+    }
     return;
   }
   const cab=()=>{
     hull(-.53,0,.53,.73,.96,.96,enamel,1.35);
     hull(-.53,near*.483,1.01,.44,.03,.35,brass);
     hull(-.53,near*.504,1.034,.36,.025,.285,glass);
+    glow(c,point(-.53,near*.518,1.175),Math.max(3.2,9.3*m.sz),'#ffbd497a');
     hull(-.53,near*.52,1.04,.033,.02,.28,iron);
-    if(front<0)hull(-.916,0,1.026,.03,.52,.31,glass);
+    if(front<0){
+      hull(-.916,0,1.026,.03,.52,.31,glass);
+      glow(c,point(-.934,0,1.18),Math.max(3.2,9.5*m.sz),'#ffd56e79');
+    }
     hull(-.53,0,1.47,.91,1.08,.12,iron,1.7);
     hull(-.53,0,1.57,.82,1.02,.08,snow,1.7);
   };
@@ -105,7 +159,9 @@ function vehicle(c:Canvas,m:Metric,car:Car) {
     for(const j of [.08,.66])cylinder(j,j+.052,.407,brass);
     if(front>0){
       cylinder(.8,.87,.365,iron);cylinder(.87,.916,.227,brass);
-      cylinder(.916,.937,.156,glass);glow(c,point(.95,0,.86),15*m.sz,'#ffe97da8');
+      cylinder(.916,.937,.156,glass);
+      glow(c,point(.95,0,.86),Math.max(3.4,11.8*m.sz),'#ffd457a0');
+      lamp(c,point(.945,0,.86),Math.max(1.05,2.1*m.sz),'#ffffef');
     }
     hull(.5,0,1.18,.24,.24,.39,iron,1.4);
     hull(.5,0,1.47,.33,.32,.052,brass);
@@ -126,8 +182,10 @@ export function drawTrain(c:Canvas,m:Metric,t:number,still:boolean,low:boolean) 
       rod(c,project(m,...row.at(.76,0,.4)),project(m,...next.at(-.76,0,.4)),iron[2],Math.max(1.6,m.sz*3.2));
     }
   }
+  for(const car of train)if(car.index)snowLight(c,m,car,0,1.17,.82,.22);
+  headlight(c,m,train[0]);
   // Painter order depends on world depth, not sprite center or vehicle index.
-  train.sort((a,b)=>(a.x+a.z)-(b.x+b.z)).forEach(row=>vehicle(c,m,row));
+  train.sort((a,b)=>(a.x+a.z)-(b.x+b.z)).forEach(row=>vehicle(c,m,row,low));
   if(still)return;
   // Each steam puff leaves from the chimney's past position; no screen-space
   // anchoring/teleporting when the locomotive rounds a corner.
