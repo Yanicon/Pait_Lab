@@ -39,7 +39,8 @@ async function visit(width,height) {
   page.on('pageerror', err => errors.push(err.message));
   page.on('response', r => {if(r.url().startsWith(base) && r.status() >= 400) errors.push(r.url())});
   async function audit(id,save=true) {
-    if (shots && save) await page.mouse.move(0,0);
+    // A previous click can leave the pointer over a different card after scrolling.
+    await page.mouse.move(0,0);
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
