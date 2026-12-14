@@ -5,17 +5,15 @@ attribute vec3 aNormal;
 attribute float aMaterial;
 uniform vec2 uCentre;
 uniform vec2 uScale;
-uniform vec3 uAngles;
+uniform float uRoll;
 varying vec3 vNormal;
 varying float vMaterial;
-mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
-mat3 ry(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
 mat3 rz(float a){float c=cos(a),s=sin(a);return mat3(c,s,0.,-s,c,0.,0.,0.,1.);}
 void main(){
-  mat3 t=rz(uAngles.z)*rx(uAngles.x)*ry(uAngles.y);
+  mat3 t=rz(uRoll);
   vec3 p=t*aPos;
-  // Short focal length keeps bevel depth visible even on narrow screens.
-  gl_Position=vec4(uCentre+p.xy*uScale*(1.+p.z*.38),-p.z*.9,1.);
+  // Z determines occlusion and light but never magnification.
+  gl_Position=vec4(uCentre+p.xy*uScale,-p.z*.9,1.);
   vNormal=t*aNormal;vMaterial=aMaterial;
 }`;
 const fragment = `
@@ -72,7 +70,7 @@ roundedTile(.155,.027,.107,.46,.041,.020,.013,2);
 roundedTile(.108,-.052,.107,.37,.036,.020,.012,4);
 roundedTile(.137,-.151,.110,.409,.083,.026,.025,1);
 for(const x of [-.358,-.284,-.212])roundedTile(x,.226,.125,.027,.025,.018,.009,0);
-export type ModelFrame={width:number;height:number; x:number;y:number;size:number; pitch:number;yaw:number;roll:number;skin:number;visible:boolean};
+export type ModelFrame={width:number;height:number; x:number;y:number;size:number; roll:number;skin:number;visible:boolean};
 export function createVolume(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!gl)return null;
@@ -99,7 +97,7 @@ export function createVolume(canvas:HTMLCanvasElement) {
     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geometry),gl.STATIC_DRAW);
     const attributes:[string,number,number][]=[['aPos',3,0],['aNormal',3,3],['aMaterial',1,6]];
     for(const [name,size,offset] of attributes){const l=gl.getAttribLocation(program,name);if(l<0)continue;gl.vertexAttribPointer(l,size,gl.FLOAT,false,28,offset*4);gl.enableVertexAttribArray(l);}
-    loc=Object.fromEntries(['uCentre','uScale','uAngles','uSkin'].map(x=>[x,gl.getUniformLocation(program!,x)]));
+    loc=Object.fromEntries(['uCentre','uScale','uRoll','uSkin'].map(x=>[x,gl.getUniformLocation(program!,x)]));
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);
     usable=true;
   }
@@ -114,7 +112,7 @@ export function createVolume(canvas:HTMLCanvasElement) {
       if(!f.visible)return true;
       gl.uniform2f(loc.uCentre,2*f.x/f.width-1,1-2*f.y/f.height);
       gl.uniform2f(loc.uScale,2*f.size/f.width,2*f.size/f.height);
-      gl.uniform3f(loc.uAngles,f.pitch,f.yaw,f.roll);
+      gl.uniform1f(loc.uRoll,f.roll);
       gl.uniform3fv(loc.uSkin,SKINS[f.skin]??SKINS[0]);gl.drawArrays(gl.TRIANGLES,0,geometry.length/7);
       return true;
     },

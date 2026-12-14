@@ -6,6 +6,7 @@ import { GameButton, Meter, Stars } from '../kit';
 import { BIOMES, MISSIONS, PRICES, RELEASE_DISTANCE, START, STEP, biomeAt, createRun, ground, isObstacle, makeTrack, powerVelocity, reward, slideEfficiency, speedCap, tick, tryJump, type Biome, type Run, type UpgradeId } from './physics';
 import { draw, paintHangarProp, paintNightPreview, preloadNightArt, type ScenePhase } from './painter';
 import { createVolume } from './volume';
+import { AIRLINES_VIEW, flightRoll } from './projection';
 import '../game-ui.css';
 import './airlines.css';
 
@@ -238,12 +239,11 @@ export default function Airlines(props:ChristmasGameProps) {
       const dx=finale?5000+6*finaleProgress:x;
       const dy=finale?ground(5006)+3.8+Math.sin(finaleProgress*Math.PI)*4:y;
       const flight=activeFlight(phase)&&!r?.grounded;
-      const roll=flight?clamp(Math.atan2(r?.vy??0,Math.max(1,v)),-.60,.60):0;
+      const roll=flightRoll(flight,v,r?.vy??0);
       const modelSize=finale?35*(1-finaleProgress*.45):Math.max(28,pp*5.2)*(phase==='launch'&&s.age>.18&&s.age<.30?.85:1);
       const ax=(dx-s.camera)*pp,ay=height*.73+(s.viewY-dy)*pp;
       if(volumeCanvas.current)volumeCanvas.current.style.transform='translate3d('+(ax-actorTile/2).toFixed(2)+'px,'+(ay-actorTile/2).toFixed(2)+'px,0)';
       const rendered=mesh?.render({width:actorTile,height:actorTile,x:actorTile/2,y:actorTile/2,size:modelSize,
-        yaw:motion?-.29+Math.sin(s.time*(flight?8:2))*(flight?.26:.055):-.30,pitch:motion?.16+Math.sin(s.time*3)*.035:.16,
         roll:finale?-finaleProgress*.12:roll,skin:skinRef.current,visible:true})??false;
       if(scene.current&&scene.current.dataset.aircraft!==(rendered?'webgl':'canvas'))scene.current.dataset.aircraft=rendered?'webgl':'canvas';
       ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -282,7 +282,7 @@ export default function Airlines(props:ChristmasGameProps) {
   const togglePanel=(id:typeof panel,start=0)=>{opener.current=id;props.sound('select');openPanel(panel===id?null:id,start);};
   return <section className="ai-game" data-phase={s.phase} data-mode={s.endless?'endless':'campaign'} data-panel={panel??'none'}>
     <div ref={scene} inert={showPause} tabIndex={0} role="group" aria-keyshortcuts="Space Escape"
-      aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" onClick={e=>{if(e.target===canvas.current)action();}} className="ai-stage">
+      aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" onClick={e=>{if(e.target===canvas.current)action();}} className="ai-stage" data-projection={AIRLINES_VIEW}>
       <canvas className="ai-canvas" aria-hidden="true" ref={canvas}/>
       <canvas className="ai-volume" aria-hidden="true" ref={volumeCanvas}/>
     </div>
@@ -353,7 +353,7 @@ export default function Airlines(props:ChristmasGameProps) {
           </article>:page===1?<article className="ai-copy"><p className="ai-eyebrow">СКИН МАКЕТА</p><h3>{SKINS[skin]}</h3><p>Доступно {group+1} из {SKINS.length}. На физику полёта не влияет.</p>
             <div className="ai-actions ai-skins">{SKINS.map((k,i)=><GameButton aria-pressed={i===skin} key={k} disabled={i>group||!between} onClick={()=>{setSkin(i);props.saveDraft({skin:i});props.sound('select');}}>{k}</GameButton>)}</div>
           </article>:page===2?<article className="ai-copy"><p className="ai-eyebrow">МАКЕТ</p><h3>FINAL_final_v{version}.fig</h3>
-            <p>Цель: {mission[0]}, {n(mission[1])} м. Корпус в полёте меняет наклон и поворот; управление остаётся тем же.</p></article>
+            <p>Цель: {mission[0]}, {n(mission[1])} м. Макет наклоняется по траектории полёта, а камера остаётся сбоку.</p></article>
           :<article className="ai-copy ai-biome"><ArtPreview label={BIOMES[page-3].name} index={page-3}/><div><p className="ai-eyebrow">{n(BIOMES[page-3].from)} М · {p.bestDistance>=BIOMES[page-3].from?'ПОСЕЩЕНО':'ВПЕРЕДИ'}</p>
             <h3>{BIOMES[page-3].name}</h3><p>{byStage[page-3]}</p></div></article>)}
           {panel==='result'&&ended&&<article className="ai-results">

@@ -14,7 +14,7 @@ scene.cycles.denoiser='OPENIMAGEDENOISE'
 scene.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL'
 scene.cycles.denoising_prefilter='ACCURATE'
 scene.cycles.denoising_use_gpu=False
-scene.render.threads_mode='FIXED';scene.render.threads=2
+scene.render.threads_mode='FIXED';scene.render.threads=int(__import__('os').environ.get('PAIT_BAKE_THREADS',4))
 scene.render.film_transparent=True
 scene.render.image_settings.file_format='PNG';scene.render.image_settings.color_mode='RGBA'
 scene.render.resolution_x=384;scene.render.resolution_y=320;scene.render.resolution_percentage=100
@@ -55,7 +55,7 @@ for item,names in source.items():
   bounds=[o.matrix_world@Vector(p) for o in members if o.type in {'MESH','CURVE','SURFACE','FONT'} for p in o.bound_box]
   if not bounds: raise ValueError(item+' has no geometry')
   middle=sum(bounds,Vector())/len(bounds)
-  look=Vector((5,-8,3.8)).normalized()
+  look=Vector((0,-1,0))
   c.rotation_euler=(-look).to_track_quat('-Z','Y').to_euler()
   rot=c.rotation_euler.to_matrix();right=rot@Vector((1,0,0));up=rot@Vector((0,1,0))
   rx=[(p-middle).dot(right) for p in bounds];uy=[(p-middle).dot(up) for p in bounds]

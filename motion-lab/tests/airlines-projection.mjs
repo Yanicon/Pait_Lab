@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { build } from 'esbuild';
+const {outputFiles} = await build({entryPoints:['src/christmas/airlines/projection.ts'],bundle:true,format:'esm',write:false});
+const {flightRoll,AIRLINES_VIEW}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+assert.equal(AIRLINES_VIEW,'side-orthographic');
+assert.equal(flightRoll(false,23,10),0);
+assert.equal(flightRoll(true,20,20),.60);
+assert.equal(flightRoll(true,20,-20),-.60);
+assert.ok(Math.abs(flightRoll(true,20,5)-Math.atan2(5,20))<1e-8);
+const shader=await readFile('src/christmas/airlines/volume.ts','utf8');
+assert.match(shader,/gl_Position=vec4\(uCentre\+p\.xy\*uScale,-p\.z\*\.9,1\.\)/);
+assert.doesNotMatch(shader,/uAngles|\byaw:\s*number|\bpitch:\s*number/);
+const scenery=await readFile('scripts/bake-airlines-night.py','utf8'),train=await readFile('scripts/bake-airlines-side-train.py','utf8');
+assert.match(scenery,/look=Vector\(\(0,-1,0\)\)/);
+assert.match(train,/d=Vector\(\(0,-1,0\)\)/);
+console.log('Orthographic side cameras, unscaled by depth, and bounded in-plane flight roll verified.');

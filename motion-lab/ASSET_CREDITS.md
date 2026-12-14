@@ -70,4 +70,4 @@ The clean desktop and portrait plates are re-rendered from the same night-villag
 
 Фоны `santa-cabin-night-wide.webp` и `santa-cabin-night-tall.webp` отрендерены в Blender Cycles с OIDN. В гостиной и за окном использована модель елей из ночной деревни; текстура дуба и зимнее освещение взяты из Poly Haven (CC0). Текст открытки остаётся в HTML.
 
-Объекты `public/christmas/night-airlines` отрендерены из той же сцены Blender Cycles. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.
+Объекты `public/christmas/night-airlines/profile` отрендерены из той же сцены Blender Cycles строго сбоку, ортографической камерой без наклона. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.

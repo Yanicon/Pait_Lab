@@ -1,4 +1,5 @@
 import { BIOMES, OBSTACLES, biomeAt, chunk, ground, isObstacle, surfaceAt, type Biome, type Item, type Run, type Track } from './physics';
+import { flightRoll } from './projection';
 export type ScenePhase='aim'|'power'|'launch'|'airborne'|'bounce'|'slide'|'pause'|'finished';
 const TAU=Math.PI*2;
 const amber='#ffd098', kiln='#e7a36a', moon='#d4e4ff';
@@ -14,7 +15,7 @@ const NIGHT=[
 ] as const;
 const baked=new Set(['depot','terminal','chalet','service','spruce','lantern','designer','developer','christmas-tree']);
 const cache=new Map<string,HTMLImageElement>();
-const art=(name:string)=>{let i=cache.get(name);if(!i){i=new Image();i.src=import.meta.env.BASE_URL+(name==='train-atlas'?'christmas/night/train-night.webp':'christmas/night-airlines/'+name+'.webp');cache.set(name,i);}return i;};
+const art=(name:string)=>{let i=cache.get(name);if(!i){i=new Image();i.src=import.meta.env.BASE_URL+'christmas/night-airlines/profile/'+name+'.webp';cache.set(name,i);}return i;};
 const el=(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,fill:string|CanvasGradient)=>{c.fillStyle=fill;c.beginPath();c.ellipse(x,y,Math.max(0,w),Math.max(0,h),0,0,TAU);c.fill();};
 const round=(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:number,fill:string|CanvasGradient)=>{c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();};
 const poly=(c:CanvasRenderingContext2D,fill:string|CanvasGradient,points:number[])=>{c.fillStyle=fill;c.beginPath();c.moveTo(points[0],points[1]);for(let a=2;a<points.length;a+=2)c.lineTo(points[a],points[a+1]);c.closePath();c.fill();};
@@ -70,14 +71,15 @@ function fir(c:CanvasRenderingContext2D,x:number,y:number,s:number,lit=false){
 function house(c:CanvasRenderingContext2D,x:number,y:number,s:number,name:string){
   contact(c,x+s*.10,y+2,s*.64,s*.165);pool(c,x-s*.08,y-s*.045,s*.55,s*.18,'#efa85543');
   if(sprite(c,name,x,y+1,s*1.45,s))return;
+  // Front elevation for the fallback, as for the Blender cutouts.
   const ww=s*.43,hh=s*.44,face=grad(c,x-ww,y-hh,x+ww,y,'#815f50','#624539','#302d37');
-  round(c,x-ww,y-hh,ww*1.8,hh,Math.max(2,s*.03),face);
-  poly(c,'#2c2d38',[x+ww*.79,y-hh,x+ww*1.22,y-hh*1.25,x+ww*1.22,y-hh*.2,x+ww*.79,y]);
-  const roof=grad(c,x-ww,y-hh*1.75,x+ww,y-hh,'#a8b9d1','#7e94b4','#4b6288');
-  poly(c,roof,[x-ww*1.09,y-hh*.91,x-ww*.38,y-hh*1.76,x+ww*.63,y-hh*1.95,x+ww*1.35,y-hh*1.1,x+ww*.68,y-hh*.93]);
-  for(let i=0;i<3;i++){
-    const wx=x-ww*.65+i*ww*.47,wy=y-hh*.48;
-    round(c,wx-3,wy-4,9,10,2,'#483737');pool(c,wx+1,wy,12,10,'#ffc98081');
+  round(c,x-ww,y-hh,ww*2,hh,Math.max(2,s*.03),face);
+  const roof=grad(c,x-ww,y-hh*1.78,x+ww,y-hh,'#a8b9d1','#7e94b4','#4b6288');
+  poly(c,roof,[x-ww*1.12,y-hh*.91,x,y-hh*1.97,x+ww*1.12,y-hh*.91]);
+  round(c,x-s*.064,y-s*.235,s*.128,s*.235,2,'#432f2d');
+  for(const off of [-ww*.58,ww*.58]){
+    const wx=x+off,wy=y-hh*.49;
+    round(c,wx-3,wy-4,9,10,2,'#483737');pool(c,wx,wy,12,10,'#ffc98081');
     round(c,wx-2,wy-3,7,8,1,amber);line(c,'#8a5e48',.7,[wx+1,wy-3,wx+1,wy+4]);
   }
 }
@@ -103,35 +105,42 @@ function railway(c:CanvasRenderingContext2D,w:number,base:number,camera:number,t
   const bend=(x:number)=>base+10*Math.sin(x*.0065)+3.5*Math.sin(x*.013);
   const rail:number[]=[];
   for(let sp=-10;sp<=w+12;sp+=9)rail.push(sp,bend(sp+p));
-  line(c,'#263951',13,rail);line(c,'#455875',10,rail);
+  // Staff and ballast are viewed from the side: one running line,
+  // with sleepers under it rather than two rails seen from above.
+  const lower=(dy:number)=>rail.map((v,i)=>i%2?v+dy:v);
+  line(c,'#293b57',7.0,lower(4));
+  line(c,'#54687f',4.4,lower(4));
   if(!low)for(let i=Math.floor((p-margin)/9);i*9<p+w+margin;i++){
-    const x=i*9-p,y=bend(x+p);line(c,'#253349',2.4,[x-3,y+5,x+2,y-5]);
+    const x=i*9-p,y=bend(x+p);
+    round(c,x-1.6,y+.5,3.2,3.0,.6,'#735949');
   }
-  for(const [dy,col] of [[-2.6,'#18273b'],[2.6,'#192a42'],[-3.3,'#9bacc9'],[1.9,'#8c9cb9']] as const){
-    line(c,col,dy<0?1.1:1.04,rail.map((v,i)=>i%2?v+dy:v));
-  }
-  const width=Math.min(58,Math.max(31,w*.071)),distance=width*.81,len=4*distance;
+  line(c,'#18273b',2.3,rail);
+  line(c,'#a0b4d2',.9,lower(-.65));
+  const size=Math.max(50,Math.min(83,w*.094)),scale=size/3.75,spacing=1.91*scale,len=spacing*4;
   const lane=w+len*1.6;
   const head=mod((reduced?lane*.61:lane*.57+t*26)-p*.24,lane)-len*.58;
-  const atlas=art('train-atlas'),ready=atlas.complete&&atlas.naturalWidth===2048;
+  const atlas=art('train-profile'),ready=atlas.complete&&atlas.naturalWidth===128&&atlas.naturalHeight===384;
+  const wheelY=128*(.5+(.45-.118)/3.75);
   for(let i=3;i>=0;i--){
-    const x=head-i*distance,y=bend(x+p);
-    if(x<-width||x>w+width)continue;
-    c.save();c.translate(x,y+3);c.rotate(Math.atan2(bend(x+p+5)-bend(x+p-5),10));
-    contact(c,0,0,width*.62,4);
-    if(i===0)pool(c,width*.58,-1,width*.86,9,'#ffb472aa');
+    const x=head-i*spacing,y=bend(x+p);
+    if(x<-size||x>w+size)continue;
+    c.save();c.translate(x,y);
+    c.rotate(Math.atan2(bend(x+p+5)-bend(x+p-5),10));
+    contact(c,0,1,size*.29,2.1);
+    if(i===0)pool(c,scale*1.22,-1.7,scale*1.29,5.5,'#ffb472aa');
     if(ready){
-      const row=i===0?0:1+(i%2),col=2;
-      c.drawImage(atlas,col*128+13,row*128+9,101,83,-width*.50,-width*.71,width, width*.82);
+      const row=i===0?0:1+((i-1)%2);
+      c.drawImage(atlas,0,row*128,128,128,-size*.5,-size*wheelY/128,size,size);
     }else{
-      const ww=width*.86;
-      round(c,-ww/2,-19,ww,16,5,i===0?'#793a36':'#425d4e');
-      for(const wx of [-ww*.28,ww*.27])el(c,wx,-4,4,4,'#20293e');
+      const ww=1.77*scale;
+      round(c,-ww/2,-.77*scale,ww,.49*scale,2.0,i===0?'#793a36':'#425d4e');
+      if(i===0)round(c,-.81*scale,-1.20*scale,.61*scale,.83*scale,1.8,'#632f30');
+      for(const wx of [-.57,.57])el(c,wx*scale,-.159*scale,.159*scale,.159*scale,'#20293e');
     }
     if(i===0){
-      lamp(c,width*.34,-width*.16,Math.max(1.05,width*.043));
+      lamp(c,scale*.98,-scale*.75,Math.max(1,scale*.074));
       if(!reduced&&!low)for(let k=0;k<5;k++){
-        const d=mod(t*.55+k*.19,1);el(c,width*.24-d*26,-width*.58-d*20,2+d*5,1+d*4,'#bac9e32c');
+        const d=mod(t*.55+k*.19,1);el(c,scale*.54-d*26,-scale*1.4-d*20,2+d*5,1+d*4,'#bac9e32c');
       }
     }
     c.restore();
@@ -181,9 +190,9 @@ function bevel(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,r:
 }
 function mockup(c:CanvasRenderingContext2D,x:number,y:number,size:number,rotation:number,skin:number){
   c.save();c.translate(x,y);c.rotate(rotation);
-  const k=size/35;contact(c,2,7,18*k,8*k);
-  bevel(c,-17*k,-11*k,34*k,24*k,4*k,'#546b90','#24324e');
-  bevel(c,-17*k,-14*k,33*k,24*k,4*k,'#dce4ec','#92a9c5','#f0f3ff');
+  const k=size/35;contact(c,0,8*k,18*k,7*k);
+  round(c,-18*k,-12.5*k,36*k,25*k,4.0*k,'#536683');
+  bevel(c,-17*k,-11.5*k,34*k,23*k,3.5*k,'#dce4ec','#92a9c5','#f0f3ff');
   bevel(c,-14*k,-12*k,27*k,5*k,1.4*k,PAPER[skin]??PAPER[0],'#533c43','#ffdbb5');
   bevel(c,-14*k,-3*k,8*k,10*k,1.3*k,'#8db4c4','#496984');
   round(c,-3*k,-3*k,12*k,2*k,k,'#344861');round(c,-3*k,1*k,10*k,2*k,k,'#47617c');
@@ -314,9 +323,9 @@ export function draw(f:Frame){
     const gy=yy(ground(-6)),prop=w<500?109:154;
     house(c,xx(-14),gy+3,prop,'depot');
     // Tailored icy run-out apron, with milled snow lips and real amber edge lights.
-    const corners=[xx(-20),gy-6,xx(8),gy-6,xx(13),gy+6,xx(-21),gy+6];
-    poly(c,grad(c,0,gy-6,0,gy+8,'#627899','#314968'),corners);
-    line(c,'#b2c2de9f',1.0,[xx(-20),gy-6,xx(8),gy-6]);
+    const apronLeft=xx(-20),apronRight=xx(13);
+    round(c,apronLeft,gy-5,apronRight-apronLeft,11,2,grad(c,0,gy-5,0,gy+6,'#627899','#314968'));
+    line(c,'#b2c2de9f',1.0,[apronLeft,gy-5,apronRight,gy-5]);
     for(let i=-16;i<10;i+=8)line(c,'#cbd6dbad',1.5,[xx(i),gy,xx(i+4),gy]);
     for(const i of [-19,-13,-7,0,7,11]){pool(c,xx(i),gy+7,pp*2.7,5,'#ffb56a84');lamp(c,xx(i),gy+5,Math.min(2.2,pp*.27));}
     lantern(c,xx(8),gy-2,Math.max(25,pp*5.2));
@@ -372,7 +381,7 @@ export function draw(f:Frame){
     const r=(f.age-.13)*190;for(let i=0;i<8;i++){const a=i/8*TAU;line(c,f.quality>=.95?amber:moon,2,[mx+Math.cos(a)*r*.45,my+Math.sin(a)*r*.45,mx+Math.cos(a)*r,my+Math.sin(a)*r]);}
   }
   if(!f.volumetric){
-    const rotation=fly&&!f.sliding?Math.max(-.55,Math.min(.55,-Math.atan2(f.vy,Math.max(1,f.vx))))+(!reduced&&f.phase==='bounce'?Math.sin(t*18)*.14:0):0;
+    const rotation=-flightRoll(fly&&!f.sliding,f.vx,f.vy);
     mockup(c,mx,my,Math.max(23,pp*4.5)*(f.phase==='launch'&&f.age>.16&&f.age<.29?.83:1),rotation,f.skin);
   }
   if(f.phase==='aim'||f.phase==='power'){
@@ -381,7 +390,7 @@ export function draw(f:Frame){
     poly(c,amber,[ex,ey,ex-Math.cos(a-.43)*11,ey+Math.sin(a-.43)*11,ex-Math.cos(a+.43)*11,ey+Math.sin(a+.43)*11]);
   }
 }
-export const preloadNightArt=()=>Promise.all([...baked,'train-atlas'].map(name=>{const img=art(name);return typeof img.decode==='function'?img.decode().catch(()=>undefined):Promise.resolve();}));
+export const preloadNightArt=()=>Promise.all([...baked,'train-profile'].map(name=>{const img=art(name);return typeof img.decode==='function'?img.decode().catch(()=>undefined):Promise.resolve();}));
 /** Paint the actual same camera/materials in the hangar, so previews never switch to day art. */
 export function paintNightPreview(c:CanvasRenderingContext2D,w:number,h:number,index:number){
   const b=BIOMES[Math.max(0,Math.min(BIOMES.length-1,index))];

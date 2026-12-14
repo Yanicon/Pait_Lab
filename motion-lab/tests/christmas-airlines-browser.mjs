@@ -3,6 +3,10 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+const shots=process.env.PAIT_AIRLINES_SHOTS;
+if(shots)await mkdir(shots,{recursive:true});
 const reserve=createServer();
 reserve.listen(0,'127.0.0.1');await once(reserve,'listening');
 const port=String(reserve.address().port);
@@ -23,9 +27,9 @@ try{
    assert.ok(response.ok&&/image\/webp/.test(response.headers.get('content-type')||''),name+' is a real bundled WebP');
  }
 
- const nightFiles=['depot','terminal','chalet','service','spruce','lantern','designer','developer','christmas-tree'];
+ const nightFiles=['depot','terminal','chalet','service','spruce','lantern','designer','developer','christmas-tree','train-profile'];
  for(const name of nightFiles){
-   const response=await fetch(base+'christmas/night-airlines/'+name+'.webp',{method:'HEAD'});
+   const response=await fetch(base+'christmas/night-airlines/profile/'+name+'.webp',{method:'HEAD'});
    assert.ok(response.ok&&/image\/webp/.test(response.headers.get('content-type')||''),name+' is an original night bake');
  }
  b=await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -51,7 +55,9 @@ try{
  }
  await runUntil(async()=>Boolean(await field.getAttribute('data-aircraft')),40,16);
  assert.equal(await field.getAttribute('data-aircraft'),'webgl','native WebGL draws the aircraft');
- console.log('Airlines browser: WebGL active');
+ assert.equal(await field.getAttribute('data-projection'),'side-orthographic');
+ console.log('Airlines browser: WebGL side view active');
+ if(shots){await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('train-profile.webp')));await page.screenshot({path:join(shots,'side-runway.png')});}
  const value=async()=>parseInt(await page.locator('.ai-aim .x-meter b').textContent(),10);
  await runUntil(async()=>{const v=await value(); return v>=40&&v<=47;});
  await field.focus();
@@ -65,6 +71,7 @@ try{
  const distance=async()=>parseInt(await page.locator('.ai-hud > div').first().locator('strong').textContent(),10);
  await page.waitForFunction(()=>parseInt(document.querySelector('.ai-hud > div:first-child strong')?.textContent??'0',10)>=38,{},{timeout:25_000});
  assert.ok(await distance()>=38);
+ if(shots)await page.screenshot({path:join(shots,'side-flight.png')});
  await page.keyboard.press('Escape');
  await runUntil(async()=>await game.getAttribute('data-phase')==='pause',6,16);
  const resumeButton=page.getByRole('button',{name:'Продолжить',exact:true});
