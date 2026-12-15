@@ -156,7 +156,7 @@ try {
       assert.deepEqual(bounds.errors,[],width+'x'+height);
       assert.equal(bounds.scroll,false);
       assert.deepEqual(bounds.pins,['Дом Санты','Color Sense','Color Gessr','Figma Airlines']);
-      const expectPlate='night-village-53-'+(stars===36&&!fallbackTest?'stage3-':'')+(nightFrame(...bounds.area).plate.width===750?'tall':'wide')+'.webp';
+      const expectPlate='night-village-53-'+(stars===36&&!fallbackTest?'stage3-':'')+(nightFrame(...bounds.area).plate.width===750?'tall':'wide')+'-full.webp';
       assert.equal(bounds.plate,expectPlate);
       const held=await frame();await page.waitForTimeout(95);
       assert.equal(await frame()===held,true,'Reduced motion must be still');

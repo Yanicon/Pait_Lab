@@ -39,6 +39,11 @@ async function capture({width,height,stars,depth,phase,shot,raw=false}){
       if(this.globalCompositeOperation==='destination-out'&&bodyFrom.has(this.canvas)){
         erasers.add(this.canvas);stat.erases++;
       }
+      if(bodyFrom.has(src)&&!this.canvas.classList.contains('town-actors')){
+        bodyFrom.set(this.canvas,bodyFrom.get(src));
+        if(this.globalCompositeOperation==='copy'&&!erasers.has(src))erasers.delete(this.canvas);
+        if(erasers.has(src))erasers.add(this.canvas);
+      }
       if(bodyFrom.get(src)&&this.canvas.classList.contains('town-actors')){
         const box=this.canvas.getBoundingClientRect();
         stat.engine={x:a[0]+box.left,y:a[1]+box.top,w:a[2],h:a[3],masked:erasers.has(src)};
@@ -55,10 +60,10 @@ async function capture({width,height,stars,depth,phase,shot,raw=false}){
   });
   const a=width/height<1.31?'tall':'wide',stage=stars?3:0,key=stage+'-'+a;
   if(!depth)await p.route('**/train-depth-*.bin.gz',r=>r.abort('failed'));
-  if(raw)await p.route('**/train-depth-'+key+'.bin.gz',async r=>{
+  if(raw)await p.route('**/train-depth-v3-'+key+'-full.bin.gz',async r=>{
     const f=await r.fetch(),bytes=await f.body();
     const body=bytes[0]===31&&bytes[1]===139?gunzipSync(bytes):bytes;
-    assert.equal(body.length,(a==='tall'?375*845:820*512)*2);
+    assert.equal(body.length,(a==='tall'?585*1350:1040*658)*2);
     await r.fulfill({contentType:'application/octet-stream',body});
   });
   await p.goto(base+'#/games');
@@ -66,7 +71,7 @@ async function capture({width,height,stars,depth,phase,shot,raw=false}){
   await p.locator('.gate-form button[type=submit]').click();
   const town=p.locator('.winter-night[data-city-ready=yes][data-train-headings="64"][data-city-stars="'+stars+'"]');
   await town.waitFor();
-  if(depth)await town.and(p.locator('[data-train-depth="'+key+'"]')).waitFor();
+  if(depth)await town.and(p.locator('[data-train-depth="'+key+'"][data-train-vehicle-depth="native"]')).waitFor();
   else await p.waitForFunction(()=>window.performance.getEntriesByType('resource').some(r=>r.name.includes('train-depth-')));
   await p.evaluate(()=>document.fonts.ready);
   await p.waitForTimeout(300);
@@ -82,14 +87,15 @@ async function capture({width,height,stars,depth,phase,shot,raw=false}){
     frames:t.dataset.cityFrames??null,
   }));
   assert.deepEqual(layout.clicks,[true,true,true,true]);assert.equal(layout.scroll,false);
-  assert.match(layout.src,new RegExp((stage===3?'stage3-':'53-')+a+'\\.webp$'));
+  assert.match(layout.src,new RegExp((stage===3?'stage3-':'53-')+a+'(?:-full)?\\.webp$'));
   assert.equal(marker.reads,0,'production never reads canvas pixels for depth');
   assert.ok(marker.engine,'train sprite drawn');
   if(depth&&shot==='occluded')assert.equal(marker.engine.masked,true);
   if(!depth)assert.equal(marker.engine.masked,false);
   assert.equal(layout.depth,depth?key:null);
   const found=[...new Set(requests.filter(q=>q.includes('/train-depth-')))];
-  assert.deepEqual(found.map(p=>p.split('/').pop()),['train-depth-'+key+'.bin.gz']);
+  assert.deepEqual(found.map(p=>p.split('/').pop()),['train-depth-v3-'+key+'-full.bin.gz']);
+  assert.equal(requests.filter(q=>q.endsWith('/train-vehicle-depth.bin.gz')).length,1);
   assert.ok(!requests.some(q=>['snow-play','night-hoof','night-station'].some(x=>q.includes(x))&&q.endsWith(a==='tall'?'-wide.webp':'-tall.webp')));
   await p.screenshot({path:output+'/'+stars+'-'+width+'-'+shot+'.png'});
   const tally=await p.evaluate(()=>[depthTest.erases,depthTest.reads]);

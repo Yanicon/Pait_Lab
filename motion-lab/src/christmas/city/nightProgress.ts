@@ -1,4 +1,6 @@
-import { art, shoe, halo } from './festivalLife';
+import { art, shoe, halo, festivalSpace } from './festivalLife';
+import { intersects, noActorBoxes, projectPath, sweep, type ActorBox } from './actorSpace';
+import { animalLanes } from './actorClearings';
 import { type NightFrame, type XYZ, nightProject, worldPixel } from './nightProjection';
 
 // The score comes from townSummary. Never increment a separate counter for visits.
@@ -6,7 +8,7 @@ export const milestones = [1, 12, 30, 60, 90, 120] as const;
 export const nightStage = (stars: number) => milestones.filter(mark => stars >= mark).length;
 export function nightPlate(frame: NightFrame, stage: number) {
   return stage < 3 ? frame.plate.file :
-    frame.plate.width === 750 ? 'night-village-53-stage3-tall.webp' : 'night-village-53-stage3-wide.webp';
+    frame.plate.width === 750 ? 'night-village-53-stage3-tall-full.webp' : 'night-village-53-stage3-wide-full.webp';
 }
 
 // Visible spruce crowns measured on the very same Blender 5.3.1 terrain as the
@@ -102,7 +104,7 @@ function meeting(c:Pen,sheet:HTMLImageElement,f:NightFrame,u:number,t:number,g:M
   const p: Point[]=[];
   for(const [i,base] of [a,b].entries()){
     const toward=i===0?1:-1;
-    const step=walk ? .305*(1+sway) : toward*((approach-.52)*(action==='pack'?.124:.283));
+    const step=walk ? .305*(1+sway) : toward*((approach-.52)*(action==='pack'?.124:.145));
     const x=base[0]+u*step, y=base[1]+u*(walk ? -.126*sway : step*.137);
     const stride=walk ? Math.cos(cycle) : approach*(1-approach)*4;
     const moving=Math.abs(stride)>.2;
@@ -128,7 +130,7 @@ function meeting(c:Pen,sheet:HTMLImageElement,f:NightFrame,u:number,t:number,g:M
   }
 }
 type Lane = Pick<Meeting,'left'|'right'>;
-export type VisitorBounds = {left:number;top:number;right:number;bottom:number};
+export type VisitorBounds = ActorBox;
 const meadow: Lane = {left:[9.93,-6.648,-.182],right:[10.909,-5.521,-.228]};
 const outer: Lane = {left:[8.67,8.172,-.181],right:[9.599,9.157,-.209]};
 const walk: Lane = {left:[3.721,8.495,-.192],right:[4.646,9.325,-.227]};
@@ -144,41 +146,48 @@ const sideStreets: readonly Lane[] = [
   {left:[-10.234,-7.542,-.201],right:[-9.549,-6.792,-.233]},
   {left:[14.511,-.509,-.187],right:[15.016,.008,-.193]},
 ];
-const routes = new WeakMap<NightFrame,{bounds:readonly VisitorBounds[]; residents:Meeting[]; deer:Lane}>();
-const empty:readonly VisitorBounds[]=[];
+const routes = new WeakMap<NightFrame,{bounds:readonly VisitorBounds[]; residents:Meeting[]; deer:Lane; occupied:ActorBox[]; zones:ActorBox[]}>();
+const reserveLanes=animalLanes.map(([left,right])=>({left,right}));
+function meetingBounds(f:NightFrame,lane:Lane,animal:boolean,action:Meeting['action']){
+  const u=worldPixel(f),p=projectPath(f,[lane.left,lane.right]);
+  return sweep(p,(animal?.68:.51)*u,(animal?1.12:1.32)*u,
+    (animal?.72:action==='walk'?1.06:.51)*u,.21*u);
+}
 
-// Lower landscape windows can put the progress bar in front of the south
-// meadow. Pick another raycast clearing, never move the labels or the houses.
-// Allocate the earlier arrivals first to keep groups in place as stars unlock.
-function routePlan(f:NightFrame,bounds:readonly VisitorBounds[]) {
+// Reserve complete movement envelopes rather than comparing just the
+// center of a lane. Earlier arrivals stay put while new places unlock.
+export function routePlan(f:NightFrame,bounds:readonly VisitorBounds[]=noActorBoxes) {
   const cached=routes.get(f);
   if(cached?.bounds===bounds)return cached;
   const u=worldPixel(f), used=new Set<Lane>();
-  function seat(home:Lane,animal=false) {
-    const order=animal?[home,outer,walk,...sideStreets,...groups]:[home,walk,outer,...sideStreets,...groups,meadow];
+  const own=festivalSpace(f,bounds),occupied=own.occupied.slice(),zones:ActorBox[]=[];
+  function seat(home:Lane,animal=false,action:Meeting['action']='wave') {
+    const order=animal?[home,outer,walk,...sideStreets,...groups,...reserveLanes]:
+      [home,walk,outer,...sideStreets,...groups,meadow,...reserveLanes];
     let best=home, penalty=Infinity;
     for(const lane of order){
       if(used.has(lane))continue;
-      const a=nightProject(f,...lane.left), b=nightProject(f,...lane.right);
-      const left=a[0]-.43*u,right=b[0]+(animal?.6:home===groups[0]?1:.46)*u;
-      const top=Math.min(a[1],b[1])-1.29*u,bottom=Math.max(a[1],b[1])+.11*u;
-      const overlap=(r:VisitorBounds)=>Math.max(0,Math.min(right,r.right)-Math.max(left,r.left))*
-        Math.max(0,Math.min(bottom,r.bottom)-Math.max(top,r.top));
-      const outside=(right-left)*(bottom-top)-overlap({left:0,top:0,right:f.w,bottom:f.h});
-      const risk=(outside+bounds.reduce((sum,r)=>sum+overlap(r),0))/((right-left)*(bottom-top));
+      const r=meetingBounds(f,lane,animal,action);
+      const overlap=(o:VisitorBounds)=>Math.max(0,Math.min(r.right,o.right)-Math.max(r.left,o.left))*
+        Math.max(0,Math.min(r.bottom,o.bottom)-Math.max(r.top,o.top));
+      const outside=(r.right-r.left)*(r.bottom-r.top)-overlap({left:0,top:0,right:f.w,bottom:f.h});
+      const blocked=occupied.some(o=>intersects(r,o,.11*u))||own.delivery.some(o=>intersects(r,o,.1*u));
+      const risk=(blocked?100+occupied.reduce((sum,o)=>sum+overlap(o)/(u*u),0):0)
+        +(outside+bounds.reduce((sum,o)=>sum+overlap(o),0))/((r.right-r.left)*(r.bottom-r.top));
       if(risk<penalty-.00001){best=lane;penalty=risk;}
       if(penalty<.00001)break;
     }
-    used.add(best);return best;
+    const zone=meetingBounds(f,best,animal,action);
+    occupied.push(zone);zones.push(zone);used.add(best);return best;
   }
-  const first=seat(groups[0]),deer=seat(meadow,true);
+  const first=seat(groups[0],false,groups[0].action),deer=seat(meadow,true);
   const residents=groups.map((g,i)=>{
-    const lane=i===0?first:seat(g);
+    const lane=i===0?first:seat(g,false,g.action);
     return {...g,left:lane.left,right:lane.right};
   });
-  const result={bounds,residents,deer};routes.set(f,result);return result;
+  const result={bounds,residents,deer,occupied,zones};routes.set(f,result);return result;
 }
-export function paintProgressVisitors(c:Pen,f:NightFrame,sheet:HTMLImageElement,t:number,stage:number,bounds:readonly VisitorBounds[]=empty) {
+export function paintProgressVisitors(c:Pen,f:NightFrame,sheet:HTMLImageElement,t:number,stage:number,bounds:readonly VisitorBounds[]=noActorBoxes) {
   if(stage<2)return;
   const u=worldPixel(f),plan=routePlan(f,bounds);
   for(const group of plan.residents)if(stage>=group.stage)meeting(c,sheet,f,u,t,group);

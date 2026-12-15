@@ -111,7 +111,7 @@ try{
   assert.equal(logo[2].marked,logo[4].marked,'The next lap must leave the finished stamp intact');
   assert.deepEqual(logo[5],logo[6]);
   await page.evaluate(async () => {
-    const paths=['night-village-53-wide','night-village-53-tall','night-hoof-53-wide','night-hoof-53-tall','night-station-53-wide','night-station-53-tall','snow-play-wide','snow-play-compact'];
+    const paths=['night-village-53-wide-full','night-village-53-tall-full','night-hoof-53-wide','night-hoof-53-tall','night-station-53-wide','night-station-53-tall','snow-play-wide','snow-play-compact'];
     await Promise.all(paths.map(async path=>{
       const im=new Image();im.src=new URL('christmas/night/'+path+'.webp',document.baseURI);await im.decode();
     }));

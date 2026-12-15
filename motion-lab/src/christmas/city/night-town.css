@@ -1,6 +1,6 @@
 /* The baked Cycles plate and the live objects share a square-pixel projector. */
 .winter-town.winter-night {
-  background: linear-gradient(168deg, #38446a, #344660 39%, #526988);
+  background: linear-gradient(168deg, #74879d, #7a8ea5 48%, #7d92aa);
 }
 .winter-night .night-plate-preview,
 .winter-night .night-plate {
@@ -37,6 +37,21 @@
 @media (max-height:380px) {
   .winter-night .town-pin { --pin-width: min(136px, 22.5vw); padding-inline: var(--sp-1); }
   .winter-night .town-place strong { font-size: var(--fs-micro); line-height: 1.05; }
+}
+
+
+.winter-night[data-compact-rail-hud=yes] .town-pin {
+  --pin-width: min(144px, calc(25vw - 9px));
+  top: calc(var(--town-y) + var(--sp-1));
+  min-height: 36px;
+  max-height: 36px;
+  padding: var(--sp-1) var(--sp-2);
+}
+.winter-night[data-compact-rail-hud=yes] .town-place strong {
+  font-size: var(--fs-micro);
+}
+.winter-night[data-compact-rail-hud=yes] .town-pin :is(.town-pin-dot,.town-pin-arrow,.town-place small) {
+  display:none;
 }
 
 /* Only the rendered storefront is interactive. No map markers or tooltips. */

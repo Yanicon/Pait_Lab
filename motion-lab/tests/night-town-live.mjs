@@ -33,18 +33,18 @@ try{
       assert.equal(await page.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
       const cabin=page.locator('.santa-room-screen[data-renderer=blender-cycles] .santa-room-poster');
       await cabin.evaluate(image=>image.decode());
-      assert.match(await cabin.evaluate(image=>image.currentSrc),/santa\/poster\.webp$/);
+      assert.match(await cabin.evaluate(image=>image.currentSrc),/santa\/(?:poster|room-cycles)\.webp$/);
     }
     await page.getByRole('link',{name:'К карте',exact:true}).click();
     await town.waitFor();
   }
   assert.equal(await page.getByLabel('0 из 120 звёзд').textContent(),counter,'entering the cabin does not alter progress');
   await page.setViewportSize({width:390,height:844});
-  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-53-tall.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
+  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-53-tall-full.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
   await page.getByRole('button',{name:'Дом Санты',exact:true}).press('Enter');
   const portrait=page.locator('.santa-room-poster');
   await portrait.evaluate(image=>image.decode());
-  assert.match(await portrait.evaluate(image=>image.currentSrc),/santa\/poster\.webp$/);
+  assert.match(await portrait.evaluate(image=>image.currentSrc),/santa\/(?:poster|room-cycles)\.webp$/);
   await page.locator('.santa-room-card').waitFor();
   await page.getByRole('link',{name:'К карте',exact:true}).click();
   await town.waitFor();

@@ -2,10 +2,10 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSP
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { GameButton } from '../kit';
 import type { Destination } from './model';
-import { nightFrame, nightProject, townLots } from './nightProjection';
+import { nightFrame, nightProject, plateArea, shortRailControls, southRailTop, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
 import { paintNightSnow } from './nightSnowfall';
-import { fetchTrainDepth, trainDepthKey } from './trainDepth';
+import { fetchTrainDepth, fetchVehicleDepth, trainDepthKey } from './trainDepth';
 import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
 import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
@@ -30,7 +30,8 @@ export default function TownMap(props:Props){
 
 function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
-  const visitorBounds=useRef<VisitorBounds[]>([]);
+  const visitorBounds=useRef<readonly VisitorBounds[]>([]);
+  const [navigationBounds,setNavigationBounds]=useState<readonly VisitorBounds[]>([]);
   const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
   const [festivalReady,setFestivalReady]=useState(false);
   const [eggs,setEggs]=useState<Eggs>(initialEggs),[spots,setSpots]=useState<Spot[]>([]);
@@ -51,6 +52,8 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   const [unavailablePlates,setUnavailablePlates]=useState<string[]>([]);
   const preferred=nightPlate(frame,stage);
   const plate=unavailablePlates.includes(preferred)?frame.plate.file:preferred;
+  const selectedDepth=useRef(trainDepthKey(plate));
+  selectedDepth.current=trainDepthKey(plate);
   const details=progressDetails(stage);
   const names={
     santa:['Дом Санты','Поздравление'],
@@ -62,6 +65,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   useEffect(()=>{
     const view=town.current, surface=canvas.current, snow=snowCanvas.current;
     if(!view||!surface||!snow)return;
+    const mapView=view;
     const c=surface.getContext('2d');
     const snowContext=snow.getContext('2d');
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -79,7 +83,23 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     // Keep an initially reduced pose clear of the snow logo. Retain the same
     // phase if motion is enabled later, rather than snapping six seconds back.
     const trainOffset=inputRef.current.reducedMotion?6:0;
-    const assets:NightSprites={};
+    const assets:NightSprites={trainReady:false};
+    type DepthStatus='loading'|'native'|'fallback';
+    let trainSettled=false,trainHasArt=false,vehicleStatus:DepthStatus='loading',sceneryStatus:DepthStatus='loading';
+    let depthController:AbortController|undefined,vehicleController:AbortController|undefined;
+    let depthWanted:ReturnType<typeof trainDepthKey>;
+    function syncTrainVisibility(){
+      // The projection can change on ResizeObserver before React swaps out
+      // the previous plate. Never paint against a mismatched stage/aspect.
+      const current=selectedDepth.current;
+      const correct=!!current&&current===depthWanted&&
+        (f.plate.width===750)===current.endsWith('tall');
+      const status:DepthStatus=correct&&trainSettled&&vehicleStatus!=='loading'&&sceneryStatus!=='loading'
+        ?trainHasArt&&vehicleStatus==='native'&&sceneryStatus==='native'?'native':'fallback'
+        :'loading';
+      assets.trainReady=status!=='loading';
+      if(mapView.dataset.trainOcclusion!==status)mapView.dataset.trainOcclusion=status;
+    }
     const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;stamp=0;lastPaint=-Infinity;};
     const held=()=>inputRef.current.paused||inputRef.current.reducedMotion;
     const queue=()=>{if(!raf&&c&&!closed&&inside&&!document.hidden)raf=requestAnimationFrame(tick);};
@@ -88,6 +108,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       if(audio?.state==='running')void audio.suspend().catch(()=>{});
     };
     const paint=()=>{
+      syncTrainVisibility();
       const {stars,lowGraphics,shops,spots,eggs,reducedMotion}=inputRef.current;
       if(c)paintNight(c,f,assets,elapsed.current,stars,held(),lowGraphics,shops,spots,eggs,visitorBounds.current,trainOffset);
       if(snowContext)paintNightSnow(snowContext,f.w,f.h,elapsed.current,lowGraphics,reducedMotion);
@@ -132,7 +153,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         if(++drawn%8===0)view!.dataset.cityFrames=String(drawn);
       }
       const lap=lapNumber();
-      if(!quiet&&lap!==lastLap){lastLap=lap;toot();}
+      if(!quiet&&lap!==lastLap){lastLap=lap;if(assets.trainReady)toot();}
       if(!quiet)queue();
     }
     const size=()=>{
@@ -182,7 +203,6 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
     type ImageKey=keyof typeof tiles|'train'|'festival'|'elf'|'courier';
     const artByKey:Partial<Record<ImageKey,HTMLImageElement>>={};
-    let trainSettled=false;
     const loadArt=(key:ImageKey)=>{
       if(artByKey[key]||closed)return;
       const art=new Image();artByKey[key]=art;assets[key]=art;
@@ -190,7 +210,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       if(key==='train')art.fetchPriority='high';
       else if(key!=='festival')art.fetchPriority='low';
       if(key==='train')art.onerror=()=>{
-        art.onerror=()=>{trainSettled=true;syncArt();};
+        art.onerror=()=>{trainSettled=true;syncArt();redraw();};
         if(!closed)art.src=nightAsset('train-night.webp');
       };
       art.onload=()=>{
@@ -198,17 +218,34 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         if(key==='train'){
           view.dataset.trainArt='blender';
           view.dataset.trainHeadings=art.naturalWidth===2560&&art.naturalHeight===1920?'64':'16';
-          trainSettled=true;syncArt();
+          trainSettled=true;trainHasArt=true;syncArt();
         }
         if(key==='festival')setFestivalReady(true);
-        if(held())paint();else queue();
+        redraw();
       };
       art.src=key==='train'?nightAsset('train-night-64.webp'):key==='festival'?nightAsset('festival-atlas.webp'):
         key==='elf'||key==='courier'?artAsset(key):nightAsset(tiles[key]);
+      if(key==='train')startVehicleDepth();
     };
-    let depthController:AbortController|undefined;
-    let depthTimer=0;
-    let depthWanted:ReturnType<typeof trainDepthKey>;
+    function redraw(){syncTrainVisibility();if(held())paint();else queue();}
+    async function depthRequest<T>(controller:AbortController,read:(signal:AbortSignal)=>Promise<T|undefined>){
+      // A hung connection is a real timeout, not a reason to block the map
+      // indefinitely or show an unmasked interim train.
+      const timer=window.setTimeout(()=>controller.abort(),20000);
+      try{return await read(controller.signal);}
+      catch{return undefined;}
+      finally{clearTimeout(timer);}
+    }
+    function startVehicleDepth(){
+      if(vehicleController)return;
+      const controller=vehicleController=new AbortController();
+      void depthRequest(controller,signal=>fetchVehicleDepth(nightAsset('train-vehicle-depth.bin.gz'),signal)).then(field=>{
+        if(closed||vehicleController!==controller)return;
+        assets.vehicleDepth=field;vehicleStatus=field?'native':'fallback';
+        if(field)mapView.dataset.trainVehicleDepth='native';
+        redraw();
+      });
+    }
     const syncArt=()=>{
       if(!c||closed)return;
       const plateElement=view.querySelector<HTMLImageElement>('.night-plate');
@@ -227,35 +264,30 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         loadArt(festivalLayout(f).openLawns?'snowWide':'snowCompact');
         if(!inputRef.current.reducedMotion){loadArt('flybyTeam');loadArt('flybyGifts');}
       }
-      const next=trainDepthKey(trainSettled?plateName:'');
+      const requested=trainDepthKey(plateName);
+      const next=requested===selectedDepth.current&&requested&&phone===requested.endsWith('tall')?requested:undefined;
       if(next===depthWanted)return;
       depthWanted=next;
-      if(depthTimer)clearTimeout(depthTimer);
       depthController?.abort();depthController=undefined;
-      assets.trainDepth=undefined;
+      assets.trainDepth=undefined;sceneryStatus='loading';
       delete view.dataset.trainDepth;
       if(!next)return;
-      // The Z data cannot hold back the plate or train. Canvas briefly draws
-      // the normal sprite on slow/offline clients while this extra loads.
-      depthTimer=window.setTimeout(async()=>{
-        depthTimer=0;
-        if(closed||depthWanted!==next)return;
-        const controller=depthController=new AbortController();
-        try{
-          const field=await fetchTrainDepth(next,nightAsset('train-depth-'+next+'.bin.gz'),controller.signal);
-          if(!closed&&!controller.signal.aborted&&field&&depthWanted===next){
-            assets.trainDepth=field;view.dataset.trainDepth=next;
-            if(held())paint();else queue();
-          }
-        }catch{/* Old browsers, missing optional data, and offline use unchanged sprites. */}
-      },150);
+      // The exact plate is already visible. Resolve its own Z field even
+      // if the high-priority color atlas has not finished downloading.
+      const controller=depthController=new AbortController();
+      void depthRequest(controller,signal=>fetchTrainDepth(next,nightAsset('train-depth-v3-'+next+'-full.bin.gz'),signal)).then(field=>{
+        if(closed||depthController!==controller||depthWanted!==next)return;
+        assets.trainDepth=field;sceneryStatus=field?'native':'fallback';
+        if(field)view.dataset.trainDepth=next;
+        redraw();
+      });
     };
     refresh.current=resync;size();
     return ()=>{
       closed=true;stop();obs.disconnect();vis.disconnect();document.removeEventListener('visibilitychange',visibility);
       preference.removeEventListener('change',onRed);
       for(const asset of Object.values(artByKey))asset.onload=asset.onerror=null;
-      if(depthTimer)clearTimeout(depthTimer);depthController?.abort();
+      depthController?.abort();vehicleController?.abort();
       loadWhistle.abort();
       if(audio)void audio.close().catch(()=>{});
       refresh.current=()=>{};
@@ -268,18 +300,20 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const measure=()=>{
       const area=root.getBoundingClientRect();
       const obstacle=nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left-area.left,top:r.top-area.top,right:r.right-area.left,bottom:r.bottom-area.top};});
-      const projection=festivalLayout(frame);
+      visitorBounds.current=obstacle;
+      setNavigationBounds(old=>JSON.stringify(old)===JSON.stringify(obstacle)?old:obstacle);
+      const projection=festivalLayout(frame,obstacle);
+      const widgetObstacles=obstacle.slice();
       // The hit rectangles for the two market stalls are known before
       // transitions settle; don't sample stale DOM geometry during a resize.
       for(const shop of stalls){
         const {left,top,width,height}=marketTarget(projection[shop],projection.booth);
-        obstacle.push({left:left-width/2,top:top-height/2,right:left+width/2,bottom:top+height/2});
+        widgetObstacles.push({left:left-width/2,top:top-height/2,right:left+width/2,bottom:top+height/2});
       }
-      visitorBounds.current=obstacle;
       refresh.current();
-      const next=eggLayout(frame,obstacle,projection.u);
+      const next=eggLayout(frame,widgetObstacles,projection.u);
       setSpots(before=>JSON.stringify(before)===JSON.stringify(next)?before:next);
-      const control=next.length<easterSpots.length?compactEggTarget(frame,obstacle,next):null;
+      const control=next.length<easterSpots.length?compactEggTarget(frame,widgetObstacles,next):null;
       setCompactControl(before=>before?.left===control?.left&&before?.top===control?.top?before:control);
     };
     const layout=new ResizeObserver(measure);
@@ -296,13 +330,36 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const t=performance.now();if(t-lastTravel.current<325)return;
     lastTravel.current=t;onTravel(id);
   }
-  const fair=festivalLayout(frame);
+  const fair=festivalLayout(frame,navigationBounds);
   const compact=frame.h<305;
-  const plateStyle={width:frame.plate.width*frame.s,height:frame.plate.height*frame.s,left:frame.left,top:frame.top};
+  const railHud=shortRailControls(frame.w,frame.h);
+  const floatingMidLandscape=!railHud&&frame.plate.width===1640&&frame.w>=680&&frame.w<1150;
+  let lowerPinLimit=Infinity;
+  if(floatingMidLandscape){
+    const half=frame.h>=455?Math.max(106,Math.min(frame.w*.16,frame.w*.27-106)):
+      (frame.h<=327?Math.min(68,frame.w*.1125):frame.h<430?Math.min(73,frame.w*.135):Math.min(75,frame.w*.20))+4;
+    // In this range the cards are 196 px wide. Keep both lower cards
+    // level, including their bottom padding and a physical air gap.
+    lowerPinLimit=Math.min(...[-1,1].map(side=>{
+      const x=frame.w*.5+side*half;
+      return southRailTop(frame,x-100,x+100);
+    }))-63;
+  }
+  const area=plateArea(frame);
+  const fade=(a:number,size:number,screen:number,axis:string)=>{
+    const start=a>.5?'transparent,#000 10px':'#000';
+    const end=a+size<screen-.5?'#000 calc(100% - 10px),transparent':'#000';
+    return `linear-gradient(to ${axis},${start},${end})`;
+  };
+  const masks=[];
+  if(area.left>.5||area.left+area.width<frame.w-.5)masks.push(fade(area.left,area.width,frame.w,'right'));
+  if(area.top>.5||area.top+area.height<frame.h-.5)masks.push(fade(area.top,area.height,frame.h,'bottom'));
+  const plateStyle:CSSProperties=masks.length?{...area,maskImage:masks.join(','),maskComposite:'intersect'}:area;
   return <section ref={town} className="winter-town winter-night" aria-label="Новогодний город"
     data-city-renderer="blender-plate" data-city-plaza="baked" data-city-landscape="night-village"
     data-city-stage={stage} data-city-roads="4" data-city-stars={earned} data-train-carriages="3"
-    data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
+    data-compact-rail-hud={railHud?'yes':undefined} data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
+    data-market-layout={fair.worldMarket?'world':'compact-fallback'}
     data-city-visitors={details.extraPeople} data-city-gatherings={details.gatherings.join(' ')}>
     {loaded!==plate&&nightPlatePreviews[plate]&&<img className="night-plate-preview" alt="" aria-hidden="true" draggable={false}
       src={nightPlatePreviews[plate]} style={plateStyle}/>}
@@ -335,7 +392,10 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         let x=u;
         // The tall phone camera exposes spare snow beyond the rails. Keep
         // controls there, not over the children, tree or upper procession.
-        if(portraitLane){
+        if(railHud){
+          x=frame.w*.5+(i-1.5)*Math.min(153,(frame.w-20)*.25);
+          y=frame.h-104;
+        }else if(portraitLane){
           const post=frame.top+sceneGeometry(frame).sites.postcard.at[1]*frame.s;
           x=frame.w*(sign<0?.247:.753);
           y=onUpperRow?Math.max(8,Math.min(50,frame.h*.06-12)):
@@ -353,6 +413,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
           x=frame.w*.5+sign*(half+4);
           if(frame.h>=305)y=onUpperRow?Math.min(v,fair.toss.y-64):Math.min(v,frame.h-140);
         }
+        if(floatingMidLandscape)y=Math.max(8,Math.min(y,lowerPinLimit-(onUpperRow?57:0)));
         return <button key={id} type="button" className="town-pin" onClick={()=>travel(id)} aria-label={label}
           data-destination={id} style={{'--town-x':x+'px','--town-y':y+'px'} as CSSProperties}>
           <span className="town-pin-dot" aria-hidden="true">{i+1}</span>

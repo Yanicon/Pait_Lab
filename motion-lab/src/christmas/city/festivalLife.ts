@@ -1,6 +1,9 @@
 import { nightProject, worldPixel, type NightFrame } from './nightProjection';
-import { paintHoofLogo } from './easterArt';
+import { paintHoofLogo, sceneGeometry } from './easterArt';
 import { paintSnowPlay, type SnowPlayAtlases } from './snowPlay';
+import { intersects, noActorBoxes, projectPath, roadWalkBoxes, sweep, type ActorBox } from './actorSpace';
+import { animalLanes, marketLots } from './actorClearings';
+import { flybyDrops, giftSweep } from './nightFlyby';
 
 export type Market = { cocoa: boolean; gifts: boolean };
 export const stalls = ['cocoa', 'gifts'] as const;
@@ -22,7 +25,7 @@ export function marketTarget({x,y}: Point, unit: number) {
 // Offsets are measured in units of vertical world scale from the centre of
 // the plaza. On portrait screens the side lots are cropped out, so the fair
 // moves to the snowy field on the other side of the tracks.
-export function festivalLayout(f: NightFrame) {
+function fallbackLayout(f: NightFrame) {
   const [x,y] = nightProject(f,0,0,0), u = worldPixel(f);
   const small = f.h < 305;
   const booth = small ? clamp(9,u,(f.h-190)/2.15) : Math.max(15,u);
@@ -56,11 +59,46 @@ export function festivalLayout(f: NightFrame) {
   const [tx,ty]=nightProject(f,-8.98,-9.37,0);
   const toss = {x:tx,y:ty};
   const build = {x:x+(openLawns ? 14.3 : 5.76)*u, y:openLawns ? y-1.98*u : gameY};
-  const clearing = y+9.16*u < f.h-111 ? y+9.16*u : y-8.86*u;
-  const herd = {x, y:portraitLane&&!wide?row-.45*u:beyondRail ? y - 16.25*u : wide ? y+1.04*u : clearing};
-  const west=nightProject(f,3.242,-10.011,-.214);
-  const east=nightProject(f,1.335,2.808,-.172);
-  return {x,y,u,wide,beyondRail,openLawns,booth,cocoa,gifts,toss,build,herd,west,east};
+  return {x,y,u,wide,beyondRail,openLawns,booth,cocoa,gifts,toss,build,worldMarket:false};
+}
+
+const marketLayouts=new WeakMap<NightFrame,{bounds:readonly ActorBox[];layout:ReturnType<typeof fallbackLayout>}>();
+export function festivalLayout(f:NightFrame,bounds:readonly ActorBox[]=noActorBoxes) {
+  const cached=marketLayouts.get(f);
+  if(cached?.bounds===bounds)return cached.layout;
+  const layout=fallbackLayout(f), {u,x,y}=layout;
+  const asPair=(p:Point)=>[p.x,p.y] as const;
+  const noise=roadWalkBoxes(f), {points,radius}=sceneGeometry(f).hoof;
+  // Do not relocate the authored snow regions or cut off the resident tracing
+  // PAIT in the snow. The market footprint includes the whole service visit.
+  const pad=Math.max(10,u);
+  noise.push(sweep([asPair(layout.toss)],2.83*pad,1.35*pad,2.25*pad,.95*pad));
+  noise.push(sweep([asPair(layout.build)],2.33*pad,1.68*pad,2.45*pad,.95*pad));
+  noise.push(sweep(points.map(p=>[f.left+p[0]*f.s,f.top+p[1]*f.s]),u*.96,u*1.41,u*.96,radius*f.s*9.15));
+  const plots=marketLots.flatMap(([side,at])=>{
+    const point=nightProject(f,...at),spot={x:point[0],y:point[1]};
+    if(spot.x<6||spot.x>f.w-6)return [];
+    const target=marketTarget(spot,u);
+    const touch=sweep([[target.left,target.top]],target.width/2,target.height/2,target.width/2,target.height/2);
+    const hull=sweep([point],(side<0?2.45:1.35)*u,2.12*u,(side<0?1.35:2.45)*u,.76*u);
+    if(touch.left<2||touch.right>f.w-2||touch.top<2||touch.bottom>f.h-2||
+      hull.left<0||hull.right>f.w||hull.top<0||hull.bottom>f.h)return [];
+    if(noise.some(n=>intersects(n,hull,.09*u))||bounds.some(n=>intersects(n,touch,2)||intersects(n,hull,1)))return [];
+    const goal=x+side*(-9.1*u),r=Math.hypot((spot.x-goal)/u,(spot.y-y+.6*u)/u);
+    return [{side,spot,touch,hull,cost:r}];
+  });
+  let cost=Infinity;
+  for(const a of plots){
+    if(a.side!==1)continue;
+    for(const b of plots){
+      if(b.side!==-1||a.spot.x>=b.spot.x||intersects(a.touch,b.touch,3)||intersects(a.hull,b.hull,.11*u))continue;
+      if(a.cost+b.cost<cost){
+        cost=a.cost+b.cost;
+        layout.cocoa=a.spot;layout.gifts=b.spot;layout.booth=u;layout.worldMarket=true;
+      }
+    }
+  }
+  marketLayouts.set(f,{bounds,layout});return layout;
 }
 
 // The transparent Cycles strip has 8 × 5 cells, 3 m in camera space, with
@@ -92,37 +130,83 @@ function dot(c: Pen, x: number, y: number, r: number, fill: string | CanvasGradi
 export function shoe(c: Pen, x: number, y: number, u: number) {
   halo(c,x-u*.1,y,u*.51,u*.217);
 }
-function animals(c: Pen, sheet: HTMLImageElement, layout: ReturnType<typeof festivalLayout>, time: number, stage: number) {
-  const {u,herd:{x,y},wide} = layout;
-  const {west:[westX,westY],east:[eastX,eastY]}=layout;
-  // A hare nudges an ornament and chases it around the grazing fawn.
-  // Their tracks are separated in depth, including when they turn.
-  const path = (phase: number, hare: boolean, extra=false) => {
-    const a=phase*(2*Math.PI/12), turn=Math.abs(Math.sin(a));
-    // At 30★ parcel helpers now occupy the western bench. The grazing
-    // pair follows the open clearing instead of walking through them.
-    const outward=wide && !extra && stage>=3;
-    const centre=extra ? eastX : outward ? westX : x+(wide ? -5.71 : 0)*u;
-    const spread=extra ? .24 : wide ? (hare ? 1.01 : .87) : 2.67;
-    const at=centre+u*spread*Math.cos(a);
-    const floor=extra ? eastY : outward ? westY : y;
-    const ground=floor+u*(.12*Math.sin(a)+(extra ? 0 : outward ? (hare ? .85 : .08) : hare ? .15 : -.52));
-    const face=Math.sin(a)>0?-1:1;
+type AnimalRun={a:readonly [number,number];b:readonly [number,number];box:ActorBox;hare:boolean};
+const spaces=new WeakMap<NightFrame,{bounds:readonly ActorBox[];occupied:ActorBox[];fixed:ActorBox[];delivery:ActorBox[];runs:AnimalRun[]}>();
+export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBoxes) {
+  const prior=spaces.get(f);if(prior?.bounds===bounds)return prior;
+  const l=festivalLayout(f,bounds), {u}=l,toXY=(a:Point)=>[a.x,a.y] as const;
+  const boxAt=(p:Point,a:number,b:number,c:number,d:number,unit=u)=>sweep([toXY(p)],a*unit,b*unit,c*unit,d*unit);
+  // Whole-loop envelopes of the actual opaque atlas ranges, including the
+  // snowball at peak travel, walking customers, and the hoof trail's return.
+  const occupied=[
+    ...roadWalkBoxes(f),boxAt(l.cocoa,1.35,2.1,2.50,.77,l.booth),
+    boxAt(l.gifts,2.50,2.1,1.35,.77,l.booth),
+    boxAt(l.toss,2.83,1.35,2.25,.95,Math.max(10,u)),
+    boxAt(l.build,l.openLawns?1.77:2.33,1.68,l.openLawns?1.78:2.45,.95,Math.max(10,u)),
+    boxAt({x:l.x,y:l.y},2.07,-.12,2.07,1.43),
+  ];
+  const {points,radius}=sceneGeometry(f).hoof;
+  // Thin swept path, not a single box spanning the whole neighborhood.
+  const track=points.filter((_,i)=>i%5===0);
+  const a=points.at(-1)!,b=points[0], rx=radius*f.s;
+  const normal=(pt:readonly[number,number])=>[f.left+pt[0]*f.s,f.top+pt[1]*f.s] as const;
+  const end=normal(a),home=normal(b);
+  const caribou=[...track.map(normal),end,
+    [end[0]+3.7*rx,end[1]+6*rx],[end[0]+5.1*rx,end[1]+8.75*rx]] as readonly (readonly [number,number])[];
+  const stop=caribou.at(-1)!;
+  const loop=[...caribou,...Array.from({length:12},(_,i)=>{
+    const t=i/11;
+    return [stop[0]+(home[0]-stop[0])*t,stop[1]+(home[1]-stop[1])*t-5.42*rx*Math.sin(Math.PI*t)] as const;
+  })];
+  for(let i=1;i<loop.length;i++)occupied.push(sweep([loop[i-1],loop[i]],.78*u,1.43*u,.78*u,.25*u));
+  const fixed=occupied.slice();
+  const delivery=flybyDrops(f,6,fixed).flatMap(d=>giftSweep(f,d));
+  const runs:AnimalRun[]=[];
+  for(const hare of [false,true] as const){
+    const screen={left:0,top:0,right:f.w,bottom:f.h};
+    let best:AnimalRun|undefined, score=Infinity;
+    for(const lane of animalLanes){
+      const [a,b]=projectPath(f,lane);
+      const box=sweep([a,b],(hare?.43:.77)*u,(hare?1.22:1.28)*u,(hare?.43:.77)*u,.21*u);
+      if(occupied.some(o=>intersects(box,o,.13*u))||delivery.some(o=>intersects(box,o,.10*u)))continue;
+      const hidden=bounds.reduce((sum,o)=>sum+intersectionArea(box,o),0);
+      const outside=(box.right-box.left)*(box.bottom-box.top)-intersectionArea(box,screen);
+      // Prefer near-center clearings, then visible unlabelled snow.
+      const cost=.08*Math.hypot((a[0]+b[0])/2-l.x,(a[1]+b[1])/2-l.y)/u+(hidden+2*outside)/(u*u);
+      if(cost<score){score=cost;best={a,b,box,hare};}
+    }
+    if(!best)continue;
+    runs.push(best);occupied.push(best.box);
+  }
+  const plan={bounds,occupied,fixed,delivery,runs};
+  spaces.set(f,plan);return plan;
+}
+function intersectionArea(a:ActorBox,b:ActorBox){
+  return Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*
+    Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+}
+
+function animals(c:Pen,sheet:HTMLImageElement,f:NightFrame,time:number,bounds:readonly ActorBox[]) {
+  const u=worldPixel(f),{runs}=festivalSpace(f,bounds);
+  function point(a:AnimalRun['a'],b:AnimalRun['b'],n:number){
+    const t=.5+.5*Math.cos(n);
+    return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t] as const;
+  }
+  for(const {a,b,hare} of runs){
+    const phase=time+(hare?1.66:0),angle=phase*(2*Math.PI/12),turn=Math.abs(Math.sin(angle));
+    const [x,y]=point(a,b,angle);
+    const face=Math.sin(angle)*(b[0]-a[0])>0?-1:1;
     const hop=Math.max(0,Math.sin(phase*7))*turn;
     const pose=hare ? hop>.17 ? 32:31 : turn<.26?30:24+Math.floor(phase*8)%6;
-    if(hare&&!extra){
-      const bx=centre+u*spread*Math.cos(a+.48);
-      const by=ground-u*(.09+.18*hop);
-      halo(c,bx,ground,u*.16,u*.06);
-      dot(c,bx,by,.124*u,'#c22a31');
-      dot(c,bx-.025*u,by-.039*u,.051*u,'#ffd978');
+    if(hare){
+      const [bx,by]=point(a,b,angle+.48);
+      halo(c,bx,by,u*.16,u*.06);
+      dot(c,bx,by-u*(.09+.18*hop),.124*u,'#c22a31');
+      dot(c,bx-.025*u,by-u*(.129+.18*hop),.051*u,'#ffd978');
     }
-    shoe(c,at,ground,u*(hare?.74:1.09));
-    art(c,sheet,pose,at,ground-u*(hare?hop*.36:.042*turn*Math.abs(Math.sin(phase*8))),u*(hare?1.06:.91),face);
-  };
-  path(time,false);
-  path(time+1.66,true);
-  if(wide)path(time+5.33,true,true);
+    shoe(c,x,y,u*(hare?.74:1.09));
+    art(c,sheet,pose,x,y-u*(hare?hop*.36:.042*turn*Math.abs(Math.sin(phase*8))),u*(hare?1.06:.91),face);
+  }
 }
 function market(c: Pen, sheet: HTMLImageElement, position: Point, u: number, time: number, cocoa: boolean, open: boolean) {
   const {x,y}=position, d=cocoa?1:-1;
@@ -152,13 +236,13 @@ function market(c: Pen, sheet: HTMLImageElement, position: Point, u: number, tim
   c.restore();
 }
 
-export function paintFestival(c: Pen, f: NightFrame, sheet: HTMLImageElement, time: number, shops: Market, stage: number, still=false, relief?:HTMLImageElement, snow: SnowPlayAtlases={}) {
-  const layout=festivalLayout(f);
+export function paintFestival(c: Pen, f: NightFrame, sheet: HTMLImageElement, time: number, shops: Market, _stage: number, still=false, relief?:HTMLImageElement, snow: SnowPlayAtlases={}, bounds:readonly ActorBox[]=noActorBoxes) {
+  const layout=festivalLayout(f,bounds);
   const {x,y,u,booth}=layout;
   for(const name of stalls)market(c,sheet,layout[name],booth,time+(name==='cocoa'?3.45:4.08),name==='cocoa',shops[name]);
   const playUnit = Math.max(10,u);
   paintSnowPlay(c,f,snow,layout.build,layout.toss,playUnit,time,still,layout.openLawns);
-  animals(c,sheet,layout,time,stage);
+  animals(c,sheet,f,time,bounds);
   paintHoofLogo(c,f,relief,time,still&&time<=.0001,(x,y,face,step)=>{
     shoe(c,x,y,u*.71);
     art(c,sheet,24+Math.floor(step),x,y,Math.max(10,u)*.95,face);

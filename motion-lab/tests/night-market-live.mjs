@@ -59,7 +59,7 @@ try{
   });
   const result=await page.evaluate(async({src,base})=>{
     const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
-    const {nightFrame,paintFestival,festivalLayout}=await import(url);
+    const {nightFrame,paintFestival,festivalLayout,festivalSpace}=await import(url);
     URL.revokeObjectURL(url);
     const sheet=new Image();
     sheet.src=base+'christmas/night/festival-atlas.webp';
@@ -67,7 +67,8 @@ try{
     snowWide.src=base+'christmas/night/snow-play-wide.webp';
     snowCompact.src=base+'christmas/night/snow-play-compact.webp';
     await Promise.all([sheet.decode(),snowWide.decode(),snowCompact.decode()]);
-    const f=nightFrame(1440,828), {toss,build,herd,u,x,y}=festivalLayout(f);
+    const f=nightFrame(1440,828), {toss,build,u,x,y}=festivalLayout(f);
+    const path=festivalSpace(f).runs.find(lane=>lane.hare).box;
     const canvas=document.createElement('canvas');
     canvas.width=f.w;canvas.height=f.h;
     const c=canvas.getContext('2d',{willReadFrequently:true});
@@ -80,12 +81,16 @@ try{
     function sample(t,open=false){
       c.clearRect(0,0,f.w,f.h);
       paintFestival(c,f,sheet,t,{cocoa:open,gifts:open},0,false,undefined,{snowWide,snowCompact});
+      const trace=c.getImageData(path.left,path.top,path.right-path.left,path.bottom-path.top).data;
+      // Track pixel identity, not just alpha count: same silhouette can move.
+      let signature=2166136261;
+      for(let i=3;i<trace.length;i+=4)signature=Math.imul(signature^trace[i],16777619);
       return {
         // Measure the airborne ball and assembled head on the two Cycles strips,
         // not at the former vector animation's higher trajectory.
         flight:region(toss,-.52,-1.23,.84,.48),
         head:region(build,.48,-1.67,.66,.82),
-        path:region(herd,-5.3,-1.8,1.3,2.1),
+        path:signature,
         presents:region({x,y},-2,.35,1.2,.95),
       };
     }

@@ -1,6 +1,9 @@
-import { nightProject, worldPixel, type NightFrame } from './nightProjection';
+import { nightProject, worldPixel, type NightFrame, type XYZ } from './nightProjection';
 
 /** Frames baked together in one Cycles scene, not separately positioned character art. */
+import { intersects, noActorBoxes, sweep, type ActorBox } from './actorSpace';
+import { parcelClearings } from './actorClearings';
+
 export type FlybyAssets={flybyTeam?:HTMLImageElement;flybyGifts?:HTMLImageElement};
 
 export const FLYBY_PERIOD=34;
@@ -14,20 +17,58 @@ export function nightFlight(age:number){
   // gently; position and speed are never snapped to animation frames.
   return [x,-2.35+.48*x,6.58+.58*Math.sin(Math.PI*u)**2+.13*Math.sin(tau*u)] as const;
 }
-export function flyingGift(age:number,index:number){
-  const drop=4.8+index*.56;
-  const [x,y,z]=nightFlight(drop);
-  // Release from the near side of the actual parcel basket. Air drag
-  // gradually reduces the horizontal speed inherited from the sleigh.
+type Drop = readonly [release:number, landing:XYZ];
+const landingHeight=.21;
+export function flyingGift(age:number,[release,landing]:Drop){
+  const [x,y,z]=nightFlight(release);
   const sourceX=x-.69*Math.cos(heading)+.34*Math.sin(heading);
   const sourceY=y-.69*Math.sin(heading)-.34*Math.cos(heading);
   const lift=z+.90;
-  const fall=Math.sqrt(2*(lift-.16)/9.81);
-  const t=Math.min(fall,age);
-  const along=2.58*(1-Math.exp(-2.39*t));
-  const sway=-.47*(index%2===0?1:-.65)*t*t;
-  return {x:sourceX+along,y:sourceY+.48*along+sway,z:lift-4.905*t*t,fall,
+  const fall=Math.sqrt(2*(lift-landing[2]-landingHeight)/9.81);
+  const elapsed=Math.min(fall,Math.max(0,age));
+  const q=elapsed/fall;
+  // Same trajectory swept by the Blender clearance probe. Initial velocity
+  // is inherited from the sleigh, then reduced by the air.
+  const drag=(1-Math.exp(-2.39*q))/(1-Math.exp(-2.39));
+  return {x:sourceX+(landing[0]-sourceX)*drag,y:sourceY+(landing[1]-sourceY)*drag,
+    z:lift+(landing[2]+landingHeight-lift)*q*q,fall,groundZ:landing[2],
     fade:age<fall?1:1-clip((age-fall)/.58)};
+}
+const plans=new WeakMap<NightFrame,{occupied:readonly ActorBox[];drops:Drop[]}>();
+export function giftSweep(f:NightFrame,drop:Drop){
+  const u=worldPixel(f),fall=flyingGift(0,drop).fall;
+  const samples=Array.from({length:19},(_,i)=>{
+    const p=flyingGift(fall*i/18,drop);
+    return nightProject(f,p.x,p.y,p.z);
+  });
+  return samples.slice(1).map((p,i)=>sweep([samples[i],p],u*.31,u*.43,u*.31,u*.37));
+}
+export function flybyDrops(f:NightFrame,stage:number,occupied:readonly ActorBox[]=noActorBoxes){
+  const budget=(s:number)=>f.h<340&&f.w>f.h*1.35?2:flybyGiftCount(s);
+  const prior=plans.get(f);
+  if(prior?.occupied===occupied)return prior.drops.slice(0,budget(stage));
+  const u=worldPixel(f),drops:Drop[]=[];
+  // Test each entire flight against occupied screen-space sweep envelopes.
+  // This is additional visual clearance, not a substitute for the audited
+  // world-space collision tests of the paths and the physical landing sites.
+  const viable=parcelClearings.filter(drop=>{
+    const ground=nightProject(f,...drop[1]);
+    if(ground[0]<u*.45||ground[0]>f.w-u*.45||ground[1]<u*.55||ground[1]>f.h-u*.55)return false;
+    return giftSweep(f,drop).every(box=>!occupied.some(o=>intersects(box,o,.07*u)));
+  });
+  const distances=([,target]:Drop)=>Math.abs(nightProject(f,...target)[0]-f.w*.5)/u;
+  while(drops.length<budget(6)){
+    let chosen:Drop|undefined,rank=Infinity;
+    for(const drop of viable){
+      if(drops.some(w=>Math.abs(w[0]-drop[0])<.52||
+        Math.hypot(w[1][0]-drop[1][0],w[1][1]-drop[1][1])<1.10))continue;
+      const n=distances(drop)+.7*Math.abs(drop[0]-5.4);
+      if(n<rank){rank=n;chosen=drop;}
+    }
+    if(!chosen)break;
+    drops.push(chosen);
+  }
+  plans.set(f,{occupied,drops});return drops.slice(0,budget(stage));
 }
 const tiles=new Map<number,CanvasRenderingContext2D|null>();
 type Atlas=typeof team;
@@ -59,17 +100,17 @@ function light(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,
   c.restore();
 }
 export const flybyGiftCount=(stage:number)=>2+Math.floor(stage/2);
-export function paintNightFlyby(c:CanvasRenderingContext2D,f:NightFrame,assets:FlybyAssets,t:number,stage:number){
+export function paintNightFlyby(c:CanvasRenderingContext2D,f:NightFrame,assets:FlybyAssets,t:number,stage:number,occupied:readonly ActorBox[]=noActorBoxes){
   const age=t%FLYBY_PERIOD-start;
   if(age<0||age>end||!ready(assets.flybyTeam,team))return;
   const pixel=worldPixel(f),scale=pixel/Math.sqrt(2/3);
-  if(ready(assets.flybyGifts,gift))for(let j=0;j<flybyGiftCount(stage);j++){
-    const lived=age-(4.8+j*.56);
-    if(lived<0||lived>2.02)continue;
-    const p=flyingGift(lived,j);if(p.fade<=0)continue;
-    const [x,y]=nightProject(f,p.x,p.y,p.z),[gX,gY]=nightProject(f,p.x,p.y,.07);
-    c.save();c.globalAlpha=.78*p.fade;
-    light(c,gX,gY,pixel*(.20+p.z*.041),pixel*(.091+p.z*.017),'#1c25487a');
+  if(ready(assets.flybyGifts,gift))for(const [j,drop] of flybyDrops(f,stage,occupied).entries()){
+    const lived=age-drop[0];
+    if(lived<0||lived>2.12)continue;
+    const p=flyingGift(lived,drop);if(p.fade<=0)continue;
+    const [x,y]=nightProject(f,p.x,p.y,p.z),[gX,gY]=nightProject(f,drop[1][0],drop[1][1],p.groundZ+.012);
+    c.save();c.globalAlpha=.78*p.fade*clip((lived-p.fall+.3)/.3);
+    light(c,gX,gY,pixel*.22,pixel*.1,'#1c25487a');
     c.globalAlpha=p.fade;
     const spin=(j*1.77+lived*5.2)%8, k=Math.floor(spin),offset=j%3*8;
     composite(c,assets.flybyGifts,gift,offset+k,offset+(k+1)%8,spin-k,x,y,gift.span*scale);
