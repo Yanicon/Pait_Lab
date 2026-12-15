@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { createChristmasAudio } from '../audio'
+import { createChristmasAudio, isGameAudioGesture } from '../audio'
 import { hexToHsv, hsvToHex, judge, normalizeHex, palette, ROUND_COUNT, ROUND_MS, type ColorRound, type HSV } from './color'
 import { GameButton } from '../kit'
 import { QuickRules } from '../QuickRules'
@@ -77,10 +77,18 @@ export default function ColorGessr({best,onFinish,sound=true,paused=false}:Props
   function resetPicker() {
     locked.current=false;clock.current=ROUND_MS;setMS(ROUND_MS);setHex(null);setHSV(START_COLOR);setActivePanel('palette')
   }
+  function armAudio({nativeEvent}:{nativeEvent:Event}) {
+    if(!sound||isPaused||!isGameAudioGesture(nativeEvent))return
+    if(!soundboard.current){
+      soundboard.current=createChristmasAudio()
+      soundboard.current.settings(sound,false,false)
+    }
+    soundboard.current.gesture()
+  }
   function start(training=false) {
     if(isPaused)return
     practiceRun.current=training;setPractice(training)
-    if(sound){soundboard.current ??=createChristmasAudio();soundboard.current.settings(sound,false,false);soundboard.current.gesture();play('confirm')}
+    play('confirm')
     setRounds([]);setHistory(0);setTargets(palette());resetPicker();setPhase('pick')
   }
   function finishRound(guessValue:string|null) {
@@ -125,7 +133,8 @@ export default function ColorGessr({best,onFinish,sound=true,paused=false}:Props
     if(!d[e.key])return
     e.preventDefault();setColor([hsv[0],clamp(hsv[1]+d[e.key][0]),clamp(hsv[2]+d[e.key][1])])
   }
-  return <section className="cg-root" data-phase={phase} data-practice={practice}>
+  return <section className="cg-root" data-phase={phase} data-practice={practice}
+    onPointerUpCapture={armAudio} onClickCapture={armAudio} onKeyDownCapture={armAudio}>
     {(phase==='pick'||phase==='compare')&&<div className="cg-head play-surface">
       <div className="cg-counter">
         <span>Раунд <b>{Math.min(ROUND_COUNT,rounds.length+(phase==='pick'?1:0))} / {ROUND_COUNT}</b></span>

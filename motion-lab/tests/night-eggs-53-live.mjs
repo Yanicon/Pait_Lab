@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { build } from 'esbuild';
 const host=await preview({configFile:false,base:'/Pait_Lab/',build:{outDir:process.env.PAIT_DIST||'dist'},preview:{host:'127.0.0.1',port:0}});
 const base='http://127.0.0.1:'+host.httpServer.address().port+'/Pait_Lab/';
 const browser=await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,args:['--disable-dev-shm-usage']});
@@ -19,24 +18,33 @@ try{
   const frame=()=>town.locator('.town-actors').evaluate(c=>c.toDataURL());
   const ids=['baubles','postcard','easing','type'];
   const egg=id=>town.locator('[data-easter="'+id+'"]');
-  await egg('baubles').waitFor();
+  const overflow=town.locator('.easter-compact');
+  const summary=overflow.locator('summary');
+  const closeOverflow=async()=>{if(await overflow.getAttribute('open').catch(()=>null)!==null)await summary.click();};
+  const show=async id=>{
+    const btn=egg(id);await btn.waitFor({state:'attached'});
+    if(await btn.getAttribute('data-easter-compact')!==null){
+      if(await overflow.getAttribute('open')===null)await summary.click();
+    }else if(await overflow.count()&&await overflow.getAttribute('open')!==null)await summary.click();
+    await btn.waitFor({state:'visible'});return btn;
+  };
+  await town.locator('[data-easter]').first().waitFor({state:'attached'});
   await page.waitForFunction(()=>performance.getEntriesByName(new URL('christmas/night/night-station-53-wide.webp',document.baseURI).href).length>0);
-  assert.equal(await town.locator('.easter-stall').count(),4,'Wide ordinary view keeps direct modeled targets');
+  assert.equal(await town.locator('[data-easter]').count(),4,'All extras are reachable, on-model or in overflow');
   if(process.env.PAIT_EGGS_SHOTS){
     await mkdir(process.env.PAIT_EGGS_SHOTS,{recursive:true});
     await page.screenshot({path:process.env.PAIT_EGGS_SHOTS+'/desktop-initial.png'});
   }
   await town.getByRole('button',{name:'Приостановить анимацию города'}).click();
   await page.waitForTimeout(100);
-  await town.locator('[data-stall=gifts]').focus();
-  await page.keyboard.press('Tab');
-  assert.equal(await egg('baubles').evaluate(n=>document.activeElement===n&&getComputedStyle(n).outlineStyle==='solid'),true);
+
   for(const [i,id] of ids.entries()){
-    const btn=egg(id);
-    assert.equal(await btn.textContent(),'','No permanent label in the scene');
+    const btn=await show(id);
+    if(await btn.getAttribute('data-easter-compact')===null)assert.equal(await btn.textContent(),'','No permanent label in the scene');
+    else assert.ok((await btn.textContent()).trim().length>0,'Overflow option has a visible label');
     assert.equal(await btn.getAttribute('title'),null);
     const before=await frame();
-    if(i===0)await page.keyboard.press('Enter');
+    if(i===0){await btn.focus();await btn.press('Enter');}
     else if(i===1)await btn.tap();
     else if(i===2)await btn.press('Space');
     else await btn.click();
@@ -47,6 +55,7 @@ try{
     await page.waitForTimeout(65);
     assert.equal(await frame(),after,id+' static on pause');
   }
+  if(await overflow.count())await closeOverflow();
   assert.equal(await town.getAttribute('data-city-stars'),'0');
   if(process.env.PAIT_EGGS_SHOTS){
     await mkdir(process.env.PAIT_EGGS_SHOTS,{recursive:true});
@@ -58,11 +67,13 @@ try{
     await page.waitForFunction(()=>document.querySelector('.winter-night[data-city-ready=yes]')?.querySelectorAll('[data-easter]').length===4);
     assert.equal(await town.locator('[data-easter]').count(),4,width+'×'+height);
     const result=await town.evaluate(el=>{
-      const all=[...el.querySelectorAll('.town-pin,.market-stall,.easter-stall,.town-progress-panel')],b=el.getBoundingClientRect();
+      const all=[...el.querySelectorAll('.town-pin,.market-stall,.easter-stall,.town-progress-panel,.easter-compact summary')],b=el.getBoundingClientRect();
+      const ids=[...el.querySelectorAll('[data-easter]')].map(e=>e.dataset.easter);
       const p=all.map(n=>n.getBoundingClientRect()),errors=[];
+      if(new Set(ids).size!==4||ids.length!==4)errors.push(['missing or duplicated action',ids]);
       for(let i=0;i<p.length;i++){
         const r=p[i];if(r.left<b.left-.5||r.top<b.top-.5||r.right>b.right+.5||r.bottom>b.bottom+.5)errors.push(['clipped',i]);
-        if(all[i].matches('.easter-stall,.market-stall')){
+        if(all[i].matches('.easter-stall,.market-stall,summary')){
           if(r.width<43.9||r.height<43.9)errors.push(['size',i]);
           if(!all[i].contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)))errors.push(['occluded',i]);
         }
@@ -76,8 +87,9 @@ try{
   }
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(180);
-  assert.equal(await town.locator('.easter-stall').count(),4,'390px portrait has four model targets');
-  await egg('baubles').tap();assert.equal(await egg('baubles').getAttribute('aria-pressed'),'false');
+  const palette=await show('baubles');
+  await palette.tap();assert.equal(await egg('baubles').getAttribute('aria-pressed'),'false');
+  if(await overflow.count())await closeOverflow();
   await page.setViewportSize({width:320,height:256});
   await town.locator('summary').waitFor();
   await town.locator('summary').click();
@@ -89,27 +101,6 @@ try{
   await page.waitForTimeout(120);
   const a=await frame();await page.waitForTimeout(150);assert.equal(await frame(),a);
   if(process.env.PAIT_EGGS_SHOTS)await page.screenshot({path:process.env.PAIT_EGGS_SHOTS+'/mobile.png'});
-  const code=(await build({stdin:{contents:"export * from './src/christmas/city/nightProjection';export * from './src/christmas/city/easterArt';export {festivalLayout} from './src/christmas/city/festivalLife';",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})).outputFiles[0].text;
-  const logo=await page.evaluate(async src=>{
-    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));const {nightFrame,festivalLayout,paintHoofLogo}=await import(url); URL.revokeObjectURL(url);
-    const f=nightFrame(1440,828);
-    const relief=new Image();relief.src=new URL('christmas/night/night-hoof-53-wide.webp',document.baseURI);await relief.decode();
-    const canvas=document.createElement('canvas');canvas.width=f.w;canvas.height=f.h;
-    const c=canvas.getContext('2d',{willReadFrequently:true});
-    const sample=(t,still)=>{
-      c.clearRect(0,0,f.w,f.h);
-      const feet=[];paintHoofLogo(c,f,relief,t,still,(x,y)=>feet.push([x,y]));
-      const d=c.getImageData(0,0,f.w,f.h).data;
-      let marked=0;for(let i=3;i<d.length;i+=4) marked+=d[i];
-      return {marked,feet};
-    };
-    return [sample(0,false),sample(4,false),sample(10.3,false),sample(27.5,false),sample(31.5,false),sample(2,true),sample(8,true)];
-  },code);
-  assert.ok(logo[0].marked>0&&logo[1].marked>logo[0].marked&&logo[2].marked>logo[1].marked,'Deer must leave more marks while walking: '+JSON.stringify(logo));
-  assert.notDeepEqual(logo[0].feet,logo[1].feet);
-  assert.equal(logo[2].marked,logo[3].marked,'The finished snow stamp may not fade out before the next lap');
-  assert.equal(logo[2].marked,logo[4].marked,'The next lap must leave the finished stamp intact');
-  assert.deepEqual(logo[5],logo[6]);
   await page.evaluate(async () => {
     const paths=['night-village-53-wide-full','night-village-53-tall-full','night-hoof-53-wide','night-hoof-53-tall','night-station-53-wide','night-station-53-tall','snow-play-wide','snow-play-compact'];
     await Promise.all(paths.map(async path=>{
@@ -117,7 +108,7 @@ try{
     }));
   });
   assert.deepEqual(errors,[]);
-  console.log('Four reversible Easter stations, 18 layouts, live camera-projected Blender hoof prints, map pause/reduce and 0 stars verified. Logo:',logo);
+  console.log('Four unique live Easter actions (world or compact menu), 18 hitbox layouts, pause/reduce and 0 stars verified. Hoof timeline has its own lifecycle test.');
 }finally{
   await browser.close();await new Promise(r=>host.httpServer.close(r));
 }

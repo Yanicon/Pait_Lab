@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { createChristmasAudio } from '../audio';
+import { createChristmasAudio, isGameAudioGesture } from '../audio';
 import { answer, begin, colorAt, LIMITS, moveGrid, type Board, type ColorSenseResult, type Run } from './engine';
 import { GameButton } from '../kit';
 import { QuickRules } from '../QuickRules';
@@ -83,13 +83,18 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
     return () => clearInterval(id);
   }, [running, hold, sound]);
 
+  function armAudio({nativeEvent}:{nativeEvent:Event}) {
+    if(!sound||hold||!isGameAudioGesture(nativeEvent))return;
+    if(!audio.current){
+      audio.current=createChristmasAudio();
+      audio.current.settings(sound,false,false);
+    }
+    audio.current.gesture();
+  }
+
   function start(training = false) {
     if (hold || active.current) return;
-    if (sound) {
-      audio.current ??= createChristmasAudio();
-      audio.current.settings(sound, false, hold);
-      audio.current.gesture(); audio.current.play('select');
-    }
+    if (sound) audio.current?.play('select');
     practiceRun.current=training;setPractice(training);
     const r = begin(now());
     if(training)r.deadline=Infinity;
@@ -126,7 +131,8 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
   const whole = Math.max(0, Math.ceil(time / 1000));
   const recentBest = practice ? displayBest : Math.max(displayBest,tally);
   const maxLevel = LIMITS.maxGrid - 1;
-  return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}>
+  return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}
+    onPointerUpCapture={armAudio} onClickCapture={armAudio} onKeyDownCapture={armAudio}>
     {!running ? <div className="x-csense-card play-dock play-surface">
       <p className="play-kicker">{result ? (practice?'Без рейтинга':'Итоги игры') : 'Краткие правила'}</p>
       <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? (practice?'Тренировка завершена':'Время вышло') : 'Найди другой оттенок'}</h2>

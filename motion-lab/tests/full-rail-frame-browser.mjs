@@ -2,33 +2,12 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
 import {mkdir} from 'node:fs/promises';
-import {build} from 'esbuild';
-const {outputFiles}=await build({
-  stdin:{contents:"export * from './src/christmas/city/nightSceneData';export * from './src/christmas/city/nightProjection';export * from './src/christmas/city/nightLife';",resolveDir:process.cwd()},
-  bundle:true,format:'esm',write:false,
-});
-const {wide,tall,rail,initialPhase,nightCar,nightProject,plateArt,NIGHT_LAP}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
-const railLength=rail.reduce((d,[x,y],i)=>{const [a,b]=rail[(i+1)%rail.length];return d+Math.hypot(x-a,y-b)},0);
-function trainClearance(state,plate) {
+import {scene,cropStats} from './rail-camera-measure.mjs';
+const {wide,tall,plateArt}=scene;
+function actualCamera(state,plate) {
   // Reconstruct from the actual DOM image location, not the expected fit.
   const art=plateArt(plate),s=state.image[2]/art.width;
-  const frame={plate,s,left:state.image[0]-art.left*s,top:state.image[1]-art.top*s};
-  let bottom=-Infinity,overlap=Math.max(state.image[2],state.image[3]);
-  for(let i=0;i<NIGHT_LAP*60;i++)for(let j=0;j<4;j++){
-    const p=nightCar(railLength*(initialPhase+i/NIGHT_LAP/60)-j*1.91);
-    let L=Infinity,R=-Infinity,T=Infinity,B=-Infinity;
-    for(const a of [-1.12,1.12])for(const b of [-.47,.47])for(const z of [.118,1.56]){
-      const [x,y]=nightProject(frame,p.x+a*p.dx-b*p.dy,p.y+a*p.dy+b*p.dx,z);
-      L=Math.min(L,x);R=Math.max(R,x);T=Math.min(T,y);B=Math.max(B,y);
-    }
-    bottom=Math.max(bottom,B);
-    for(const {rect:[x,y,w,h]} of state.pins){
-      // A positive number means at least one separating axis. Include
-      // the entire loco height and every wagon, not a few visible phases.
-      overlap=Math.min(overlap,Math.max(x-R,L-x-w,y-B,T-y-h));
-    }
-  }
-  return {hud:state.progress[1]-bottom,pins:overlap};
+  return {plate,s,left:state.image[0]-art.left*s,top:state.image[1]-art.top*s,w:state.frame[2],h:state.frame[3]};
 }
 const host=await preview({configFile:false,base:'/Pait_Lab/',preview:{host:'127.0.0.1',port:0}});
 const base='http://127.0.0.1:'+host.httpServer.address().port+'/Pait_Lab/';
@@ -82,9 +61,10 @@ try {
       assert.deepEqual(state.natural,full==='tall'?[1170,2700]:[2080,1315]);
       assert.ok(Math.abs(state.image[2]/state.image[3]-state.natural[0]/state.natural[1])<.001,'image must not stretch');
       assert.equal(state.scroll,false);
-      const clearance=trainClearance(state,full==='tall'?tall:wide);
-      assert.ok(clearance.hud>=4,`train must clear the actual fixed progress panel over the full lap; gap=${clearance.hud}px`);
-      assert.ok(clearance.pins>=2,`train must clear all destination labels over the full lap; gap=${clearance.pins}px`);
+      const [x,y,w,h]=state.frame,[ix,iy,iw,ih]=state.image;
+      assert.ok(ix<=x+.1&&iy<=y+.1&&ix+iw>=x+w-.1&&iy+ih>=y+h-.1,'real artwork covers the complete map without edge bands');
+      const crop=cropStats(actualCamera(state,full==='tall'?tall:wide),x,y);
+      assert.ok(crop.longest<=4.2,`train leaves the camera only briefly; longest exit=${crop.longest}s`);
       assert.equal(state.pins.length,4);
       assert.ok(state.pins.every(({hit})=>hit),'all four pins remain clickable');
       for(const [k,pin] of state.pins.entries())assert.ok(!state.pins.slice(k+1).some(other=>overlaps(pin.rect,other.rect)),'pins must have no overlaps');
@@ -92,7 +72,7 @@ try {
       assert.deepEqual(downloads.map(a=>a.split('/').at(-1)),[`night-village-53-${stars?'stage3-':''}${full}-full.webp`]);
       assert.deepEqual(errors,[]);
       if(output)await p.screenshot({path:output+'/'+width+'-'+height+'-'+stars+'.png'});
-      console.log(width,height,stars,state.natural,'fit, one image + inline preview, four disjoint clickable pins, HUD clearance',clearance.hud.toFixed(1)+'px, pin clearance',clearance.pins.toFixed(1)+'px');
+      console.log(width,height,stars,state.natural,'fill, four disjoint clickable pins, cropped intervals (seconds)',crop.spans);
     } finally {reveal();await c.close();}
   }
 } finally {await browser.close();await new Promise(r=>host.httpServer.close(r));}

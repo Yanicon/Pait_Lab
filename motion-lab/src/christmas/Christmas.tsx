@@ -9,8 +9,9 @@ import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, sto
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
 import { GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
-import { createMapMusic } from './mapMusic';
-import { handoffMapMusicIntro, isMapEntryClick, startMapMusicIntro, stopMapMusicIntro } from './mapMusicIntro';
+import { cancelMapSoundtrack, mapSoundtrack, startMapSoundtrack } from './mapMusic';
+import { isMapEntryClick, stopMapMusicIntro } from './mapMusicIntro';
+import { armSantaRoomAudio, quietSantaRoomAudio } from './santa/roomAudio';
 import { MapMusicCredits } from './MapMusicCredits';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
@@ -159,10 +160,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const current=useRef(progress), currentBook=useRef(book), toastTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
   const audio=useRef<ReturnType<typeof createChristmasAudio>>(undefined);
   if(!audio.current)audio.current=createChristmasAudio();
-  const musicElement=useRef<HTMLAudioElement>(null);
   const santaAudioGesture=useRef<((event: Event) => void) | null>(null);
-  const mapMusic=useRef<ReturnType<typeof createMapMusic>>(undefined);
-  if(!mapMusic.current)mapMusic.current=createMapMusic(()=>musicElement.current);
   const game=route.screen==='game'?route.game:null;
   const scene=game?TOWN_LOCATIONS[game]:null;
   useEffect(()=>{document.title=(scene?.title??'Зимний город')+' · PAIT Lab';},[scene]);
@@ -180,9 +178,9 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const allowSound=!hidden&&(overlay===null||overlay==='settings');
   const mapAllowsMusic=!game&&!hidden;
   const musicWanted=mapAllowsMusic&&progress.settings.music;
-  useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();stopMapMusicIntro(true);},[]);
+  useEffect(()=>()=>{audio.current?.close();cancelMapSoundtrack();},[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
-  useEffect(()=>{mapMusic.current?.setEnabled(musicWanted);if(!musicWanted)stopMapMusicIntro(true);},[musicWanted]);
+  useEffect(()=>{mapSoundtrack.setEnabled(musicWanted);if(!musicWanted)stopMapMusicIntro(true);},[musicWanted]);
   const handleAudioGesture=({nativeEvent}: {nativeEvent: Event})=>{
     if(!nativeEvent.isTrusted) return;
     if(nativeEvent instanceof KeyboardEvent && (nativeEvent.repeat ||
@@ -193,8 +191,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     const target=nativeEvent.target;
     const leavesMap=target instanceof Element && target.closest('.town-pin,.x-imm-back');
     if(!leavesMap){
-      if(musicWanted && (!musicElement.current || musicElement.current.paused || musicElement.current.readyState<3))startMapMusicIntro();
-      mapMusic.current?.gesture(musicWanted);
+      if(musicWanted)startMapSoundtrack();
     }
     if(game==='santa') santaAudioGesture.current?.(nativeEvent);
   };
@@ -234,17 +231,23 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const commitGessr=useCallback((r:GessrResult)=>syncBook(storeGessr(profile,r)),[profile,syncBook]);
   const travel=useCallback((destination:'santa'|'first'|'second'|'flight')=>{
     const route:Record<typeof destination,TownDestination>={santa:'santa',first:'sense',second:'gessr',flight:'airlines'};
+    if(destination==='santa'){
+      mapSoundtrack.setEnabled(false);stopMapMusicIntro(true);
+      if(current.current.settings.sound)armSantaRoomAudio(profile);
+    }
     play('select');window.location.hash=gameURL(route[destination]);
-  },[play]);
+  },[play,profile]);
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={handleAudioGesture} onPointerUpCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
-    <audio ref={musicElement} hidden preload="none" data-town-music
-      onPlaying={handoffMapMusicIntro} onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
     <header className="x-imm-top">
       <Button className="x-button x-imm-back" variant="secondary" size="lg" href={game?GAMES_URL:COURSE_URL}
         label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}
-        onClick={e=>{if(game && progress.settings.music && isMapEntryClick(e.nativeEvent) && (!musicElement.current || musicElement.current.readyState<3))startMapMusicIntro();}}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
+        onClick={e=>{
+          if(!game || !isMapEntryClick(e.nativeEvent))return;
+          if(game==='santa')quietSantaRoomAudio();
+          if(progress.settings.music)startMapSoundtrack();
+        }}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
       <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
@@ -277,9 +280,8 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         </div><p className="x-small">Результаты сохраняются для профиля в этом браузере.</p></>}
       {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={systemReduced} change={patch=>{
         if(patch.music===true){
-          if(mapAllowsMusic && (!musicElement.current || musicElement.current.readyState<3))startMapMusicIntro();
-          mapMusic.current?.gesture(mapAllowsMusic);
-        }else if(patch.music===false){stopMapMusicIntro(true);mapMusic.current?.setEnabled(false);}
+          if(mapAllowsMusic)startMapSoundtrack();
+        }else if(patch.music===false){cancelMapSoundtrack();}
         syncFlight(storeSettings(profile,patch));
       }}/>}
       {overlay==='ratings'&&<Ratings profile={profile}/>}

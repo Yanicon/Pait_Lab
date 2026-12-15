@@ -1,4 +1,4 @@
-import { nightProject, worldPixel, type NightFrame } from './nightProjection';
+import { nightProject, worldPixel, type NightFrame, type XYZ } from './nightProjection';
 import { paintHoofLogo, sceneGeometry } from './easterArt';
 import { paintSnowPlay, type SnowPlayAtlases } from './snowPlay';
 import { intersects, noActorBoxes, projectPath, roadWalkBoxes, sweep, type ActorBox } from './actorSpace';
@@ -59,8 +59,20 @@ function fallbackLayout(f: NightFrame) {
   const [tx,ty]=nightProject(f,-8.98,-9.37,0);
   const toss = {x:tx,y:ty};
   const build = {x:x+(openLawns ? 14.3 : 5.76)*u, y:openLawns ? y-1.98*u : gameY};
-  return {x,y,u,wide,beyondRail,openLawns,booth,cocoa,gifts,toss,build,worldMarket:false};
+  return {x,y,u,wide,beyondRail,openLawns,booth,cocoa,gifts,toss,build,worldMarket:false,cocoaUnit:booth,cocoaNearSanta:false};
 }
+
+// A small forecourt on the snow downhill of Santa’s house, in front of the
+// firs. Coordinates are Blender world positions, not offsets from the title.
+const cocoaForecourt:readonly XYZ[]=[
+  [-2.73,4.91,-.175],[-2.35,5.27,-.175],[-2.63,5.55,-.176],[-2.78,5.43,-.176],
+  [-2.16,4.96,-.175],[-2.9,5.31,-.173],[-2.51,5.03,-.176],[-2.43,5.64,-.175],
+];
+const targetBox=(spot:Point,scale:number)=>{
+  const t=marketTarget(spot,scale);
+  return sweep([[t.left,t.top]],t.width/2,t.height/2,t.width/2,t.height/2);
+};
+export const marketUnit=(layout:{booth:number;cocoaUnit:number},id:keyof Market)=>id==='cocoa'?layout.cocoaUnit:layout.booth;
 
 const marketLayouts=new WeakMap<NightFrame,{bounds:readonly ActorBox[];layout:ReturnType<typeof fallbackLayout>}>();
 export function festivalLayout(f:NightFrame,bounds:readonly ActorBox[]=noActorBoxes) {
@@ -94,7 +106,35 @@ export function festivalLayout(f:NightFrame,bounds:readonly ActorBox[]=noActorBo
       if(b.side!==-1||a.spot.x>=b.spot.x||intersects(a.touch,b.touch,3)||intersects(a.hull,b.hull,.11*u))continue;
       if(a.cost+b.cost<cost){
         cost=a.cost+b.cost;
-        layout.cocoa=a.spot;layout.gifts=b.spot;layout.booth=u;layout.worldMarket=true;
+        layout.cocoa=a.spot;layout.gifts=b.spot;layout.booth=u;layout.cocoaUnit=u;layout.worldMarket=true;
+      }
+    }
+  }
+  const within=(a:ActorBox)=>a.left>=2&&a.top>=2&&a.right<=f.w-2&&a.bottom<=f.h-2;
+  const giftBox=targetBox(layout.gifts,layout.booth);
+  const giftHull=sweep([asPair(layout.gifts)],2.50*layout.booth,2.1*layout.booth,1.35*layout.booth,.77*layout.booth);
+  for(const p of cocoaForecourt){
+    const [x,y]=nightProject(f,...p),spot={x,y};
+    const unit=.78*u;
+    const touch=targetBox(spot,unit);
+    const hull=sweep([[x,y]],2.50*unit,2.1*unit,1.35*unit,.77*unit);
+    if(!within(touch)||!within(hull)||bounds.some(b=>intersects(b,touch,2)||intersects(b,hull,1)))continue;
+    if(noise.some(b=>intersects(b,hull,.09*u))||intersects(touch,giftBox,3)||intersects(hull,giftHull,1))continue;
+    layout.cocoa=spot;layout.cocoaUnit=unit;layout.cocoaNearSanta=true;
+    break;
+  }
+  // With the full-rail camera and very short landscape controls, preserve the
+  // ordinary gift plot. Only when covered, re-seat its fallback in the outer
+  // snowy band, where the model and its matching 44px target remain reachable.
+  if(f.h<325&&bounds.some(b=>intersects(b,giftBox,2))){
+    const size=layout.booth, cocoaTouch=targetBox(layout.cocoa,layout.cocoaUnit);
+    const inset=marketTarget(layout.gifts,size).width/2+3;
+    find:for(const y of [layout.gifts.y, f.h*.58, f.h*.43, f.h*.29, f.h*.74, f.h*.16]){
+      for(const x of [layout.gifts.x, f.w-inset, f.w-inset-12, f.w-inset-24]){
+        const spot={x,y},touch=targetBox(spot,size);
+        if(within(touch)&&!intersects(touch,cocoaTouch,3)&&!bounds.some(b=>intersects(b,touch,2))){
+          layout.gifts=spot;break find;
+        }
       }
     }
   }
@@ -139,7 +179,7 @@ export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBox
   // Whole-loop envelopes of the actual opaque atlas ranges, including the
   // snowball at peak travel, walking customers, and the hoof trail's return.
   const occupied=[
-    ...roadWalkBoxes(f),boxAt(l.cocoa,1.35,2.1,2.50,.77,l.booth),
+    ...roadWalkBoxes(f),boxAt(l.cocoa,l.cocoaNearSanta?2.50:1.35,2.1,l.cocoaNearSanta?1.35:2.50,.77,l.cocoaUnit),
     boxAt(l.gifts,2.50,2.1,1.35,.77,l.booth),
     boxAt(l.toss,2.83,1.35,2.25,.95,Math.max(10,u)),
     boxAt(l.build,l.openLawns?1.77:2.33,1.68,l.openLawns?1.78:2.45,.95,Math.max(10,u)),
@@ -208,8 +248,8 @@ function animals(c:Pen,sheet:HTMLImageElement,f:NightFrame,time:number,bounds:re
     art(c,sheet,pose,x,y-u*(hare?hop*.36:.042*turn*Math.abs(Math.sin(phase*8))),u*(hare?1.06:.91),face);
   }
 }
-function market(c: Pen, sheet: HTMLImageElement, position: Point, u: number, time: number, cocoa: boolean, open: boolean) {
-  const {x,y}=position, d=cocoa?1:-1;
+function market(c: Pen, sheet: HTMLImageElement, position: Point, u: number, time: number, cocoa: boolean, open: boolean, frontCourt=false) {
+  const {x,y}=position, d=cocoa&&!frontCourt?1:-1;
   halo(c,x-u*.21,y,u*1.69,u*.66,'#192749aa');
   if (open) halo(c,x,y,u*2.19,u*1.2,'#ffb152cd');
   art(c,sheet,cocoa?33:34,x,y,u,-d);
@@ -238,8 +278,8 @@ function market(c: Pen, sheet: HTMLImageElement, position: Point, u: number, tim
 
 export function paintFestival(c: Pen, f: NightFrame, sheet: HTMLImageElement, time: number, shops: Market, _stage: number, still=false, relief?:HTMLImageElement, snow: SnowPlayAtlases={}, bounds:readonly ActorBox[]=noActorBoxes) {
   const layout=festivalLayout(f,bounds);
-  const {x,y,u,booth}=layout;
-  for(const name of stalls)market(c,sheet,layout[name],booth,time+(name==='cocoa'?3.45:4.08),name==='cocoa',shops[name]);
+  const {x,y,u}=layout;
+  for(const name of stalls)market(c,sheet,layout[name],marketUnit(layout,name),time+(name==='cocoa'?3.45:4.08),name==='cocoa',shops[name],name==='cocoa'&&layout.cocoaNearSanta);
   const playUnit = Math.max(10,u);
   paintSnowPlay(c,f,snow,layout.build,layout.toss,playUnit,time,still,layout.openLawns);
   animals(c,sheet,f,time,bounds);

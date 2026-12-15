@@ -8,10 +8,19 @@ export type SnowPlayAtlases = {
 const atlas = {
   width: 256, height: 156, columns: 13,
   groundX: 128, groundY: 114, pixelsPerWorldUnit: 44,
-  fps: 8, build: 64, toss: 40,
+  fps: 8, build: 100, toss: 40,
 } as const;
 
 type Point = { x: number; y: number };
+
+// Use the existing canvas as the visit identity. A viewport change can
+// choose another atlas without restarting the action. Wait for the real
+// image before advancing this clock, so a cold load starts with ball one.
+const buildClocks=new WeakMap<CanvasRenderingContext2D,{start:number;alreadyQuiet:boolean}>();
+export function snowBuildFrame(elapsed:number) {
+  return Math.max(0,Math.min(atlas.build-1,Math.floor(elapsed*atlas.fps)));
+}
+
 export function paintSnowPlay(
   c: CanvasRenderingContext2D,
   f: NightFrame,
@@ -37,10 +46,12 @@ export function paintSnowPlay(
       atlas.width * scale, atlas.height * scale,
     );
   };
-  // Starting in reduced-motion mode shows the finished snowman. Mid-play
-  // pause and preference changes retain the exact pose shown before freezing.
-  const quietStart = still && time <= 0.0001;
-  const frame = (part: number, length: number) => Math.floor(part * atlas.fps) % length;
-  draw(toss, atlas.build + (quietStart ? 9 : frame(time + 1.22, atlas.toss)));
-  draw(build, quietStart ? 56 : frame(time + .59, atlas.build));
+  // Starting in reduced motion shows the still tableau. A mid-play pause
+  // or preference change freezes the current pose, not a different stage.
+  const quietStart=still&&time<=.0001;
+  let clock=buildClocks.get(c);
+  if(!clock){clock={start:time,alreadyQuiet:quietStart};buildClocks.set(c,clock);}
+  const tossFrame=Math.floor((time+1.22)*atlas.fps)%atlas.toss;
+  draw(toss,atlas.build+(quietStart?9:tossFrame));
+  draw(build,clock.alreadyQuiet?atlas.build-1:snowBuildFrame(time-clock.start));
 }

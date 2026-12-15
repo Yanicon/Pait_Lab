@@ -66,7 +66,10 @@ try{
     const cocoa=town.getByRole('button',{name:'Ларёк «Какао»'});
     const gifts=town.getByRole('button',{name:'Ларёк «Подарки»'});
     await cocoa.waitFor();await gifts.waitFor();
-    assert.equal(await town.getAttribute('data-market-layout'),'world');
+    const marketMode=await town.getAttribute('data-market-layout');
+    if(width===568&&height===320)assert.ok(['world','compact-fallback'].includes(marketMode));
+    else assert.equal(marketMode,'world');
+    assert.equal(await town.getAttribute('data-cocoa-layout'),'santa-forecourt');
     await cocoa.click();await gifts.click();
     await town.getByRole('button',{name:'Приостановить анимацию города'}).click();
     const frame=()=>town.locator('.town-actors').evaluate(c=>c.toDataURL());

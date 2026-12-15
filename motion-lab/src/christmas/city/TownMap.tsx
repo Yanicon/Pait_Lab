@@ -10,7 +10,7 @@ import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
 import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
 import { sceneGeometry } from './easterArt';
-import { festivalLayout, marketTarget, stalls, type Market } from './festivalLife';
+import { festivalLayout, marketTarget, marketUnit, stalls, type Market } from './festivalLife';
 import './town-map.css';
 import './night-town.css';
 
@@ -70,7 +70,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const snowContext=snow.getContext('2d');
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
     let f=nightFrame(view.clientWidth||1,view.clientHeight||1),drawn=0,cachedW=0,cachedH=0,stamp=0,lastPaint=-Infinity,raf=0,inside=true,closed=false;
-    let audio:AudioContext|undefined,whistle:GainNode|undefined,sample:AudioBuffer|undefined;
+    let audio:AudioContext|undefined,whistle:GainNode|undefined,sample:AudioBuffer|undefined,whistlePending=false;
     const loadWhistle=new AbortController();
     async function preloadWhistle(ctx:AudioContext){
       try{
@@ -114,7 +114,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       if(snowContext)paintNightSnow(snowContext,f.w,f.h,elapsed.current,lowGraphics,reducedMotion);
     };
     function toot(){
-      if(!inputRef.current.sound||!audio||audio.state!=='running')return;
+      if(!inputRef.current.sound||!audio||audio.state!=='running')return false;
       const bus=whistle=audio.createGain(),now=audio.currentTime;
       bus.connect(audio.destination);
       const finish=()=>{bus.disconnect();if(whistle===bus)whistle=undefined;};
@@ -122,7 +122,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         const source=audio.createBufferSource();
         source.buffer=sample;bus.gain.value=.65;source.connect(bus);
         source.onended=()=>{source.disconnect();finish();};
-        source.start(now);return;
+        source.start(now);return true;
       }
       // Three pipes share a pressure envelope and bend down as the steam clears.
       bus.gain.setValueAtTime(.0001,now);
@@ -138,6 +138,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         o.connect(bus);o.start(start);o.stop(start+.88);
         o.onended=()=>{o.disconnect();if(i===2)finish();};
       }
+      return true;
     }
     function tick(time:number){
       raf=0;if(!inside||document.hidden||closed)return;
@@ -153,7 +154,11 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         if(++drawn%8===0)view!.dataset.cityFrames=String(drawn);
       }
       const lap=lapNumber();
-      if(!quiet&&lap!==lastLap){lastLap=lap;if(assets.trainReady)toot();}
+      if(!inputRef.current.sound)whistlePending=false;
+      if(!quiet&&lap!==lastLap){lastLap=lap;whistlePending=inputRef.current.sound;}
+      // A slow train download must not lose the first crossing and wait an
+      // entire lap. Both recorded and synthesized whistles remain map-only.
+      if(!quiet&&whistlePending&&assets.trainReady&&toot())whistlePending=false;
       if(!quiet)queue();
     }
     const size=()=>{
@@ -200,7 +205,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const tiles={flybyTeam:'santa-flyby-team.webp',flybyGifts:'santa-flyby-gifts.webp',
       hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',
       stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',
-      snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
+      snowWide:'snow-play-wide.webp?v=rolls-3',snowCompact:'snow-play-compact.webp?v=rolls-3'} as const;
     type ImageKey=keyof typeof tiles|'train'|'festival'|'elf'|'courier';
     const artByKey:Partial<Record<ImageKey,HTMLImageElement>>={};
     const loadArt=(key:ImageKey)=>{
@@ -307,7 +312,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       // The hit rectangles for the two market stalls are known before
       // transitions settle; don't sample stale DOM geometry during a resize.
       for(const shop of stalls){
-        const {left,top,width,height}=marketTarget(projection[shop],projection.booth);
+        const {left,top,width,height}=marketTarget(projection[shop],marketUnit(projection,shop));
         widgetObstacles.push({left:left-width/2,top:top-height/2,right:left+width/2,bottom:top+height/2});
       }
       refresh.current();
@@ -360,6 +365,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     data-city-stage={stage} data-city-roads="4" data-city-stars={earned} data-train-carriages="3"
     data-compact-rail-hud={railHud?'yes':undefined} data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
     data-market-layout={fair.worldMarket?'world':'compact-fallback'}
+    data-cocoa-layout={fair.cocoaNearSanta?'santa-forecourt':'fallback'}
     data-city-visitors={details.extraPeople} data-city-gatherings={details.gatherings.join(' ')}>
     {loaded!==plate&&nightPlatePreviews[plate]&&<img className="night-plate-preview" alt="" aria-hidden="true" draggable={false}
       src={nightPlatePreviews[plate]} style={plateStyle}/>}
@@ -426,7 +432,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     {festivalReady && <div className="town-market" role="group" aria-label="Рождественская ярмарка">
       {stalls.map(id => {
         const name = id === 'cocoa' ? 'Какао' : 'Подарки';
-        const target = marketTarget(fair[id], fair.booth);
+        const target = marketTarget(fair[id],marketUnit(fair,id));
         return <button key={id} type="button" className="market-stall" data-stall={id}
           aria-label={'Ларёк «'+name+'»'} aria-pressed={shops[id]} style={target}
           onClick={()=>{

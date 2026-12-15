@@ -1,3 +1,4 @@
+import { handoffMapMusicIntro, startMapMusicIntro, stopMapMusicIntro } from './mapMusicIntro';
 import { MAP_MUSIC, type MapMusicTrack } from './mapMusicTracks';
 
 // Attempt playback on map entry; the next user gesture retries if the browser
@@ -70,6 +71,7 @@ export function createMapMusic(
     close() {
       enabled = false;
       request = undefined;
+      errors = 0;
       const media = getMedia();
       if (media) {
         media.pause();
@@ -80,4 +82,57 @@ export function createMapMusic(
       }
     },
   };
+}
+
+/** Mounted once outside the lazy map so Safari can authorize and the browser
+ * can fetch the real first song in the same click that opens the route. */
+let media: HTMLAudioElement | null = null;
+export const mapSoundtrack = createMapMusic(() => media);
+
+export function bindMapSoundtrack(element: HTMLAudioElement | null) {
+  if (media === element) return;
+  if (media) {
+    mapSoundtrack.close();
+    media.removeEventListener('playing', handoffMapMusicIntro);
+    media.removeEventListener('ended', mapSoundtrack.ended);
+    media.removeEventListener('error', mapSoundtrack.failed);
+  } else if (element) {
+    window.addEventListener('hashchange', onMapHashChange);
+    document.addEventListener('visibilitychange', onSoundtrackVisibility);
+  }
+  media = element;
+  if (element) {
+    element.addEventListener('playing', handoffMapMusicIntro);
+    element.addEventListener('ended', mapSoundtrack.ended);
+    element.addEventListener('error', mapSoundtrack.failed);
+  } else {
+    window.removeEventListener('hashchange', onMapHashChange);
+    document.removeEventListener('visibilitychange', onSoundtrackVisibility);
+  }
+}
+
+function onMapHashChange() {
+  const hash = location.hash;
+  if (/^#\/games\/?$/.test(hash)) return;
+  if (hash.startsWith('#/games/') && media && media.readyState >= 2) {
+    // Preserve the playlist position during short visits to rooms and games.
+    // Never leave an unfinished first download competing with game startup.
+    stopMapMusicIntro(true);
+    mapSoundtrack.setEnabled(false);
+  } else cancelMapSoundtrack();
+}
+function onSoundtrackVisibility() {
+  if (document.hidden) mapSoundtrack.setEnabled(false);
+}
+
+export function startMapSoundtrack() {
+  if (!media || document.hidden) return;
+  const loading = media.readyState < 3;
+  mapSoundtrack.gesture(true);
+  if (loading) startMapMusicIntro();
+}
+
+export function cancelMapSoundtrack() {
+  stopMapMusicIntro(true);
+  mapSoundtrack.close();
 }

@@ -42,6 +42,14 @@ async function boxes(page, width, height, card) {
     const layout=document.querySelector('.santa-room-layout');
     return layout && getComputedStyle(layout).display==='block' && layout.clientWidth>=innerWidth-1;
   });
+  // Device emulation can report the new visual viewport ahead of the old
+  // grid's layout flush when a single page is resized several times in a row.
+  await page.waitForFunction(() => {
+    const arena=document.querySelector('.x-imm-arena')?.getBoundingClientRect();
+    const frame=document.querySelector('.santa-room-screen')?.getBoundingClientRect();
+    return arena&&frame&&Math.abs(arena.bottom-innerHeight)<1&&
+      frame.top>=arena.top-1&&frame.bottom<=arena.bottom+1;
+  });
   const data = await page.locator('.santa-room-layout').evaluate(async node => {
     await document.fonts.ready; await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
     const q=(sel)=>node.querySelector(sel);
@@ -119,12 +127,7 @@ try {
   assert.equal(await id(page),first,'rotation restarts only after all twenty');
   assert.equal(await scoreStorage(page),snapshot,'no scores, quests, stars, rewards, or progress keys change');
   assert.equal(await page.locator('.santa-house canvas,.santa-house input,.santa-house dialog').count(),0);
-  assert.equal(await page.getByRole('button',{name:'Послушать Санту'}).count(),1);
-  await page.getByRole('button',{name:'Послушать Санту'}).click();
-  await page.getByRole('button',{name:'Остановить звук'}).waitFor();
-  assert.equal(await page.locator('.santa-room-caption').innerText(),'Хо-хо-хо! С Новым годом, дизайнеры!');
-  await page.getByRole('button',{name:'Остановить звук'}).click();
-  assert.equal(await page.locator('.santa-room-film audio').evaluate(a=>a.paused),true);
+  // Audible decode, timing and mute are measured in santa-room-audio-browser.mjs.
   await go(page,'#');
   await page.getByRole('button',{name:'Профиль: Проверка открыток A'}).click();
   await page.getByRole('menuitem',{name:'Выйти',exact:true}).click();
@@ -135,23 +138,8 @@ try {
   assert.deepEqual((await stateFor(page)).local.map(([,cursor])=>cursor).sort(),['1','2'],'two independent deck positions');
   await context.close();
   const voice = await browser.newPage({viewport:{width:1440,height:900}});
-  await voice.addInitScript(() => {
-    const native=HTMLMediaElement.prototype.play;
-    let gesture=false;
-    window.santaAudiblePlays=0;
-    window.addEventListener('pointerdown', event => {
-      if(event.target instanceof Element && event.target.closest('.santa-room-controls')) gesture=true;
-    },true);
-    HTMLMediaElement.prototype.play=function () {
-      if (this instanceof HTMLAudioElement) {
-        if(!gesture) return Promise.reject(new DOMException('Autoplay blocked','NotAllowedError'));
-        window.santaAudiblePlays++;
-      }
-      return native.apply(this);
-    };
-  });
   await enter(voice,'Проверка сцены');
-  const video=voice.locator('.santa-room-video'), audio=voice.locator('.santa-room-film audio');
+  const video=voice.locator('.santa-room-video');
   await video.waitFor();
   assert.match(await video.getAttribute('src'),/room-motion-hd\.mp4$/);
   await voice.waitForFunction(()=>{const v=document.querySelector('.santa-room-video');return v && v.readyState>=2 && !v.paused;});
@@ -176,18 +164,7 @@ try {
   await seek(6);
   await voice.locator('.santa-room-caption').waitFor();
   if(out) await voice.screenshot({path:out+'/santa-live-motion-1440x900.png'});
-  assert.equal(await audio.evaluate(a=>a.paused),true,'browser autoplay block does not remove captions');
-  await voice.getByRole('button',{name:'Включить звук'}).click();
-  await voice.getByRole('button',{name:'Выключить звук'}).waitFor();
   assert.equal(await voice.locator('.santa-room-caption').innerText(),'Хо-хо-хо! С Новым годом, дизайнеры!');
-  await audio.evaluate(a=>{a.currentTime=a.duration;});
-  const loopEnd = await video.evaluate(v=>v.duration - .18);
-  await seek(loopEnd); await seek(.1); await seek(6);
-  assert.equal(await voice.evaluate(()=>window.santaAudiblePlays),1,'the next video loop is silent');
-  for(let i=0;i<4;i++){await seek(loopEnd);await seek(.1);await seek(6);}
-  await voice.waitForFunction(()=>window.santaAudiblePlays===2);
-  await voice.getByRole('button',{name:'Выключить звук'}).click();
-  assert.equal(await audio.evaluate(a=>a.paused),true);
   await voice.getByRole('button',{name:'Пауза',exact:true}).click();
   assert.equal(await video.evaluate(v=>v.paused),true);
   await voice.getByRole('button',{name:'Продолжить',exact:true}).click();
@@ -200,8 +177,6 @@ try {
   await voice.reload();
   await sawRoom(voice);
   assert.equal(await id(voice),before);
-  await voice.getByRole('button',{name:'Включить звук'}).waitFor();
-  assert.equal(await audio.evaluate(a=>a.paused),true,'scene mute survives reload');
   await voice.close();
   const fallback = await browser.newPage({viewport:{width:390,height:844}});
   await fallback.route('**/room-motion-hd.mp4', route=>route.abort());
@@ -210,11 +185,12 @@ try {
   assert.equal(await fallback.locator('.santa-room-video').count(),0);
   await fallback.getByRole('button',{name:'Пауза',exact:true}).click();
   assert.equal(await fallback.locator('.santa-house').getAttribute('data-room-motion'),'false');
-  await fallback.getByRole('button',{name:'Послушать Санту'}).click();
+  assert.equal(await fallback.locator('.santa-house').getAttribute('data-room-ambience'),'false');
+  await fallback.getByRole('button',{name:'Продолжить',exact:true}).click();
   await fallback.locator('.santa-room-caption').waitFor();
   await fallback.close();
   assert.deepEqual(errors,[]);
-  console.log('20 greetings/art pairings, 140 fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, voice, captions, mute, pause, disclosure and failed-media fallback verified.');
+  console.log('20 greetings/art pairings, 140 fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, captions, pause, disclosure and failed-media fallback verified (PCM and mute covered in Santa room audio suite).');
 } finally {
   await browser.close(); await new Promise(done=>host.httpServer.close(done));
 }

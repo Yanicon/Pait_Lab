@@ -15,7 +15,9 @@ import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
 import { CourseArt, CourseFacts } from './CourseArt';
 import { parseGamesRoute, useAppHash } from '../games/winterRoutes';
-import { mapMusicForProfile, startMapMusicIntro, stopMapMusicIntro } from '../christmas/mapMusicIntro';
+import { mapMusicForProfile } from '../christmas/mapMusicIntro';
+import { cancelMapSoundtrack, startMapSoundtrack } from '../christmas/mapMusic';
+import { armSantaRoomAudio, cancelArmedSantaRoomAudio } from '../christmas/santa/roomAudio';
 import '../styles/editorial-home.css';
 
 export function Gate() {
@@ -41,13 +43,16 @@ export function Gate() {
       return;
     }
     setError(null);
-    if (e.nativeEvent.isTrusted && destination?.screen === 'catalog' && mapMusicForProfile(profileIdForNickname(nickname))) startMapMusicIntro();
+    if (e.nativeEvent.isTrusted && destination?.screen === 'catalog' && mapMusicForProfile(profileIdForNickname(nickname))) startMapSoundtrack();
+    if(e.nativeEvent.isTrusted && destination?.screen==='game' && destination.game==='santa')
+      armSantaRoomAudio(profileIdForNickname(nickname));
     setEntering(true);
     // Состояние отправки не задерживает переход при уменьшенном движении.
     timer.current = window.setTimeout(() => {
       timer.current = null;
       try { signIn(nickname); } catch (err) {
-        stopMapMusicIntro(true);
+        cancelMapSoundtrack();
+        cancelArmedSantaRoomAudio(profileIdForNickname(nickname));
         setError(err instanceof Error ? err.message : 'Не удалось войти');
         setEntering(false);
       }

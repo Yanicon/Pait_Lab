@@ -12,7 +12,8 @@ const effects: Record<SoundCue, [number[], number, OscillatorType, number]> = {
 };
 const carol = [392,494,587,659,587,523,494,440,349,440,523,587,523,494,440,392,330,392,494,523,494,440,392,330,293,349,440,494,440,392,349,293];
 export function createChristmasAudio() {
-  let ctx: AudioContext | undefined, loop: ReturnType<typeof setInterval> | undefined, musicBus: GainNode | undefined;
+  let ctx: AudioContext | undefined, loop: ReturnType<typeof setInterval> | undefined;
+  let musicBus: GainNode | undefined, effectsBus: GainNode | undefined;
   let index = 0, music = false, sfx = true, suspended = false;
   let resuming: Promise<void> | undefined;
   let pending: { cue: SoundCue; until: number } | undefined;
@@ -39,47 +40,68 @@ export function createChristmasAudio() {
     };
     pulse(); loop = setInterval(pulse, 410);
   }
+  function stopEffects() { effectsBus?.disconnect(); effectsBus=undefined; }
   function playCue(cue:SoundCue) {
     if (!ctx || !sfx || document.hidden || suspended) return;
     const data = effects[cue]; if (!data) return;
     const [notes,duration,type,volume] = data;
-    notes.forEach((f,i)=>tone(f,ctx!.currentTime + i*duration/notes.length, Math.max(.058,duration/notes.length+.07), volume, type));
+    if (!effectsBus) {
+      effectsBus=ctx.createGain();
+      effectsBus.connect(ctx.destination);
+    }
+    notes.forEach((f,i)=>tone(f,ctx!.currentTime + i*duration/notes.length, Math.max(.058,duration/notes.length+.07), volume, type, effectsBus));
   }
-  function resume() {
+  function resume(inGesture=false) {
     const active=ctx;
-    if (!active || resuming) return;
-    const p=active.resume();
+    if (!active||active.state==='closed'||(!inGesture&&resuming)) return;
+    let p: Promise<void>;
+    // A speculative resume (visibility, settings, or touch pointerdown)
+    // can stay pending. It must not swallow a later trusted click/tap.
+    try { p=active.resume(); } catch { return; }
     resuming=p;
     void p.then(() => {
-      if(ctx!==active) return;
+      if(ctx!==active||active.state!=='running') return;
       sync();
       const effect=pending;
       pending=undefined;
       if(effect && performance.now()<effect.until) playCue(effect.cue);
-    },()=>{pending=undefined;}).finally(() => {if(resuming===p) resuming=undefined;});
+    },()=>{}).finally(() => {if(resuming===p) resuming=undefined;});
   }
   return {
     gesture() {
       if ((!sfx && !music) || suspended || document.hidden) return;
-      if (!ctx) { try { ctx = new AudioContext(); } catch { return; } }
-      if (ctx.state === 'suspended') resume();
+      if (!ctx || ctx.state==='closed') {
+        const Audio=window.AudioContext||(window as Window&{webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+        if(!Audio)return;
+        try { ctx=new Audio(); } catch { return; }
+      }
+      // WebKit can also report "interrupted" after the tab or audio
+      // output has been suspended by the operating system.
+      if (ctx.state !== 'running') resume(true);
       else sync();
     },
     settings(newSound:boolean,newMusic:boolean,blocked:boolean) {
       sfx = newSound; music = newMusic; suspended = blocked; sync();
-      if (!sfx || blocked || document.hidden) pending=undefined;
+      if (!sfx || blocked || document.hidden) { pending=undefined; stopEffects(); }
       if (ctx && (blocked || document.hidden) && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
-      if (ctx && (sfx || music) && !blocked && !document.hidden && ctx.state === 'suspended') resume();
+      if (ctx && (sfx || music) && !blocked && !document.hidden && ctx.state !== 'running') resume();
     },
     play(cue:SoundCue) {
       if (!ctx || !sfx || document.hidden || suspended) return;
       if (ctx.state==='running') playCue(cue);
-      else if (resuming) pending={cue,until:performance.now()+400};
+      else if (resuming) pending={cue,until:performance.now()+700};
     },
     close() {
-      stopMusic(); pending=undefined; resuming=undefined;
+      stopMusic(); stopEffects(); pending=undefined; resuming=undefined;
       if (ctx) void ctx.close().catch(() => undefined);
       ctx = undefined;
     },
   };
+}
+
+/** Ignore scripted clicks and non-activating keyboard events. The callback
+ * stays inline on pointerup/click/keydown; a deferred effect is too late. */
+export function isGameAudioGesture(event:Event) {
+  return event.isTrusted && (!(event instanceof KeyboardEvent) ||
+    !event.repeat && !['Alt','Control','Meta','Shift','Escape'].includes(event.key));
 }

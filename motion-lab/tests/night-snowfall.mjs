@@ -8,6 +8,18 @@ const errors=[];
 try {
   const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:2});
   page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    const metrics=window.snowMetrics={frames:0,fills:0,maxFills:0};
+    const clear=CanvasRenderingContext2D.prototype.clearRect,fill=CanvasRenderingContext2D.prototype.fill;
+    CanvasRenderingContext2D.prototype.clearRect=function(...a){
+      if(this.canvas.classList.contains('town-snowfall')){metrics.frames++;metrics.fills=0;}
+      return clear.apply(this,a);
+    };
+    CanvasRenderingContext2D.prototype.fill=function(...a){
+      if(this.canvas.classList.contains('town-snowfall'))metrics.maxFills=Math.max(metrics.maxFills,++metrics.fills);
+      return fill.apply(this,a);
+    };
+  });
   await page.goto(base+'#/games');
   await page.locator('.gate-form input').fill('Snow check');
   await page.locator('.gate-form button[type=submit]').click();
@@ -29,6 +41,22 @@ try {
     const hit=town.getByRole('button',{name:'Дом Санты',exact:true});const rect=await hit.boundingBox();
     assert.ok(await hit.evaluate((e,{x,y})=>e.contains(document.elementFromPoint(x,y)),{x:rect.x+rect.width/2,y:rect.y+rect.height/2}));
   }
+  assert.equal(await page.evaluate(()=>snowMetrics.maxFills),6,'three inexpensive pairs of snow fill calls');
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const concealed=await sample(),framesHidden=await page.evaluate(()=>snowMetrics.frames);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await sample(),concealed);
+  assert.equal(await page.evaluate(()=>snowMetrics.frames),framesHidden,'hidden map does not draw frames');
+  await page.evaluate(()=>{
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForFunction(n=>snowMetrics.frames>n,framesHidden);
+  await page.waitForTimeout(140);
+  assert.notEqual((await sample()).checksum,concealed.checksum);
   await page.setViewportSize({width:1440,height:900});
   const pause=control('Приостановить анимацию города'),resume=control('Возобновить анимацию города');
   await pause.click();await resume.waitFor();await page.waitForTimeout(100);
@@ -42,5 +70,5 @@ try {
   await page.getByRole('link',{name:'К карте',exact:true}).click();await town.waitFor();
   assert.ok((await sample()).lit>=8);
   assert.deepEqual(errors,[]);
-  console.log('Snowfall: drifting at 7 viewports, stable pause, immediate system reduced motion, no intercepted clicks, back restores snow.');
+  console.log('Snowfall: drifting at 7 viewports, stable pause and hidden-tab guard, immediate system reduced motion, no intercepted clicks, back restores snow.');
 }finally{await browser.close();await new Promise(r=>host.httpServer.close(r));}

@@ -89,15 +89,15 @@ try{
         // Measure the airborne ball and assembled head on the two Cycles strips,
         // not at the former vector animation's higher trajectory.
         flight:region(toss,-.52,-1.23,.84,.48),
-        head:region(build,.48,-1.67,.66,.82),
+        head:region(build,.44,-1.72,.60,.39),
         path:signature,
         presents:region({x,y},-2,.35,1.2,.95),
       };
     }
-    return {start:sample(0),later:sample(.9),built:sample(6.45),gifts:sample(6.45,true)};
+    return {start:sample(0),later:sample(.9),middle:sample(6.45),built:sample(12.45),gifts:sample(12.45,true)};
   },{src:outputFiles[0].text,base});
   assert.ok(result.start.flight>15&&result.later.flight===0,'The snowball must cross the air and land');
-  assert.ok(result.start.head===0&&result.built.head>70,'The rolling snowball must become a snowman');
+  assert.ok(result.start.head===0&&result.middle.head===0&&result.built.head>44,'The head must appear only after its own rolling and placement stages');
   assert.ok(result.start.path!==result.later.path,'The animals must travel');
   assert.ok(result.gifts.presents>result.built.presents+75,'Gift stall must decorate the central tree');
   for(const [width,height] of sizes){
@@ -121,6 +121,8 @@ try{
       return problems;
     });
     assert.deepEqual(failures,[],width+'×'+height+' controls');
+    if(height>=300&&(width===1440||width===390||width===320||width===568||width===700))
+      assert.equal(await town.getAttribute('data-cocoa-layout'),'santa-forecourt',width+'×'+height+' cocoa counter on its grounded world plot');
   }
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});

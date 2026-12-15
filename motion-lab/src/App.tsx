@@ -14,6 +14,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ProgressProvider } from './progress/ProgressContext';
 import { ToastProvider } from './components/ui/Toast';
 import { Gate } from './studio/Gate';
+import { bindMapSoundtrack } from './christmas/mapMusic';
 import { lazy, Suspense } from 'react';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 
@@ -61,6 +62,7 @@ export default function App() {
     <AuthProvider>
       <ProgressProvider>
         <ToastProvider>
+          <audio ref={bindMapSoundtrack} hidden preload="none" data-town-music />
           <Root />
         </ToastProvider>
       </ProgressProvider>

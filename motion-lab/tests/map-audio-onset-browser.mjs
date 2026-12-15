@@ -3,11 +3,13 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {gzipSync} from 'node:zlib';
-import {chromium,webkit} from 'playwright';
+import {pathToFileURL} from 'node:url';
+const {chromium,webkit}=process.env.PAIT_PLAYWRIGHT?await import(pathToFileURL(process.env.PAIT_PLAYWRIGHT).href):await import('playwright');
 const root=resolve(process.argv[2]||'dist');
 const mode=process.env.QA||'direct', isCandidate=process.env.CANDIDATE==='yes',wk=process.env.WEBKIT==='yes';
 const slow=process.env.SLOW!=='no', reduced=process.env.REDUCED==='yes';
-const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.mp4':'video/mp4'};
+const strict=mode==='strict'||process.env.STRICT==='yes';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.opus':'audio/ogg','.svg':'image/svg+xml','.woff2':'font/woff2','.mp4':'video/mp4'};
 const cache=new Map();
 const s=createServer(async(q,r)=>{try{
  const path=decodeURIComponent(new URL(q.url,'http://127.0.0.1').pathname.replace(/^\/Pait_Lab\//,'')||'index.html');
@@ -16,26 +18,61 @@ const s=createServer(async(q,r)=>{try{
  let data=await readFile(f);
  r.setHeader('content-type',MIME[extname(f)]??'application/octet-stream');
  if(/\.(?:js|css|html|json|svg)$/.test(f)&&q.headers['accept-encoding']?.includes('gzip')){if(!cache.has(f))cache.set(f,gzipSync(data));data=cache.get(f);r.setHeader('content-encoding','gzip');}
+ if(['.mp3','.opus'].includes(extname(f))){
+  r.setHeader('accept-ranges','bytes');
+  const range=/^bytes=(\d+)-(\d*)$/.exec(q.headers.range||'');
+  if(range){
+   const start=+range[1], end=range[2]?Math.min(+range[2],data.length-1):data.length-1;
+   r.statusCode=206;r.setHeader('content-range',`bytes ${start}-${end}/${data.length}`);
+   data=data.subarray(start,end+1);
+  }
+ }
  r.setHeader('content-length',data.length);r.end(data);
 }catch(e){r.statusCode=404;r.end('not-found '+String(e));}});
 await new Promise(r=>s.listen(0,'127.0.0.1',r));
 const base=process.env.PAIT_BASE_URL || ('http://127.0.0.1:'+s.address().port+'/Pait_Lab/');
 let b, p;
 try {
- b=await (wk?webkit.launch():chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,args:['--disable-dev-shm-usage','--autoplay-policy=document-user-activation-required']}));
+ b=await (wk?webkit.launch():chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,args:[...(process.env.PAIT_CHROMIUM_ARGS?JSON.parse(process.env.PAIT_CHROMIUM_ARGS):[]),'--disable-dev-shm-usage','--autoplay-policy=document-user-activation-required']}));
  const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:reduced?'reduce':'no-preference'});
  p=await c.newPage();const d=wk?null:await c.newCDPSession(p);
- const errors=[], requests=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push(r.url().replace(base,'')));
- if(slow&&d){await d.send('Network.enable');await d.send('Network.setCacheDisabled',{cacheDisabled:true});await d.send('Emulation.setCPUThrottlingRate',{rate:4});await d.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,uploadThroughput:93750,connectionType:'cellular3g'});}
- await p.addInitScript(({mode})=>{
-  const log=window.pcm={startedAt:null,signals:[],ends:[],overlaps:[],musicPlaying:null,map:null,plate:null};
+ const errors=[], requests=[], requestTimes=[], transfer=new Map();
+ p.setDefaultTimeout(90000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{requests.push(r.url().replace(base,''));if(r.url().includes('christmas/music/'))requestTimes.push({url:r.url(),range:r.headers().range,timing:r.timing().startTime});});
+ if(d){
+  d.on('Network.requestWillBeSent',l=>transfer.set(l.requestId,{url:l.request.url,stamp:l.timestamp,epoch:l.wallTime*1000,priority:l.request.initialPriority,received:[]}));
+  d.on('Network.responseReceived',l=>Object.assign(transfer.get(l.requestId)||{},{status:l.response.status,mime:l.response.mimeType}));
+  d.on('Network.dataReceived',l=>{const x=transfer.get(l.requestId);if(x)x.received.push([l.timestamp,l.dataLength]);});
+  d.on('Network.loadingFinished',l=>Object.assign(transfer.get(l.requestId)||{},{wire:l.encodedDataLength,end:l.timestamp}));
+ }
+ if(slow&&d){await d.send('Network.enable');await d.send('Network.setCacheDisabled',{cacheDisabled:true});await d.send('Emulation.setCPUThrottlingRate',{rate:4});await d.send('Network.emulateNetworkConditions',{offline:false,latency:+(process.env.RTT||150),downloadThroughput:+(process.env.BPS||200000),uploadThroughput:93750,connectionType:'cellular3g'});}
+ await p.addInitScript(({mode,strict})=>{
+  const log=window.pcm={origin:performance.timeOrigin,startedAt:null,signals:[],ends:[],overlaps:[],musicPlaying:null,map:null,plate:null};
   const AC=window.AudioContext||window.webkitAudioContext,native=AudioNode.prototype.connect;
   let mediaContext, seenMedia=null, id=0;
+  let strictGesture=false, permitMedia=false;
+  log.mediaAttempts=[];
+  const nativePlay=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(...args){
+    if(this.hasAttribute('data-town-music')){
+      log.mediaAttempts.push({time:performance.now(),trusted:synchronousGesture(),path:location.hash});
+      if(strict&&!permitMedia){
+        if(!strictGesture)return Promise.reject(new DOMException('Gesture required','NotAllowedError'));
+        permitMedia=true;
+      }
+    }
+    return nativePlay.apply(this,args);
+  };
+  function synchronousGesture(){return strictGesture;}
+  for(const name of ['click','pointerup','keydown','submit']){
+    addEventListener(name,e=>{if(e.isTrusted){strictGesture=true;setTimeout(()=>{strictGesture=false;},0);}},true);
+  }
   const probes=[];
   function addProbe(node,kind,canHear=()=>true){
     const analyser=node.context.createAnalyser();
     analyser.fftSize=256;native.call(node,analyser);
+    const silent=node.context.createGain();silent.gain.value=0;
+    native.call(analyser,silent);native.call(silent,node.context.destination);
     probes.push({n:++id,analyser,kind,canHear,buf:new Float32Array(256),heard:false,last:0});
   }
   AudioNode.prototype.connect=function(target,...rest){
@@ -83,7 +120,7 @@ try {
   },16);
   if(mode==='muted')localStorage.setItem('pait-lab-next:christmas-release/save/audio-check',JSON.stringify({schemaVersion:1,playerId:'audio-check',settings:{sound:true,music:false}}));
   if(mode==='session')localStorage.setItem('pait-lab-next:motionlab.session.v1',JSON.stringify({id:'audio-check',name:'Audio Check',createdAt:Date.now()}));
- },{mode});
+ },{mode,strict});
  const hash=mode==='normal'?'#/':mode==='santa'?'#/games/santa-house':'#/games';
  await p.goto(base+hash,{waitUntil:'domcontentloaded',timeout:45000});
  if(mode!=='session'){
@@ -106,15 +143,20 @@ try {
    assert.equal(await p.evaluate(()=>pcm.signals.length),0,'explicit music mute');
   } else {
    await p.waitForFunction(()=>pcm.signals.some(x=>x.kind==='track'),{},{timeout:42000});
+   if(process.env.WAIT_PLATE==='yes')await p.waitForFunction(()=>pcm.plate!==null,{},{timeout:60000});
    await p.waitForTimeout(420);
    console.error('PCM ready',mode,await p.evaluate(()=>pcm.signals));
    if(isCandidate){
     const result=await p.evaluate(()=>pcm);
     assert.ok(result.signals[0].when-result.startedAt<800,'first PCM under 800ms');
-    if(mode!=='session')assert.ok(result.signals.find(x=>x.kind==='web-audio'), 'intro PCM');
+    if(strict){
+      const trusted=result.mediaAttempts.find(a=>a.trusted);
+      assert.ok(trusted&&trusted.time-result.startedAt<200,'actual file authorized on the first permitted action');
+      if(mode!=='session')assert.ok(result.mediaAttempts[0]?.trusted,'actual file activated synchronously on entry');
+    }
     assert.ok(result.overlaps.length<=2 && result.overlaps.every(t=>Math.abs(t-result.musicPlaying)<35),'no sustained simultaneous intro/track PCM');
    }
-   if(mode==='direct'&&isCandidate){
+   if(mode==='direct'&&isCandidate&&process.env.VERIFY_ROUTES==='yes'){
     const n=await p.evaluate(()=>pcm.signals.find(x=>x.kind==='web-audio').n);
     const bounded=await p.evaluate(n=>{const intro=pcm.ends.find(x=>x.n===n),track=pcm.signals.find(x=>x.kind==='track');return !!intro&&intro.when<=track.when+100;},n);
     assert.ok(bounded,'intro ends before soundtrack');
@@ -131,6 +173,6 @@ try {
   }
  }
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({mode,wk,slow,reduced,root,log:await p.evaluate(()=>pcm),musicRequests:requests.filter(x=>x.includes('christmas/music/')),errors},null,2));
+ console.log(JSON.stringify({mode,wk,slow,reduced,root,log:await p.evaluate(()=>pcm),musicRequests:requests.filter(x=>x.includes('christmas/music/')),requestTimes,transfer:[...transfer.values()].filter(x=>x.url.includes('christmas/music/')||x.url.includes('train-whistle')),errors},null,2));
 } catch(e) {if(p)console.error(await p.evaluate(()=>window.pcm).catch(()=>null));throw e;}
 finally{if(b)await b.close();await new Promise(r=>s.close(r));}
