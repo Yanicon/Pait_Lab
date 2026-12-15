@@ -4,6 +4,7 @@ import { GameButton } from '../kit';
 import type { Destination } from './model';
 import { nightFrame, nightProject, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
+import { paintNightSnow } from './nightSnowfall';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
 import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
 import { sceneGeometry } from './easterArt';
@@ -26,7 +27,7 @@ export default function TownMap(props:Props){
 }
 
 function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
-  const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null);
+  const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
   const visitorBounds=useRef<VisitorBounds[]>([]);
   const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
   const [festivalReady,setFestivalReady]=useState(false);
@@ -57,39 +58,79 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   };
 
   useEffect(()=>{
-    const view=town.current, surface=canvas.current;
-    if(!view||!surface)return;
+    const view=town.current, surface=canvas.current, snow=snowCanvas.current;
+    if(!view||!surface||!snow)return;
     const c=surface.getContext('2d');
+    const snowContext=snow.getContext('2d');
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
     let f=nightFrame(view.clientWidth||1,view.clientHeight||1),drawn=0,cachedW=0,cachedH=0,stamp=0,lastPaint=-Infinity,raf=0,inside=true,closed=false;
-    let audio:AudioContext|undefined,lastLap=Math.floor((elapsed.current+35)/NIGHT_LAP);
+    let audio:AudioContext|undefined,whistle:GainNode|undefined,sample:AudioBuffer|undefined;
+    const loadWhistle=new AbortController();
+    async function preloadWhistle(ctx:AudioContext){
+      try{
+        const file=await fetch(nightAsset('train-whistle.mp3'),{signal:loadWhistle.signal,mode:'same-origin'});
+        if(file.ok&&!closed)sample=await ctx.decodeAudioData(await file.arrayBuffer());
+      }catch{/* Offline or missing codec: use the synthesized whistle below. */}
+    }
+    const lapNumber=()=>Math.floor((elapsed.current-5)/NIGHT_LAP);
+    let lastLap=lapNumber();
+    // Keep an initially reduced pose clear of the snow logo. Retain the same
+    // phase if motion is enabled later, rather than snapping six seconds back.
+    const trainOffset=inputRef.current.reducedMotion?6:0;
     const assets:NightSprites={};
-    const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;stamp=0;};
+    const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;stamp=0;lastPaint=-Infinity;};
     const held=()=>inputRef.current.paused||inputRef.current.reducedMotion;
     const queue=()=>{if(!raf&&c&&!closed&&inside&&!document.hidden)raf=requestAnimationFrame(tick);};
-    const pauseAudio=()=>{if(audio?.state==='running')void audio.suspend().catch(()=>{});};
-    const paint=()=>{if(c)paintNight(c,f,assets,elapsed.current,inputRef.current.stars,held(),inputRef.current.lowGraphics,inputRef.current.shops,inputRef.current.spots,inputRef.current.eggs,visitorBounds.current);};
-    function beep(){
+    const pauseAudio=()=>{
+      whistle?.disconnect();whistle=undefined;
+      if(audio?.state==='running')void audio.suspend().catch(()=>{});
+    };
+    const paint=()=>{
+      const {stars,lowGraphics,shops,spots,eggs,reducedMotion}=inputRef.current;
+      if(c)paintNight(c,f,assets,elapsed.current,stars,held(),lowGraphics,shops,spots,eggs,visitorBounds.current,trainOffset);
+      if(snowContext)paintNightSnow(snowContext,f.w,f.h,elapsed.current,lowGraphics,reducedMotion);
+    };
+    function toot(){
       if(!inputRef.current.sound||!audio||audio.state!=='running')return;
-      const bus=audio.createGain(),now=audio.currentTime;
-      bus.gain.setValueAtTime(.0001,now);bus.gain.exponentialRampToValueAtTime(.020,now+.071);bus.gain.exponentialRampToValueAtTime(.0001,now+.56);
+      const bus=whistle=audio.createGain(),now=audio.currentTime;
       bus.connect(audio.destination);
-      for(const [i,hz] of [392,494].entries()){
-        const o=audio.createOscillator();o.type='triangle';o.frequency.setValueAtTime(hz,now);o.frequency.exponentialRampToValueAtTime(hz*.977,now+.41);
-        o.connect(bus);o.start(now+.023*i);o.stop(now+.58);o.onended=()=>{o.disconnect();if(i===1)bus.disconnect();};
+      const finish=()=>{bus.disconnect();if(whistle===bus)whistle=undefined;};
+      if(sample){
+        const source=audio.createBufferSource();
+        source.buffer=sample;bus.gain.value=.65;source.connect(bus);
+        source.onended=()=>{source.disconnect();finish();};
+        source.start(now);return;
+      }
+      // Three pipes share a pressure envelope and bend down as the steam clears.
+      bus.gain.setValueAtTime(.0001,now);
+      bus.gain.exponentialRampToValueAtTime(.026,now+.071);
+      bus.gain.linearRampToValueAtTime(.023,now+.41);
+      bus.gain.exponentialRampToValueAtTime(.0001,now+.86);
+      for(const [i,hz] of [294,370,441].entries()){
+        const o=audio.createOscillator(),start=now+i*.018;
+        o.type='triangle';o.frequency.setValueAtTime(hz*.94,start);
+        o.frequency.exponentialRampToValueAtTime(hz,start+.075);
+        o.frequency.exponentialRampToValueAtTime(hz*.991,start+.39);
+        o.frequency.exponentialRampToValueAtTime(hz*.92,start+.77);
+        o.connect(bus);o.start(start);o.stop(start+.88);
+        o.onended=()=>{o.disconnect();if(i===2)finish();};
       }
     }
     function tick(time:number){
       raf=0;if(!inside||document.hidden||closed)return;
       const quiet=held(),dt=stamp?Math.min(.11,(time-stamp)/1000):0;
-      stamp=time;
+      stamp=quiet?0:time;
       if(!quiet)elapsed.current+=dt;
-      if(quiet||time-lastPaint>(inputRef.current.lowGraphics?52:32)){
-        paint();lastPaint=time;
+      // Keep fractional time: resetting a 32/52 ms gate at each paint dropped
+      // frames unevenly and limited a 60 Hz device to 30/15 Hz.
+      const interval=1000/(inputRef.current.lowGraphics?30:60);
+      if(quiet||time-lastPaint>=interval-.6){
+        paint();
+        lastPaint=quiet?-Infinity:time-lastPaint>=interval*2-.6?time:lastPaint+interval;
         if(++drawn%8===0)view!.dataset.cityFrames=String(drawn);
       }
-      const lap=Math.floor((elapsed.current+35)/NIGHT_LAP);
-      if(!quiet&&lap!==lastLap){lastLap=lap;beep();}
+      const lap=lapNumber();
+      if(!quiet&&lap!==lastLap){lastLap=lap;toot();}
       if(!quiet)queue();
     }
     const size=()=>{
@@ -100,37 +141,63 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       }
       if(!c)return;
       const low=inputRef.current.lowGraphics;
-      const ratio=Math.min(devicePixelRatio||1,low?1.12:1.55,Math.sqrt((low?500_000:1_300_000)/(w*h)));
+      const ratio=Math.min(devicePixelRatio||1,low?1.45:2,Math.sqrt((low?800_000:2_600_000)/(w*h)));
       const bw=Math.max(1,Math.round(w*ratio)),bh=Math.max(1,Math.round(h*ratio));
       if(surface.width!==bw||surface.height!==bh){
         surface.width=bw;surface.height=bh;c.setTransform(bw/w,0,0,bh/h,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
       }else c.setTransform(bw/w,0,0,bh/h,0,0);
+      if(snowContext){
+        const ratio=Math.min(1,Math.sqrt((low?340_000:870_000)/(w*h)));
+        const sw=Math.max(1,Math.round(w*ratio)),sh=Math.max(1,Math.round(h*ratio));
+        if(snow.width!==sw||snow.height!==sh){snow.width=sw;snow.height=sh;}
+        snowContext.setTransform(sw/w,0,0,sh/h,0,0);
+      }
       paint();queue();
     };
-    const resync=()=>{stop();if(held()||!inputRef.current.sound)pauseAudio();size();};
-    const onRed=()=>setPrefersReduced(preference.matches);
-    const visibility=()=>{if(document.hidden){stop();pauseAudio();}else queue();};
     const gesture=()=>{
-      if(!inputRef.current.sound||held()||document.hidden)return;
-      try{audio??=new AudioContext();if(audio.state==='suspended')void audio.resume().catch(()=>{});}catch{/* Audio is optional. */}
+      if(!inputRef.current.sound||held()||!inside||document.hidden)return;
+      try{
+        if(!audio){audio=new AudioContext();void preloadWhistle(audio);}
+        if(audio.state==='suspended')void audio.resume().catch(()=>{});
+      }catch{/* Audio is optional. */}
     };
+    const syncAudio=()=>{
+      if(held()||!inside||document.hidden||!inputRef.current.sound)pauseAudio();
+      else if(audio||navigator.userActivation?.hasBeenActive)gesture();
+    };
+    const resync=()=>{if(held())stop();syncAudio();size();};
+    const onRed=()=>setPrefersReduced(preference.matches);
+    const visibility=()=>{if(document.hidden)stop();else queue();syncAudio();};
     const obs=new ResizeObserver(size);obs.observe(view);
-    const vis=new IntersectionObserver(x=>{inside=!!x[0]?.isIntersecting;if(inside)queue();else{stop();pauseAudio();}});
+    const vis=new IntersectionObserver(x=>{inside=!!x[0]?.isIntersecting;if(inside)queue();else stop();syncAudio();});
     vis.observe(view);document.addEventListener('visibilitychange',visibility);preference.addEventListener('change',onRed);
     view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
     if(c){
       for(const key of ['train','festival','santa','reindeer','sleigh','elf','courier','hoofWide','hoofTall','stationWide','stationTall','snowWide','snowCompact'] as const){
         const art=new Image();assets[key]=art;
-        art.onload=()=>{if(!closed){if(key==='train')view.dataset.trainArt='blender';if(key==='festival')setFestivalReady(true);paint();queue();}};
+        if(key==='train')art.onerror=()=>{
+          art.onerror=null;
+          if(!closed)art.src=nightAsset('train-night.webp');
+        };
+        art.onload=()=>{
+          if(closed)return;
+          if(key==='train'){
+            view.dataset.trainArt='blender';
+            view.dataset.trainHeadings=art.naturalWidth===2560&&art.naturalHeight===1920?'64':'16';
+          }
+          if(key==='festival')setFestivalReady(true);
+          paint();queue();
+        };
         const tiles={hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
-        art.src=key==='train'?nightAsset('train-night.webp'):key==='festival'?nightAsset('festival-atlas.webp'):key in tiles?nightAsset(tiles[key as keyof typeof tiles]):artAsset(key);
+        art.src=key==='train'?nightAsset('train-night-64.webp'):key==='festival'?nightAsset('festival-atlas.webp'):key in tiles?nightAsset(tiles[key as keyof typeof tiles]):artAsset(key);
       }
     }
     refresh.current=resync;size();
     return ()=>{
       closed=true;stop();obs.disconnect();vis.disconnect();document.removeEventListener('visibilitychange',visibility);
       preference.removeEventListener('change',onRed);view.removeEventListener('pointerdown',gesture);view.removeEventListener('keydown',gesture);
-      for(const asset of Object.values(assets))asset.onload=null;
+      for(const asset of Object.values(assets))asset.onload=asset.onerror=null;
+      loadWhistle.abort();
       if(audio)void audio.close().catch(()=>{});
       refresh.current=()=>{};
     };
@@ -185,6 +252,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       }}
       style={{width:frame.plate.width*frame.s,height:frame.plate.height*frame.s,left:frame.left,top:frame.top}}/>
     <canvas ref={canvas} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
+    <canvas ref={snowCanvas} className="town-snowfall" aria-hidden="true"/>
     <nav className="town-destinations" aria-label="Места зимнего города">
       {destinationOrder.map((id,i)=>{
         const d=townLots[id],[label,cap]=names[id];

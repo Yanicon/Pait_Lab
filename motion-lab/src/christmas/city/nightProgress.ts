@@ -142,7 +142,7 @@ const sideStreets: readonly Lane[] = [
   {left:[14.917,1.797,-.198],right:[15.654,2.496,-.178]},
   {left:[.265,-12.074,-.174],right:[.987,-11.361,-.169]},
   {left:[-10.234,-7.542,-.201],right:[-9.549,-6.792,-.233]},
-  {left:[14.385,-.638,-.185],right:[15.016,.008,-.193]},
+  {left:[14.511,-.509,-.187],right:[15.016,.008,-.193]},
 ];
 const routes = new WeakMap<NightFrame,{bounds:readonly VisitorBounds[]; residents:Meeting[]; deer:Lane}>();
 const empty:readonly VisitorBounds[]=[];

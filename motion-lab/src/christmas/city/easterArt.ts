@@ -23,21 +23,32 @@ export function paintEggs(c:Pen,f:NightFrame,atlas:HTMLImageElement|undefined,eg
 
 export function paintHoofLogo(c:Pen,f:NightFrame,relief:HTMLImageElement|undefined,time:number,still:boolean,
   deer:(x:number,y:number,face:1|-1,step:number)=>void){
-  const {box,radius,points}=sceneGeometry(f).hoof;
-  const tick=(time+7.25)%29, progress=still?1:clamp(tick/10.25);
+  const {box,radius,points,reveal}=sceneGeometry(f).hoof;
+  // The resident keeps walking, but already compacted snow never dissolves
+  // with the animation loop. A lighter first impression remains visible.
+  const walkTime=10.25, tick=(time+1.4)%29;
+  const progress=still?1:clamp(tick/walkTime);
   const pd=progress*(points.length-1),index=Math.floor(pd);
-  const opacity=still?1:1-smooth((tick-24)/3);
+  const sweep=still?1:clamp((time+1.4)/walkTime);
   const r=radius*f.s;
-  if(opacity>0&&ready(relief)){
-    c.save();c.beginPath();
-    for(let i=0;i<=index;i++){
-      const [x,y,m]=points[i];if(!m)continue;
-      const xx=f.left+x*f.s,yy=f.top+y*f.s;
-      c.moveTo(xx+r*1.55,yy);c.ellipse(xx,yy,r*1.55,r*1.18,0,0,Math.PI*2);
+  if(ready(relief)){
+    const draw=()=>c.drawImage(relief,f.left+box[0]*f.s,f.top+box[1]*f.s,(box[2]-box[0])*f.s,(box[3]-box[1])*f.s);
+    if(sweep===1)draw();
+    else {
+      const [tl,tr,br,bl]=reveal;
+      const mixt=(a:readonly [number,number],b:readonly [number,number])=>[a[0]+(b[0]-a[0])*sweep,a[1]+(b[1]-a[1])*sweep] as const;
+      const clip=(points:readonly (readonly [number,number])[],opacity:number)=>{
+        c.save();c.beginPath();
+        points.forEach(([x,y],i)=>{
+          const dx=f.left+x*f.s,dy=f.top+y*f.s;
+          if(i===0)c.moveTo(dx,dy);else c.lineTo(dx,dy);
+        });
+        c.closePath();c.clip();c.globalAlpha*=opacity;draw();c.restore();
+      };
+      const a=mixt(tl,tr),b=mixt(bl,br);
+      clip([tl,a,b,bl],1);
+      clip([a,tr,br,b],.62);
     }
-    c.clip();c.globalAlpha*=opacity;
-    c.drawImage(relief,f.left+box[0]*f.s,f.top+box[1]*f.s,(box[2]-box[0])*f.s,(box[3]-box[1])*f.s);
-    c.restore();
   }
   // Continue around the snowfield after the final impression instead of
   // disappearing and popping back in. The return curve clears the small fir.

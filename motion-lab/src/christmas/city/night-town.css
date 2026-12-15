@@ -12,6 +12,14 @@
 .winter-night::after {
   background: linear-gradient(180deg, #07102412, transparent 20% 79%, #08112529);
 }
+.winter-night .town-snowfall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
 .winter-night .town-pin {
   --pin-width: min(196px, 33vw);
 }

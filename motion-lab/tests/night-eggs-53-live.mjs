@@ -100,14 +100,16 @@ try{
       c.clearRect(0,0,f.w,f.h);
       const feet=[];paintHoofLogo(c,f,relief,t,still,(x,y)=>feet.push([x,y]));
       const d=c.getImageData(0,0,f.w,f.h).data;
-      let marked=0;for(let i=3;i<d.length;i+=4) if(d[i]>88)marked++;
+      let marked=0;for(let i=3;i<d.length;i+=4) marked+=d[i];
       return {marked,feet};
     };
-    return [sample(22.1,false),sample(24.4,false),sample(5.5,false),sample(2,true),sample(8,true)];
+    return [sample(0,false),sample(4,false),sample(10.3,false),sample(27.5,false),sample(31.5,false),sample(2,true),sample(8,true)];
   },code);
   assert.ok(logo[0].marked>0&&logo[1].marked>logo[0].marked&&logo[2].marked>logo[1].marked,'Deer must leave more marks while walking: '+JSON.stringify(logo));
   assert.notDeepEqual(logo[0].feet,logo[1].feet);
-  assert.deepEqual(logo[3],logo[4]);
+  assert.equal(logo[2].marked,logo[3].marked,'The finished snow stamp may not fade out before the next lap');
+  assert.equal(logo[2].marked,logo[4].marked,'The next lap must leave the finished stamp intact');
+  assert.deepEqual(logo[5],logo[6]);
   await page.evaluate(async () => {
     const paths=['night-village-53-wide','night-village-53-tall','night-hoof-53-wide','night-hoof-53-tall','night-station-53-wide','night-station-53-tall','snow-play-wide','snow-play-compact'];
     await Promise.all(paths.map(async path=>{

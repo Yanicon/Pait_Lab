@@ -12,6 +12,13 @@ const TAU=Math.PI*2;
 const railSteps=rail.map(()=>0);
 for(let i=1;i<rail.length;i++)railSteps[i]=railSteps[i-1]+Math.hypot(rail[i][0]-rail[i-1][0],rail[i][1]-rail[i-1][1]);
 const last=rail.length-1, length=last>0?railSteps[last]+Math.hypot(rail[last][0]-rail[0][0],rail[last][1]-rail[0][1]):1;
+// Unit tangents at the actual Blender knots, including the wrap from 449 to 0.
+// Both segments sharing a knot must agree on position AND velocity.
+const tangent=rail.map((_,i)=>{
+  const a=rail[(i+last)%rail.length],b=rail[(i+1)%rail.length];
+  const x=b[0]-a[0],y=b[1]-a[1],q=Math.hypot(x,y)||1;
+  return [x/q,y/q] as const;
+});
 export function nightRail(distance:number){
   const n=rail.length;
   if(n<2)return {x:0,y:0,dx:1,dy:0};
@@ -19,8 +26,20 @@ export function nightRail(distance:number){
   let lower=0,upper=n;
   while(upper-lower>1){const mid=(lower+upper)>>1;if(railSteps[mid]<=d)lower=mid;else upper=mid;}
   const a=rail[lower],b=rail[upper%n],span=(upper===n?length:railSteps[upper])-railSteps[lower],t=(d-railSteps[lower])/span;
-  const tx=rail[(upper+1)%n][0]-rail[(lower+n-1)%n][0],ty=rail[(upper+1)%n][1]-rail[(lower+n-1)%n][1],q=Math.hypot(tx,ty);
-  return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,dx:tx/q,dy:ty/q};
+  // Cubic Hermite in travelled metres, not clocked by the sample index.
+  const u=tangent[lower],v=tangent[upper%n],smooth=t*t*(3-2*t);
+  const h0=t*(1-t)*(1-t)*span,h1=t*t*(t-1)*span;
+  const ds=6*t*(1-t)/span,du=(1-t)*(1-3*t),dv=t*(3*t-2);
+  const px=b[0]-a[0],py=b[1]-a[1];
+  const tx=ds*px+du*u[0]+dv*v[0],ty=ds*py+du*u[1]+dv*v[1],q=Math.hypot(tx,ty);
+  return {x:a[0]+smooth*px+h0*u[0]+h1*v[0],y:a[1]+smooth*py+h0*u[1]+h1*v[1],dx:tx/q,dy:ty/q};
+}
+// Orient the rigid body from its Blender axle pair. A tangent at the
+// midpoint alone can put both wheels outside a tight bend.
+export function nightCar(distance:number){
+  const rear=nightRail(distance-.58),front=nightRail(distance+.59);
+  const x=front.x-rear.x,y=front.y-rear.y,span=Math.hypot(x,y)||1,dx=x/span,dy=y/span;
+  return {x:(front.x+rear.x)/2-.005*dx,y:(front.y+rear.y)/2-.005*dy,dx,dy};
 }
 const wrapper=(frame:NightFrame,x:number,y:number,dx:number,dy:number)=>{
   return (along:number,side:number,z:number)=>nightProject(frame,x+dx*along-dy*side,y+dy*along+dx*side,z);
@@ -90,41 +109,78 @@ function boxes(c:CanvasRenderingContext2D,p:(u:number,v:number,z:number)=>XY,dx:
     }
   }
 }
-function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,still:boolean,low:boolean){
+const hiRes:TrainSpriteSpec={angles:64,cell:160,worldWidth:3.75,originZ:.45,variants:3};
+let blend:CanvasRenderingContext2D|null|undefined;
+function trainSprite(c:CanvasRenderingContext2D,image:HTMLImageElement,index:number,heading:number,x:number,y:number,size:number,spec:TrainSpriteSpec){
+  const {angles,cell,variants,angleOffset=0,clockwise=false}=spec;
+  const columns=image.naturalWidth/cell,variant=index===0?0:variants===2?1:index%2===0?2:1;
+  const theta=(clockwise?-heading:heading)+angleOffset;
+  const position=((theta/TAU*angles)%angles+angles)%angles;
+  const first=Math.floor(position),second=(first+1)%angles,mix=position-first;
+  const row=variant*Math.ceil(angles/columns);
+  const sy=(frame:number)=>(row+Math.floor(frame/columns))*cell;
+  // Premultiplied dissolve on one small transparent tile. Drawing two alpha
+  // layers directly onto the map exposes the rails through the train body.
+  if(blend===undefined){
+    const tile=c.canvas.ownerDocument.createElement('canvas');
+    tile.width=tile.height=cell;blend=tile.getContext('2d');
+  }
+  if(!blend){
+    const frame=mix<.5?first:second;
+    c.drawImage(image,frame%columns*cell,sy(frame),cell,cell,x-size/2,y-size/2,size,size);
+    return;
+  }
+  if(blend.canvas.width!==cell)blend.canvas.width=blend.canvas.height=cell;
+  blend.globalCompositeOperation='copy';blend.globalAlpha=1-mix;
+  blend.drawImage(image,first%columns*cell,sy(first),cell,cell,0,0,cell,cell);
+  blend.globalCompositeOperation='lighter';blend.globalAlpha=mix;
+  blend.drawImage(image,second%columns*cell,sy(second),cell,cell,0,0,cell,cell);
+  c.drawImage(blend.canvas,x-size/2,y-size/2,size,size);
+}
+function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,railTime:number,low:boolean){
   if(rail.length<2)return;
-  // An ordinary pause preserves the exact pose. A scene opened already
-  // reduced holds at a rail point away from the newly stamped snow.
-  const railTime=still && t===0 ? 6 : t;
   const phase=length*(initialPhase+railTime/NIGHT_LAP),unit=worldPixel(f),rows=[];
   for(let i=0;i<4;i++){
-    const p=nightRail(phase-i*1.91),places=wrapper(f,p.x,p.y,p.dx,p.dy);
+    const p=nightCar(phase-i*1.91),places=wrapper(f,p.x,p.y,p.dx,p.dy);
     const [u,v]=places(0,0,.013);
     glow(c,u,v,unit*1.02,unit*.38,'#101524',.48);
     rows.push({p,places,index:i});
   }
+  c.save();
+  c.strokeStyle='#49392f';c.lineWidth=Math.max(.6,unit*.082);
+  c.beginPath();
+  for(let i=1;i<rows.length;i++){
+    c.moveTo(...rows[i-1].places(-.78,0,.36));
+    c.lineTo(...rows[i].places(.78,0,.36));
+  }
+  c.stroke();c.restore();
   const engine=rows[0].places;
-  const from=engine(.94,0,.85),tip=engine(3.43,0,.02);
+  const from=engine(1.01,0,.87),tip=engine(3.43,0,.02);
   const beam=c.createLinearGradient(...from,...tip);
   beam.addColorStop(0,'#ffe7bba3');beam.addColorStop(.64,'#ffd38252');beam.addColorStop(1,'#ffd38204');
   polygon(c,[engine(.94,-.081,.85),engine(3.45,-.58,.024),engine(3.45,.58,.024),engine(.94,.081,.85)],beam);
   glow(c,...tip,unit*1.1,unit*.52,'#ffb96a',.48);
   for(const {p,places,index} of rows.sort((a,b)=>(a.p.x-a.p.y)-(b.p.x-b.p.y))){
     if(artReady(a.train)){
-      const {angles,cell,worldWidth,originZ,variants,angleOffset=0,clockwise=false}=spriteSpec;
-      const theta=(clockwise?-1:1)*Math.atan2(p.dy,p.dx)+angleOffset;
-      const column=((Math.round(theta/TAU*angles)%angles)+angles)%angles;
-      const row=index===0?0:variants===2?1:index%2===0?2:1;
-      const [x,y]=places(0,0,originZ);
+      const spec=a.train.naturalWidth===2560&&a.train.naturalHeight===1920?hiRes:spriteSpec;
+      const [x,y]=places(0,0,spec.originZ);
       // A square orthographic Blender sprite is measured horizontally in camera world units.
-      const size=worldWidth*unit/Math.sqrt(2/3);
-      c.drawImage(a.train,column*cell,row*cell,cell,cell,x-size/2,y-size/2,size,size);
+      trainSprite(c,a.train,index,Math.atan2(p.dy,p.dx),x,y,spec.worldWidth*unit/Math.sqrt(2/3),spec);
     }else boxes(c,places,p.dx,p.dy,index);
   }
   glow(c,...from,unit*.43,unit*.38,'#ffdc9b',.86);
-  if(!still)for(let i=0;i<(low?3:6);i++){
-    const q=(t*.86+i*.172)%1,p=nightRail(phase-q*length/NIGHT_LAP+.54);
-    const [x,y]=nightProject(f,p.x+.23*q,p.y+.28*q,1.58+q*1.27);
-    glow(c,x,y,unit*(.12+q*.27),unit*(.10+q*.24),'#e1e9f4',.55*(1-q));
+  // Reconstruct each puff's actual stack position at emission. Once released
+  // the steam rises and drifts with the wind, instead of turning with the train.
+  const count=low?5:10,lifetime=1.5;
+  for(let i=0;i<count;i++){
+    const q=(railTime/lifetime+i/count)%1,age=lifetime*q,born=railTime-age;
+    const p=nightCar(phase-age*length/NIGHT_LAP);
+    const drift=.32*Math.sin(born*4.3)+.2*Math.sin(born*7.9);
+    const [x,y]=nightProject(f,p.x+.54*p.dx+(.49+drift)*q,p.y+.54*p.dy+.37*q,
+      1.53+q*(2.37+.16*Math.cos(born*5)-.59*q));
+    const r=unit*(.14+.52*q),opacity=Math.min(1,q*20)*(1-q)*(.60+.15*Math.sin(born*8.6));
+    glow(c,x,y,r,r*.89,'#ecf5ff',opacity);
+    if(!low)glow(c,x+r*.29,y-r*.24,r*.76,r*.65,'#ffffff',opacity*.56);
   }
 }
 const lamps=[[-8.58,-1.47,1.12],[-6.72,-2.14,1.12],[-5.55,3.55,1.12],[-3.52,-4.04,1.12],[3.75,-3.42,1.12],[6.37,-2.62,1.12],[5.15,4.52,1.12],[-2.1,7.98,1.12],[1.05,-6.8,1.12]] as const;
@@ -190,13 +246,13 @@ function flyby(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,s
     c.fillStyle='#ffebae';c.fillRect(sx-k*.018,sy-k*.078,k*.036,k*.13);
   }
 }
-export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market,spots:Spot[]=[],eggs:Eggs=initialEggs(),bounds?:readonly VisitorBounds[]){
+export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market,spots:Spot[]=[],eggs:Eggs=initialEggs(),bounds?:readonly VisitorBounds[],trainOffset=0){
   c.clearRect(0,0,f.w,f.h);
   const k=worldPixel(f),stage=nightStage(stars);
   paintFirLights(c,f,t,stage);
   // The southern arc of the railway is in front of the visitors.
   if(artReady(assets.festival))paintProgressVisitors(c,f,assets.festival,t,stage,bounds);
-  drawTrain(c,f,assets,t,still,low);
+  drawTrain(c,f,assets,t+trainOffset,low);
   for(const [i,v] of lamps.entries()){
     const [xx,yy]=nightProject(f,v[0],v[1],v[2]);
     glow(c,xx,yy,k*.32,k*.31,'#ffbe74',still?.22:.18+.12*(Math.sin(t*2.5+i*2.1)*.5+.5));
