@@ -30,7 +30,13 @@ try {
       await page.setViewportSize({width,height})
       await page.clock.runFor(60)
       await page.waitForFunction(h=>Math.abs(document.querySelector(".x-immersive").getBoundingClientRect().height-h)<1,height,{timeout:3500})
-      const out=await page.locator('.cg-root').evaluate(el=>{
+      // The shell can reach its new height before its nested dock and fonts
+      // settle. Measure the rendered frame rather than transient resize geometry.
+      await page.evaluate(async()=>{
+        await document.fonts.ready
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      })
+      const measure=()=>page.locator('.cg-root').evaluate(el=>{
         const out=[]
         const scene=el.getBoundingClientRect()
         const {backgroundColor,backgroundImage}=getComputedStyle(el)
@@ -42,11 +48,23 @@ try {
           const box=node.getBoundingClientRect()
           if(box.bottom>scene.bottom+1||box.right>scene.right+1||box.top<scene.top-1||box.left<scene.left-1)out.push([node.className||node.textContent,box.toJSON()])
         }
+        if(el.dataset.phase==='summary'){
+          const dock=el.querySelector('.cg-dock'),cta=dock.querySelector('.cg-footer button')
+          const card=dock.getBoundingClientRect(),button=cta.getBoundingClientRect()
+          if(dock.scrollHeight>dock.clientHeight+1||button.bottom>card.bottom+1)out.push(['clipped result action',button.toJSON(),card.toJSON()])
+        }
         if([...el.querySelectorAll('.cg-history .x-button')].some(b=>b.scrollWidth>b.clientWidth+1))out.push(['clipped history control'])
         if(document.documentElement.scrollWidth>innerWidth+1)out.push(['document horizontal scroll',document.documentElement.scrollWidth])
         if(scene.bottom>innerHeight+1)out.push(['game vertical overflow',scene.bottom])
         return out
       })
+      let out=await measure()
+      // Chromium can report the new viewport while one painted layout is still
+      // from its previous size. Persistent overflows still fail the assertion.
+      for(let attempt=0;out.length&&attempt<5;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,60))
+        out=await measure()
+      }
       assert.deepEqual(out,[],width+'×'+height)
     }
   }

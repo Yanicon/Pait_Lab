@@ -253,3 +253,27 @@
      that area in the compact HUD rather than clipping the hit targets. */
   .ai-tools { padding: 4px; }
 }
+
+.ai-quick-upgrades { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--sp-1); pointer-events:auto; }
+.ai-quick-upgrade { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:0 var(--sp-1); text-align:left; color:var(--ui-ink); padding:var(--sp-1) var(--sp-2); min-width:0; min-height:44px; cursor:pointer; font:inherit; }
+.ai-quick-upgrade:disabled { cursor:default; }
+.ai-quick-upgrade:enabled:hover { background:var(--ui-accent); }
+.ai-quick-upgrade:focus-visible { outline:2px solid var(--ui-focus); outline-offset:-2px; }
+.ai-quick-upgrade strong,.ai-quick-upgrade b { font-size:.75rem; white-space:nowrap; }
+.ai-quick-upgrade b { grid-column:3; grid-row:1 / 3; }
+.ai-quick-upgrade small { grid-column:2; font-size:.6875rem; line-height:1.15; }
+.ai-space-hint { display:flex; align-items:center; justify-content:center; gap:var(--sp-1); font-size:.8125rem; font-weight:600; }
+.ai-space-hint kbd { font:inherit; padding:2px 6px; border:1px solid var(--ui-line); border-radius:var(--ui-tag); }
+.ai-game .ai-touch-launch { display:none; }
+@media (any-pointer:coarse) {
+  .ai-game .ai-touch-launch { display:inline-flex; }
+  .ai-space-hint { display:none; }
+}
+@media (max-width:620px) {
+  .ai-quick-upgrade { grid-template-columns:auto minmax(0,1fr); min-height:48px; }
+  .ai-quick-upgrade b { grid-column:2; grid-row:3; }
+  .ai-quick-upgrade small { grid-column:1 / -1; }
+  .ai-quick-upgrade svg { width:13px; height:13px; }
+  .ai-quick-upgrade strong,.ai-quick-upgrade b { font-size:.6875rem; }
+}
+.ai-brief .ai-actions { margin-top:var(--sp-2); }

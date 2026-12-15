@@ -27,12 +27,15 @@ const UPGRADE: {id:UpgradeId;name:string;describe:string;format:(v:number)=>stri
   {id:'speed',name:'Скорость полёта',describe:'Определяет потолок ускорителей и снижает сопротивление воздуха.',format:v=>speedCap(v)+' м/с'},
   {id:'sliding',name:'Скольжение',describe:'Снижает сопротивление поверхности. Лёд скользит дальше мокрого снега.',format:v=>Math.round(slideEfficiency(v)*100)+'%'},
 ];
+const upgradeCopy={power:'Сильнее старт',speed:'Выше скорость',sliding:'Дольше на снегу'} as const;
+const upgradeShort={power:'Сила',speed:'Скорость',sliding:'Скольжение'} as const;
+const upgradeIcon={power:'M9 2 4 9h4l-1 5 5-7H8z',speed:'M2 5h9m-4-3 4 3-4 3M5 11h8',sliding:'M2 11c4 0 6 0 10-5m-8 1 4-4M2 14h12'} as const;
 const SKINS=['Правки','Гирлянда','Ледяное стекло','Клюква','Золотой компонент'];
 const RULES=[
   ['Поймайте угол и силу','Первое нажатие фиксирует угол, второе — силу. Попадание от 95% даёт Perfect Release. Плоский удар лучше цепляет наземные разгоны.'],
   ['Прыгайте точечно','Пробел или большая кнопка запускает прыжок на земле и в воздухе. Есть три заряда и пауза 0,7 с. Кофе и олени восстанавливают заряд.'],
   ['Читайте два эшелона','Тёплый стакан — кофе, мятный квадрат — Auto Layout, печать — разгон. Треугольный знак предупреждает о препятствии; новогодний подарок даёт щит.'],
-  ['Прокачивайтесь между попытками','За полный полёт платят монеты, даже если вы не долетели. В мастерской доступны сила удара, скорость полёта и скольжение.'],
+  ['Прокачивайтесь между попытками','За полный полёт платят монеты, даже если вы не долетели. Карточки вверху позволяют улучшить силу, скорость и скольжение.'],
 ];
 type State={phase:ScenePhase; resume:ScenePhase; age:number; time:number; acc:number; refresh:number; angle:number; strength:number; camera:number; viewY:number; run:Run|null; runId:string; endless:boolean; prevX:number;prevY:number; oldBiome:Biome|undefined; biomeAge:number; eventAt:number; eventKind:string; lastCoins:number; message:string };
 const newState=(endless=false):State=>({phase:'aim',resume:'aim',age:0,time:0,acc:0,refresh:0,angle:15,strength:0,camera:0,viewY:0,run:null,runId:'',endless,prevX:0,prevY:1.55,oldBiome:undefined,biomeAge:2,eventAt:-1,eventKind:'',lastCoins:0,message:'Выберите угол. Для первой трассы попробуйте пологий запуск.'});
@@ -73,7 +76,7 @@ export default function Airlines(props:ChristmasGameProps) {
   const preview=useRef(makeTrack(1));
   const live=useRef(props);live.current=props;
   const [,setStamp]=useState(0);
-  const [panel,setPanel]=useState<'shop'|'help'|'missions'|'hangar'|'result'|null>(null);
+  const [panel,setPanel]=useState<'shop'|'help'|'missions'|'hangar'|'result'|'brief'|null>('brief');
   const [page,setPage]=useState(0);
   const panelRef=useRef<typeof panel>(null);panelRef.current=panel;
   const [feedback,setFeedback]=useState('');
@@ -100,7 +103,8 @@ export default function Airlines(props:ChristmasGameProps) {
   useLayoutEffect(()=>{
     const dialog=pane.current;if(!dialog||!panel)return;
     if(!dialog.open)dialog.showModal();
-    panelTitle.current?.focus({preventScroll:true});
+    if(panel==='brief')dialog.querySelector<HTMLButtonElement>('[data-flight-start]')?.focus({preventScroll:true});
+    else panelTitle.current?.focus({preventScroll:true});
   },[panel]);
   const showPause=state.current.phase==='pause'&&panel===null;
   useLayoutEffect(()=>{
@@ -265,6 +269,7 @@ export default function Airlines(props:ChristmasGameProps) {
   const version=Math.max(1,(p.counters.airlines_launches??0)+(s.phase==='aim'||s.phase==='power'?1:0));
   const measure=s.phase==='aim'?(angleAt(s.age)-15)/45:s.phase==='power'?strengthAt(s.age):0;
   const keyName=s.phase==='aim'?'Зафиксировать угол':s.phase==='power'?'Зафиксировать силу и ударить':s.phase==='pause'?'Продолжить полёт':s.phase==='finished'?'Ещё раз':'Прыжок';
+  const preflight=s.phase==='aim'||s.phase==='power';
   const actionsBlocked=s.phase==='launch'||props.paused||Boolean(panel);
   const group=Math.min(4,[0,2,4,6,9].filter(i=>stars[i]?.stars).length);
   const between=['aim','finished'].includes(s.phase);
@@ -277,12 +282,12 @@ export default function Airlines(props:ChristmasGameProps) {
   ]:[];
   const resultPages=2+hitStars.length;
   const count=panel==='shop'?UPGRADE.length:panel==='help'?RULES.length:panel==='missions'?MISSIONS.length:panel==='hangar'?3+BIOMES.length:resultPages;
-  const menuName={shop:'Мастерская',help:'Как играть',missions:'Маршрут полёта',hangar:'Ангар',result:ended?.run.release?'Макет в релизе':'Полёт завершён'};
+  const menuName={brief:'Перед вылетом',shop:'Мастерская',help:'Как играть',missions:'Маршрут полёта',hangar:'Ангар',result:ended?.run.release?'Макет в релизе':'Полёт завершён'};
   const compact=s.phase==='airborne'||s.phase==='bounce'||s.phase==='slide';
   const togglePanel=(id:typeof panel,start=0)=>{opener.current=id;props.sound('select');openPanel(panel===id?null:id,start);};
   return <section className="ai-game" data-phase={s.phase} data-mode={s.endless?'endless':'campaign'} data-panel={panel??'none'}>
     <div ref={scene} inert={showPause} tabIndex={0} role="group" aria-keyshortcuts="Space Escape"
-      aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" onClick={e=>{if(e.target===canvas.current)action();}} className="ai-stage" data-projection={AIRLINES_VIEW}>
+      aria-label="Игровое поле Figma Airlines. Пробел для действия, Escape для паузы" className="ai-stage" data-projection={AIRLINES_VIEW}>
       <canvas className="ai-canvas" aria-hidden="true" ref={canvas}/>
       <canvas className="ai-volume" aria-hidden="true" ref={volumeCanvas}/>
     </div>
@@ -296,6 +301,18 @@ export default function Airlines(props:ChristmasGameProps) {
         <GameButton className="ai-help" aria-label="Как играть" data-flight-opener="help" onClick={()=>togglePanel('help')} iconOnly icon={<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="10" cy="10" r="8"/><path d="M7.5 7.7a2.5 2.5 0 1 1 4.1 1.8c-1 .9-1.6 1-1.6 2.1M10 14v.1"/></svg>} />
       </nav>
     </header>
+    {between&&<div className="ai-quick-upgrades" role="group" aria-label="Быстрые улучшения">
+      {UPGRADE.map(u=>{
+        const level=upgrades[u.id],cost=PRICES[level+1]??0,max=level>=10;
+        return <button type="button" className="ai-quick-upgrade play-surface" key={u.id} disabled={props.paused||max||p.coins<cost}
+          aria-label={u.name+' · уровень '+level+(max?' · максимум':' · '+n(cost)+' монет')}
+          onClick={()=>{if(props.buy(u.id)){props.sound('purchase');setFeedback(u.name+': уровень '+(level+1));scene.current?.focus({preventScroll:true});}}}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={upgradeIcon[u.id]}/></svg>
+          <strong>{upgradeShort[u.id]}</strong><small>{upgradeCopy[u.id]}</small><b>{max?'Макс.':n(cost)+' ◈'}</b>
+        </button>;
+      })}
+      <span className="visually-hidden" role="status">{feedback}</span>
+    </div>}
     <div className="ai-hud play-surface" aria-label="Показатели полёта">
       <div><span>Дальность</span><strong>{n(r?.x??0)} м</strong></div>
       <div><span>Скорость</span><strong>{n((r?.vx??0)*3.6)} км/ч</strong></div>
@@ -322,17 +339,25 @@ export default function Airlines(props:ChristmasGameProps) {
       </div>
       <div className="ai-actions">
         {s.phase==='finished'&&ended&&<GameButton onClick={()=>openPanel('result')}>Итог</GameButton>}
-        <GameButton primary disabled={actionsBlocked} onClick={action}>{keyName}</GameButton>
+        {preflight&&<span className="ai-space-hint"><kbd>Пробел</kbd><span>{keyName}</span></span>}
+        <GameButton className={preflight?'ai-touch-launch':undefined} primary disabled={actionsBlocked} onClick={action}>{keyName}</GameButton>
         <GameButton aria-label="Пауза" onClick={toggle} disabled={s.phase==='finished'||props.paused}
           icon={<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg>}>Esc</GameButton>
       </div>
     </footer>}
-    {panel&&<dialog ref={pane} className="ai-overlay" aria-label={panel==='shop'?'Мастерская улучшений':menuName[panel]} onCancel={e=>{e.preventDefault();openPanel(null);}}>
+    {panel&&<dialog ref={pane} className="ai-overlay" aria-label={panel==='shop'?'Мастерская улучшений':menuName[panel]} onCancel={e=>{e.preventDefault();if(panel==='brief')window.location.assign(GAMES_URL);else openPanel(null);}}>
       <div className="ai-sheet play-surface">
         <header><div><p className="ai-eyebrow">{panel==='result'&&ended?.newRecord?'Новый рекорд':'Figma Airlines'}</p><h2 ref={panelTitle} tabIndex={-1}>{menuName[panel]}</h2></div>
-          <GameButton subtle iconOnly aria-label={panel==='shop'?'Закрыть мастерскую':'Закрыть '+menuName[panel].toLowerCase()} onClick={()=>openPanel(null)}
-            icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>} /></header>
+          {panel!=='brief'&&<GameButton subtle iconOnly aria-label={panel==='shop'?'Закрыть мастерскую':'Закрыть '+menuName[panel].toLowerCase()} onClick={()=>openPanel(null)}
+            icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>} />}</header>
         <div className="ai-sheet-body" key={panel+'-'+page}>
+          {panel==='brief'&&<article className="ai-brief ai-copy">
+            <p><strong>Доставь макет в релиз на 5 000 м.</strong></p>
+            <p>Первое нажатие пробела фиксирует угол, второе — силу удара и запуск. На телефоне нажимай кнопку внизу.</p>
+            <p>В полёте пробел запускает прыжок. Кофе и олени восстанавливают заряды.</p>
+            <p>Между попытками трать монеты на улучшения.</p>
+            <div className="ai-actions"><GameButton primary data-flight-start onClick={()=>openPanel(null)}>К запуску</GameButton><Button size="lg" variant="secondary" className="x-button" href={GAMES_URL} label="На карту" /></div>
+          </article>}
           {panel==='shop'&&(()=>{const u=UPGRADE[page]??UPGRADE[0],lvl=upgrades[u.id],price=PRICES[lvl+1]??0,max=lvl>=10;
             return <article className="ai-upgrade"><div className="ai-product"><ArtPreview label={u.name} part={u.id} rank={lvl}/></div>
               <div><p className="ai-eyebrow">УРОВЕНЬ {lvl} / 10 · БАЛАНС {n(p.coins)}</p><h3>{u.name}</h3>
@@ -363,9 +388,9 @@ export default function Airlines(props:ChristmasGameProps) {
             <div className="ai-actions"><GameButton primary onClick={()=>reset(s.endless)}>Ещё попытка</GameButton><GameButton onClick={()=>openPanel('shop')}>Прокачать</GameButton><Button size="lg" variant="secondary" className="x-button" href={GAMES_URL} label="На карту" /></div>
           </article>}
         </div>
-        <nav className="ai-pager" aria-label="Страницы лётного меню"><GameButton aria-label="Предыдущая страница" disabled={page<=0} onClick={()=>setPage(v=>Math.max(0,v-1))}>←</GameButton>
+        {panel!=='brief'&&<nav className="ai-pager" aria-label="Страницы лётного меню"><GameButton aria-label="Предыдущая страница" disabled={page<=0} onClick={()=>setPage(v=>Math.max(0,v-1))}>←</GameButton>
           <span aria-live="polite">{String(page+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>
-          <GameButton aria-label="Следующая страница" disabled={page>=count-1} onClick={()=>setPage(v=>Math.min(count-1,v+1))}>→</GameButton></nav>
+          <GameButton aria-label="Следующая страница" disabled={page>=count-1} onClick={()=>setPage(v=>Math.min(count-1,v+1))}>→</GameButton></nav>}
       </div>
     </dialog>}
   </section>;

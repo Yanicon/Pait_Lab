@@ -1,0 +1,35 @@
+.play-dock .game-quick-rules {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-3);
+  border-radius: var(--ui-control);
+  background: var(--ui-well);
+}
+.game-quick-rules dt { color: var(--ui-muted); font-weight: 600; }
+.game-quick-rules dd { margin: 0; min-width: 0; }
+.game-quick-rules kbd { font: inherit; font-weight: 650; }
+.game-quick-rules b { font-weight: 650; }
+.play-dock .game-rule-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-3);
+  row-gap: var(--sp-1);
+  align-items: baseline;
+}
+.game-rule-note .game-rule-record { margin-inline-start: auto; }
+@media (max-width: 520px) {
+  .play-dock .game-quick-rules { padding: var(--sp-2); column-gap: var(--sp-2); }
+  .game-quick-rules dt { font-size: .8125rem; }
+  .play-dock .game-rule-note { font-size: .8125rem; }
+  .game-rule-note .game-rule-record { margin-inline-start: 0; }
+}
+@media (max-width: 365px) {
+  .play-dock:has(.game-quick-rules) { padding: var(--sp-3); gap: var(--sp-2); }
+  .play-dock .game-quick-rules { font-size: .875rem; line-height: 1.35; row-gap: var(--sp-1); }
+}
+@media (max-height: 415px) {
+  .play-dock .game-quick-rules { padding: var(--sp-2); row-gap: var(--sp-1); }
+}

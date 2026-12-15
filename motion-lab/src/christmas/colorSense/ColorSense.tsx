@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createChristmasAudio } from '../audio';
 import { answer, begin, colorAt, LIMITS, moveGrid, type Board, type ColorSenseResult, type Run } from './engine';
 import { GameButton } from '../kit';
+import { QuickRules } from '../QuickRules';
 import '../game-ui.css';
 import './colorSense.css';
 
@@ -11,6 +12,7 @@ export type ColorSenseProps = {
 };
 type Feedback = { index: number; correct: boolean; until: number };
 const now = () => performance.now();
+const PRACTICE_GOAL = 10;
 
 export default function ColorSense({ best, onFinish, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
   const [practice,setPractice] = useState(false);
@@ -107,7 +109,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
     if (sound) audio.current?.play(correct ? 'confirm' : 'error');
     if(!practiceRun.current)setTime(run.deadline - t); setTally(run.score);
     setStatus(practiceRun.current?(correct?'Верно':'Попробуй ещё'):(correct ? '+5 с · верно' : '−3 с · промах'));
-    if(practiceRun.current&&run.score>=10){finish(run);return;}
+    if(practiceRun.current&&run.score>=PRACTICE_GOAL){finish(run);return;}
     if (t >= run.deadline) { finish(run); return; }
     const f = { index, correct, until: t + (reducedMotion ? 100 : 180) };
     returnFocus.current = correct && !!controls.current?.contains(document.activeElement);
@@ -126,19 +128,18 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
   const maxLevel = LIMITS.maxGrid - 1;
   return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}>
     {!running ? <div className="x-csense-card play-dock play-surface">
-      <p className="play-kicker">{result ? (practice?'Без рейтинга':'Итоги игры') : 'Мастерская цвета'}</p>
+      <p className="play-kicker">{result ? (practice?'Без рейтинга':'Итоги игры') : 'Краткие правила'}</p>
       <h2 tabIndex={result ? -1 : undefined} ref={title} className="x-csense-title">{result ? (practice?'Тренировка завершена':'Время вышло') : 'Найди другой оттенок'}</h2>
       {result ? <>
         <dl className="x-csense-results play-stats"><div><dt>Верно</dt><dd data-test="sense-result-score">{result.score}</dd></div><div><dt>Сетка</dt><dd>{result.maxGrid}×{result.maxGrid}</dd></div><div><dt>Промахи</dt><dd>{result.wrong}</dd></div></dl>
         <p>Точность <strong>{result.score + result.wrong ? Math.round(100 * result.score / (result.score + result.wrong)) : 0}%</strong> · рекорд <strong>{recentBest}</strong></p>
       </> : <>
-        <p>Выбери плитку, которая отличается от остальных. С каждым верным ответом сетка растёт до 8 × 8, а оттенки становятся ближе.</p>
-        <dl className="x-csense-rules play-stats">
-          <div><dt>На старте</dt><dd>15 с</dd></div>
-          <div><dt>За успех</dt><dd>+5 с</dd></div>
-          <div><dt>За промах</dt><dd>−3 с</dd></div>
-        </dl>
-        <p className="play-footnote">Касание или стрелки и Enter · рекорд <b>{displayBest}</b></p>
+        <QuickRules rules={[
+          ['Цель', 'Найди плитку другого оттенка.'],
+          ['Как играть', <>Коснись плитки или выбери её стрелками и нажми <kbd>Enter</kbd>.</>],
+          ['Время', <>Старт: <b>{LIMITS.start / 1000} с</b>. Верно: <b>+{LIMITS.correct / 1000} с</b>. Промах: <b>−{LIMITS.wrong / 1000} с</b>.</>],
+        ]}/>
+        <p className="game-rule-note play-footnote"><span>Тренировка: {PRACTICE_GOAL} ответов с подсказкой, без рейтинга.</span><span className="game-rule-record">Рекорд: <b>{displayBest}</b></span></p>
       </>}
       <div className="cs-mode-actions play-actions">
         <GameButton primary className="x-csense-cta" disabled={hold} onClick={()=>start(false)}>{result&&!practice ? 'Играть ещё' : 'Начать игру'}</GameButton>
@@ -147,7 +148,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
     </div> : <>
       <header className="x-csense-hud play-surface">
         <dl className="x-csense-scores">
-          <div className="x-csense-timer" data-hot={!practice&&whole <= 5}><dt>{practice?'Цель':'Время'}</dt><dd>{practice?'10':<span role="timer" aria-label="Осталось секунд">{whole}<small> с</small></span>}</dd></div>
+          <div className="x-csense-timer" data-hot={!practice&&whole <= 5}><dt>{practice?'Цель':'Время'}</dt><dd>{practice?PRACTICE_GOAL:<span role="timer" aria-label="Осталось секунд">{whole}<small> с</small></span>}</dd></div>
           <div><dt>Уровень</dt><dd>{Math.min(maxLevel,board.size-1)}</dd></div>
           <div><dt>Верно</dt><dd>{tally}</dd></div>
           <div><dt>Рекорд</dt><dd>{recentBest}</dd></div>

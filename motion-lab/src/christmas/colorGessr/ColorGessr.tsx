@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { createChristmasAudio } from '../audio'
 import { hexToHsv, hsvToHex, judge, normalizeHex, palette, ROUND_COUNT, ROUND_MS, type ColorRound, type HSV } from './color'
 import { GameButton } from '../kit'
+import { QuickRules } from '../QuickRules'
 import '../game-ui.css'
 import './gessr.css'
 
@@ -77,6 +78,7 @@ export default function ColorGessr({best,onFinish,sound=true,paused=false}:Props
     locked.current=false;clock.current=ROUND_MS;setMS(ROUND_MS);setHex(null);setHSV(START_COLOR);setActivePanel('palette')
   }
   function start(training=false) {
+    if(isPaused)return
     practiceRun.current=training;setPractice(training)
     if(sound){soundboard.current ??=createChristmasAudio();soundboard.current.settings(sound,false,false);soundboard.current.gesture();play('confirm')}
     setRounds([]);setHistory(0);setTargets(palette());resetPicker();setPhase('pick')
@@ -138,18 +140,17 @@ export default function ColorGessr({best,onFinish,sound=true,paused=false}:Props
 
     <div className={'cg-dock play-dock play-surface'+(phase==='pick'?' cg-dock-pick':'')} aria-label="Пульт обсерватории">
       {phase==='ready'&&<>
-        <p className="play-kicker">Обсерватория</p>
+        <p className="play-kicker">Краткие правила</p>
         <h2>Поймай цвет на глаз</h2>
-        <p>Повтори образец с помощью палитры, ползунков или HEX-кода. Чем точнее совпадение, тем больше очков.</p>
-        <dl className="play-stats">
-          <div><dt>Раунды</dt><dd>{ROUND_COUNT}</dd></div>
-          <div><dt>На раунд</dt><dd>{ROUND_MS / 1000} с</dd></div>
-          <div><dt>Максимум</dt><dd>15 000</dd></div>
-        </dl>
-        <p className="cg-footer play-footnote">Рекорд <b>{fmt(best)} / 15 000</b></p>
+        <QuickRules rules={[
+          ['Цель', 'Повтори цвет образца как можно точнее.'],
+          ['Как играть', 'Палитра, ползунки или HEX. Затем нажми «Подтвердить».'],
+          ['Счёт', <><b>{ROUND_COUNT} раундов</b> по <b>{ROUND_MS / 1000} с</b>. Чем точнее цвет, тем больше очков. Максимум: <b>15 000</b>.</>],
+        ]}/>
+        <p className="cg-footer game-rule-note play-footnote"><span>Тренировка не влияет на рейтинг.</span><span className="game-rule-record">Рекорд: <b>{fmt(best)} / 15 000</b></span></p>
         <div className="play-actions">
-          <GameButton className="cg-primary" primary onClick={()=>start()}>Начать наблюдение</GameButton>
-          <GameButton className="cg-practice" onClick={()=>start(true)}>Тренировка без таймера</GameButton>
+          <GameButton className="cg-primary" primary disabled={isPaused} onClick={()=>start()}>Начать наблюдение</GameButton>
+          <GameButton className="cg-practice" disabled={isPaused} onClick={()=>start(true)}>Тренировка без таймера</GameButton>
         </div>
       </>}
       {phase==='pick'&&<>

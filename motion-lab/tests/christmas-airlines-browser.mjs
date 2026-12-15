@@ -46,6 +46,9 @@ try{
  const game=page.locator('.ai-game');
  await game.waitFor();
  assert.equal(page.url(),base+'#/games/figma-airlines');
+ assert.ok(await page.getByRole('dialog',{name:'Перед вылетом'}).isVisible());
+ await page.keyboard.press('Space');
+ assert.equal(await game.getAttribute('data-phase'),'aim','dismissing brief does not lock the angle');
  assert.equal(await page.locator('dialog[open]').count(),0);
  const field=page.locator('.ai-stage');
  await field.focus();
@@ -124,7 +127,7 @@ try{
    if (document.documentElement.scrollWidth>innerWidth+2||document.documentElement.scrollHeight>innerHeight+2||window.scrollY) return 'document scrolls';
    const gr=game.getBoundingClientRect();
    if(gr.height<120||gr.y<-2||gr.bottom>innerHeight+2)return 'arena outside viewport '+JSON.stringify(gr.toJSON());
-   for(const selector of ['.ai-head','.ai-hud','.ai-controls','.ai-sheet','.ai-sheet-body','.ai-pager']){
+   for(const selector of ['.ai-head','.ai-quick-upgrades','.ai-hud','.ai-controls','.ai-sheet','.ai-sheet-body','.ai-pager']){
      const element=document.querySelector(selector);
      if(!element)continue;
      const r=element.getBoundingClientRect();
@@ -136,6 +139,7 @@ try{
  for(const [w,h] of [[320,568],[390,844],[568,320],[1440,900]]){
    await page.setViewportSize({width:w,height:h});
    await page.waitForTimeout(100);
+   if(await page.getByRole('dialog',{name:'Перед вылетом'}).isVisible()){await fits('brief');await page.locator('[data-flight-start]').tap();}
    await fits('flight view at '+w+'×'+h);
    await page.getByRole('button',{name:'Открыть миссии',exact:true}).tap();
    await page.getByRole('button',{name:'Предыдущая страница',exact:true}).tap();
@@ -159,7 +163,7 @@ try{
    console.log('Airlines viewport '+w+'×'+h+' passed');
  }
  await page.setViewportSize({width:320,height:568});await page.waitForTimeout(48);
- await page.locator('.ai-stage .ai-canvas').tap({position:{x:140,y:175}});
+ await page.locator('.ai-touch-launch').tap();
  await runUntil(async()=>await game.getAttribute('data-phase')==='power',6,16);
  assert.deepEqual(issues,[]);
  console.log('Airlines browser: WebGL airframe, full-screen tap/keyboard flight, paused/hidden, 3-star result, persisted mission and paged overlays at 320×568, 390×844, 568×320 and 1440×900.');
