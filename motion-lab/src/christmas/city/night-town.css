@@ -2,6 +2,7 @@
 .winter-town.winter-night {
   background: linear-gradient(168deg, #38446a, #344660 39%, #526988);
 }
+.winter-night .night-plate-preview,
 .winter-night .night-plate {
   position: absolute;
   z-index: 0;

@@ -25,7 +25,7 @@ export function TopicArtwork({ type }: { type: string }) {
   );
 }
 
-export function CourseArt() {
+export function CourseArt({ stillOnly = false }: { stillOnly?: boolean }) {
   const panel = useRef<HTMLElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const [reduce, setReduce] = useState(
@@ -37,7 +37,7 @@ export function CourseArt() {
   const [manualPause, setManualPause] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  const enabled = loaded && !reduce && !failed;
+  const enabled = loaded && !reduce && !stillOnly && !failed;
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,8 +56,8 @@ export function CourseArt() {
     };
   }, []);
   useEffect(() => {
-    if (visible && !reduce) setLoaded(true);
-  }, [visible, reduce]);
+    if (visible && !reduce && !stillOnly) setLoaded(true);
+  }, [visible, reduce, stillOnly]);
   useEffect(() => {
     if (!enabled) {
       setPlaying(false);
@@ -82,8 +82,8 @@ export function CourseArt() {
   };
 
   return (
-    <figure ref={panel} className="motion-cover" data-motion-cover={reduce ? 'still' : playing ? 'playing' : 'idle'}
-      aria-label="Объёмные кнопки «Анимация» движутся по кругу сверху вниз в свете прожекторов">
+    <figure ref={panel} className="motion-cover" data-motion-cover={reduce || stillOnly ? 'still' : playing ? 'playing' : 'idle'}
+      aria-label={stillOnly || reduce ? "Объёмные кнопки «Анимация» в свете прожекторов" : "Объёмные кнопки «Анимация» движутся по кругу сверху вниз в свете прожекторов"}>
       <img className="motion-cover-poster" src={cover('webp')} alt="" width={720} height={416} fetchPriority="high"/>
       {enabled && (
         <video ref={player} className="motion-cover-film" loop muted playsInline preload="metadata"

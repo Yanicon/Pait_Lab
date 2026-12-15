@@ -14,6 +14,8 @@ const carol = [392,494,587,659,587,523,494,440,349,440,523,587,523,494,440,392,3
 export function createChristmasAudio() {
   let ctx: AudioContext | undefined, loop: ReturnType<typeof setInterval> | undefined, musicBus: GainNode | undefined;
   let index = 0, music = false, sfx = true, suspended = false;
+  let resuming: Promise<void> | undefined;
+  let pending: { cue: SoundCue; until: number } | undefined;
   function tone(f: number, when: number, length: number, volume: number, type: OscillatorType, output?: AudioNode) {
     if (!ctx || ctx.state !== 'running') return;
     const oscillator = ctx.createOscillator(), gain = ctx.createGain();
@@ -37,23 +39,47 @@ export function createChristmasAudio() {
     };
     pulse(); loop = setInterval(pulse, 410);
   }
+  function playCue(cue:SoundCue) {
+    if (!ctx || !sfx || document.hidden || suspended) return;
+    const data = effects[cue]; if (!data) return;
+    const [notes,duration,type,volume] = data;
+    notes.forEach((f,i)=>tone(f,ctx!.currentTime + i*duration/notes.length, Math.max(.058,duration/notes.length+.07), volume, type));
+  }
+  function resume() {
+    const active=ctx;
+    if (!active || resuming) return;
+    const p=active.resume();
+    resuming=p;
+    void p.then(() => {
+      if(ctx!==active) return;
+      sync();
+      const effect=pending;
+      pending=undefined;
+      if(effect && performance.now()<effect.until) playCue(effect.cue);
+    },()=>{pending=undefined;}).finally(() => {if(resuming===p) resuming=undefined;});
+  }
   return {
     gesture() {
+      if ((!sfx && !music) || suspended || document.hidden) return;
       if (!ctx) { try { ctx = new AudioContext(); } catch { return; } }
-      if (ctx.state === 'suspended') void ctx.resume().then(sync, () => undefined);
+      if (ctx.state === 'suspended') resume();
       else sync();
     },
     settings(newSound:boolean,newMusic:boolean,blocked:boolean) {
       sfx = newSound; music = newMusic; suspended = blocked; sync();
+      if (!sfx || blocked || document.hidden) pending=undefined;
       if (ctx && (blocked || document.hidden) && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
-      if (ctx && !blocked && !document.hidden && ctx.state === 'suspended') void ctx.resume().then(sync, () => undefined);
+      if (ctx && (sfx || music) && !blocked && !document.hidden && ctx.state === 'suspended') resume();
     },
     play(cue:SoundCue) {
       if (!ctx || !sfx || document.hidden || suspended) return;
-      const data = effects[cue]; if (!data) return;
-      const [notes,duration,type,volume] = data;
-      notes.forEach((f,i)=>tone(f,ctx!.currentTime + i*duration/notes.length, Math.max(.058,duration/notes.length+.07), volume, type));
+      if (ctx.state==='running') playCue(cue);
+      else if (resuming) pending={cue,until:performance.now()+400};
     },
-    close() { stopMusic(); if (ctx) void ctx.close().catch(() => undefined); ctx = undefined; },
+    close() {
+      stopMusic(); pending=undefined; resuming=undefined;
+      if (ctx) void ctx.close().catch(() => undefined);
+      ctx = undefined;
+    },
   };
 }

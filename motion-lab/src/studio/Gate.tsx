@@ -14,11 +14,13 @@ import { validateNickname, authAdapter } from '../auth/adapters/localAuth';
 import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
 import { CourseArt, CourseFacts } from './CourseArt';
+import { parseGamesRoute, useAppHash } from '../games/winterRoutes';
 import '../styles/editorial-home.css';
 
 export function Gate() {
   const { signIn } = useAuth();
   const reduceMotion = useReducedMotion();
+  const gamesDestination = parseGamesRoute(useAppHash()) !== null;
   const [nickname, setNickname] = useState(() => authAdapter.lastNickname());
   const [error, setError] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
@@ -87,7 +89,7 @@ export function Gate() {
               </Button>
             </form>
           </div>
-          <CourseArt />
+          <CourseArt stillOnly={gamesDestination} />
         </Card>
       </main>
       <footer className="shell-rail gate-footer">

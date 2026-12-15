@@ -5,7 +5,9 @@ import { type Eggs, type Spot, initialEggs } from './easterLayout';
 import { paintFestival, type Market } from './festivalLife';
 import type { SnowPlayAtlases } from './snowPlay';
 import { initialPhase, rail } from './nightSceneData';
+import { paintNightFlyby, type FlybyAssets } from './nightFlyby';
 import { type NightFrame, type XY, nightProject, worldPixel } from './nightProjection';
+import { eraseTrainDepth, type TrainDepth } from './trainDepth';
 
 export const NIGHT_LAP=40;
 const TAU=Math.PI*2;
@@ -54,8 +56,9 @@ function glow(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,t
   const g=c.createRadialGradient(0,0,.03,0,0,1);g.addColorStop(0,tint);g.addColorStop(1,tint.slice(0,7)+'00');
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
 }
-export type NightSprites=SnowPlayAtlases & {
+export type NightSprites=SnowPlayAtlases & FlybyAssets & {
   train?:HTMLImageElement;
+  trainDepth?:TrainDepth;
   hoofWide?:HTMLImageElement;
   hoofTall?:HTMLImageElement;
   stationWide?:HTMLImageElement;
@@ -63,9 +66,6 @@ export type NightSprites=SnowPlayAtlases & {
   festival?:HTMLImageElement;
   elf?:HTMLImageElement;
   courier?:HTMLImageElement;
-  santa?:HTMLImageElement;
-  reindeer?:HTMLImageElement;
-  sleigh?:HTMLImageElement;
 };
 export type TrainSpriteSpec={angles:number;cell:number;worldWidth:number;originZ:number;variants:number;angleOffset?:number;clockwise?:boolean};
 let spriteSpec:TrainSpriteSpec={angles:16,cell:128,worldWidth:3.75,originZ:.45,variants:3};
@@ -111,7 +111,7 @@ function boxes(c:CanvasRenderingContext2D,p:(u:number,v:number,z:number)=>XY,dx:
 }
 const hiRes:TrainSpriteSpec={angles:64,cell:160,worldWidth:3.75,originZ:.45,variants:3};
 let blend:CanvasRenderingContext2D|null|undefined;
-function trainSprite(c:CanvasRenderingContext2D,image:HTMLImageElement,index:number,heading:number,x:number,y:number,size:number,spec:TrainSpriteSpec){
+function trainSprite(c:CanvasRenderingContext2D,image:HTMLImageElement,index:number,heading:number,x:number,y:number,size:number,spec:TrainSpriteSpec,f:NightFrame,world:{x:number;y:number},depth:TrainDepth|undefined){
   const {angles,cell,variants,angleOffset=0,clockwise=false}=spec;
   const columns=image.naturalWidth/cell,variant=index===0?0:variants===2?1:index%2===0?2:1;
   const theta=(clockwise?-heading:heading)+angleOffset;
@@ -135,6 +135,7 @@ function trainSprite(c:CanvasRenderingContext2D,image:HTMLImageElement,index:num
   blend.drawImage(image,first%columns*cell,sy(first),cell,cell,0,0,cell,cell);
   blend.globalCompositeOperation='lighter';blend.globalAlpha=mix;
   blend.drawImage(image,second%columns*cell,sy(second),cell,cell,0,0,cell,cell);
+  if(depth)eraseTrainDepth(blend,depth,f,x,y,size,cell,world.x,world.y,spec.originZ);
   c.drawImage(blend.canvas,x-size/2,y-size/2,size,size);
 }
 function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,railTime:number,low:boolean){
@@ -165,7 +166,7 @@ function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,railTi
       const spec=a.train.naturalWidth===2560&&a.train.naturalHeight===1920?hiRes:spriteSpec;
       const [x,y]=places(0,0,spec.originZ);
       // A square orthographic Blender sprite is measured horizontally in camera world units.
-      trainSprite(c,a.train,index,Math.atan2(p.dy,p.dx),x,y,spec.worldWidth*unit/Math.sqrt(2/3),spec);
+      trainSprite(c,a.train,index,Math.atan2(p.dy,p.dx),x,y,spec.worldWidth*unit/Math.sqrt(2/3),spec,f,p,a.trainDepth);
     }else boxes(c,places,p.dx,p.dy,index);
   }
   glow(c,...from,unit*.43,unit*.38,'#ffdc9b',.86);
@@ -226,26 +227,6 @@ function villagers(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:numb
     sprite(c,a[w.icon],0,0,px*w.height);c.restore();
   }
 }
-function flyby(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,stage:number){
-  const period=34,phase=t%period,shot=phase-10.5;
-  if(shot<0||shot>12)return;
-  const k=worldPixel(f), p=shot/10.7, path=(shift:number)=>nightProject(f,-26+p*51-shift,1.0+.12*(p*51-shift),6.3+Math.sin(p*Math.PI)*.74);
-  if(shot<10.7){
-    const base=path(3.4),lead=path(.1);
-    c.strokeStyle='#d5b292a8';c.lineWidth=Math.max(.56,k*.029);c.beginPath();c.moveTo(...base);c.lineTo(...lead);c.stroke();
-    sprite(c,a.sleigh,base[0],base[1]+k*.19,k*.64);
-    sprite(c,a.santa,base[0]-k*.08,base[1]-k*.08,k*.58);
-    for(let i=0;i<3;i++){const [x,y]=path(i*.83);sprite(c,a.reindeer,x,y+k*.09+Math.sin(t*4.8+i)*k*.049,k*.57);}
-  }
-  for(let j=0;j<2+Math.floor(stage/2);j++){
-    const age=shot-(4.8+j*.56);if(age<0||age>1.92)continue;
-    const u=Math.min(1,age/1.26),x=-26+(4.8+j*.56)/10.7*51-3.1+u*.48;
-    const [sx,sy]=nightProject(f,x,-.16+u*.57,6.8*(1-u*u));
-    glow(c,sx,sy,k*.16,k*.16,j%2?'#ff8b95':'#fbe18f',.68);
-    c.fillStyle=j%2?'#d85c71':'#db934b';c.fillRect(sx-k*.07,sy-k*.078,k*.14,k*.13);
-    c.fillStyle='#ffebae';c.fillRect(sx-k*.018,sy-k*.078,k*.036,k*.13);
-  }
-}
 export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market,spots:Spot[]=[],eggs:Eggs=initialEggs(),bounds?:readonly VisitorBounds[],trainOffset=0){
   c.clearRect(0,0,f.w,f.h);
   const k=worldPixel(f),stage=nightStage(stars);
@@ -265,8 +246,8 @@ export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightS
   if(artReady(assets.festival))paintFestival(c,f,assets.festival,t,shops,stage,still,relief,assets);
   const [wx,wy]=nightProject(f,-8.3,-1.9,.85);
   glow(c,wx,wy,k*.9,k*.71,'#ffc177',still?.14:.18+.08*Math.sin(t*3));
+  paintNightFlyby(c,f,assets,t,stage);
   if(!still){
-    flyby(c,f,assets,t,stage);
     for(let i=0;i<(low?24:48);i++){
       const x=((f.w*(i*.618033%1)+t*(6+i%4)+Math.sin(t*.91+i)*7)%f.w+f.w)%f.w;
       const y=(f.h*(i*.786061%1)+t*(11+i%6*2.2))%f.h;

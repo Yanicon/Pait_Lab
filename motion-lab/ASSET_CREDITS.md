@@ -99,3 +99,6 @@ python tools/christmas-art/validate.py public/christmas/art
 | Winter Wind | wipics · [OpenGameArt](https://opengameart.org/content/winter-wind) | CC0 1.0 |
 
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). Версии в `public/christmas/music/` перекодированы в MP3, громкость выровнена, добавлены короткие затухания при смене записи. Список автора, оригинала и лицензии доступен в меню карты; музыкальные файлы загружаются с сайта PAIT Lab после включения.
+
+## Упряжка Санты на карте
+`santa-flyby-team.webp` и `santa-flyby-gifts.webp` созданы для PAIT Lab в Blender 5.3.1 / Cycles из 3D-сцены города. Для пролёта использованы модели оленей, дубовые сани, шейдеры, HDRI и камера карты. Сцена пролёта, анимация упряжи и персонаж Санты собраны отдельно.

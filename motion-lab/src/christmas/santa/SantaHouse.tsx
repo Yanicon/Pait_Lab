@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { storage } from '../../storage';
 import { gameURL } from '../../games/winterRoutes';
@@ -31,9 +31,10 @@ function Icon({kind}: {kind:RoomIcon}) {
 
 interface SantaHouseProps {
   profile: string; motion: boolean; sound: boolean; paused: boolean;
+  gesture: RefObject<((event: Event) => void) | null>;
 }
 
-export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProps) {
+export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaHouseProps) {
   const [greeting, setGreeting] = useState<SantaGreeting>();
   const [shortcuts, setShortcuts] = useState<HTMLElement|null>(null);
   const [postcard, setPostcard] = useState(true);
@@ -49,6 +50,7 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
   const video = useRef<HTMLVideoElement>(null);
   const clock = useRef({elapsed:0, spoken:-1, videoTime:0, videoCycle:0});
   const generation = useRef(0);
+  const gestureGreeting = useRef(false);
   const moving = motion && !stopped;
 
   useLayoutEffect(() => {
@@ -139,6 +141,33 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
     return () => window.clearInterval(timer);
   }, [moving, paused, videoFailed, cueAt]);
 
+  useLayoutEffect(() => {
+    const onGesture = (event: Event) => {
+      const target=event.target;
+      if (!(target instanceof Element) || target.closest('a,button,input,textarea,select,dialog') ||
+        (event instanceof KeyboardEvent && !['Enter',' '].includes(event.key)) ||
+        !sound || muted || paused || stopped || access==='error' || speaking ||
+        (audio.current && !audio.current.paused)) return;
+      // If the automatic phrase has not played, speak on the first direct
+      // room gesture; media policies can require play() in that very event.
+      // Keep later gestures from restarting the greeting.
+      if (access==='allowed' || (!motion && gestureGreeting.current)) return;
+      gestureGreeting.current=true;
+      let offset=0;
+      const timer=clock.current;
+      const player=video.current;
+      if (motion && player && player.readyState>0) {
+        timer.spoken=Math.floor(timer.videoCycle/5);
+        const time=player.currentTime;
+        if (time>=CUE_FROM && time<CUE_UNTIL-1) offset=time-CUE_FROM;
+        else {timer.videoTime=CUE_FROM; player.currentTime=CUE_FROM;}
+      }
+      playVoice(false,offset);
+    };
+    gesture.current=onGesture;
+    return () => {if(gesture.current===onGesture) gesture.current=null;};
+  }, [access,gesture,motion,muted,paused,playVoice,sound,speaking,stopped]);
+
   const toggleVoice = () => {
     if (!sound) return;
     if (moving && access === 'allowed' && !muted) {
@@ -147,6 +176,7 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
       stopVoice();
       return;
     }
+    gestureGreeting.current=true;
     if (!moving && speaking) { stopVoice(); return; }
     setMuted(false);
     storage.setItem(soundKey, '0');

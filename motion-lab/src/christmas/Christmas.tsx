@@ -159,6 +159,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const audio=useRef<ReturnType<typeof createChristmasAudio>>(undefined);
   if(!audio.current)audio.current=createChristmasAudio();
   const musicElement=useRef<HTMLAudioElement>(null);
+  const santaAudioGesture=useRef<((event: Event) => void) | null>(null);
   const mapMusic=useRef<ReturnType<typeof createMapMusic>>(undefined);
   if(!mapMusic.current)mapMusic.current=createMapMusic(()=>musicElement.current);
   const game=route.screen==='game'?route.game:null;
@@ -181,9 +182,15 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();},[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
   useEffect(()=>{mapMusic.current?.setEnabled(musicWanted);},[musicWanted]);
-  const handleAudioGesture=()=>{
-    audio.current?.gesture();
+  const handleAudioGesture=({nativeEvent}: {nativeEvent: Event})=>{
+    if(!nativeEvent.isTrusted) return;
+    if(nativeEvent instanceof KeyboardEvent && (nativeEvent.repeat ||
+      ['Alt','Control','Meta','Shift','Escape'].includes(nativeEvent.key))) return;
+    if(progress.settings.sound && allowSound) audio.current?.gesture();
+    // Pointer down may not grant media playback on touch browsers.
+    if(nativeEvent.type==='pointerdown') return;
     mapMusic.current?.gesture(musicWanted);
+    if(game==='santa') santaAudioGesture.current?.(nativeEvent);
   };
   useLayoutEffect(()=>{
     setOverlay(null);
@@ -225,7 +232,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   },[play]);
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
-      onPointerDownCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
+      onPointerDownCapture={handleAudioGesture} onPointerUpCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
     <audio ref={musicElement} hidden preload="none" data-town-music
       onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
     <header className="x-imm-top">
@@ -242,7 +249,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
       <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
         {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused}/>}
+        {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused} gesture={santaAudioGesture}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}

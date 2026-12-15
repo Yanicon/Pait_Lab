@@ -5,6 +5,8 @@ import type { Destination } from './model';
 import { nightFrame, nightProject, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
 import { paintNightSnow } from './nightSnowfall';
+import { fetchTrainDepth, trainDepthKey } from './trainDepth';
+import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
 import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
 import { sceneGeometry } from './easterArt';
@@ -152,7 +154,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         if(snow.width!==sw||snow.height!==sh){snow.width=sw;snow.height=sh;}
         snowContext.setTransform(sw/w,0,0,sh/h,0,0);
       }
-      paint();queue();
+      syncArt();paint();queue();
     };
     const gesture=()=>{
       if(!inputRef.current.sound||held()||!inside||document.hidden)return;
@@ -171,38 +173,95 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const obs=new ResizeObserver(size);obs.observe(view);
     const vis=new IntersectionObserver(x=>{inside=!!x[0]?.isIntersecting;if(inside)queue();else stop();syncAudio();});
     vis.observe(view);document.addEventListener('visibilitychange',visibility);preference.addEventListener('change',onRed);
-    view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
-    if(c){
-      for(const key of ['train','festival','santa','reindeer','sleigh','elf','courier','hoofWide','hoofTall','stationWide','stationTall','snowWide','snowCompact'] as const){
-        const art=new Image();assets[key]=art;
-        if(key==='train')art.onerror=()=>{
-          art.onerror=null;
-          if(!closed)art.src=nightAsset('train-night.webp');
-        };
-        art.onload=()=>{
-          if(closed)return;
-          if(key==='train'){
-            view.dataset.trainArt='blender';
-            view.dataset.trainHeadings=art.naturalWidth===2560&&art.naturalHeight===1920?'64':'16';
-          }
-          if(key==='festival')setFestivalReady(true);
-          paint();queue();
-        };
-        const tiles={hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
-        art.src=key==='train'?nightAsset('train-night-64.webp'):key==='festival'?nightAsset('festival-atlas.webp'):key in tiles?nightAsset(tiles[key as keyof typeof tiles]):artAsset(key);
+    const unlockWhistle=(event:Event)=>{if(event.isTrusted)gesture();};
+    for(const type of ['pointerup','click','keydown'])
+      view.addEventListener(type,unlockWhistle,{passive:true,signal:loadWhistle.signal});
+    const tiles={flybyTeam:'santa-flyby-team.webp',flybyGifts:'santa-flyby-gifts.webp',
+      hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',
+      stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',
+      snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
+    type ImageKey=keyof typeof tiles|'train'|'festival'|'elf'|'courier';
+    const artByKey:Partial<Record<ImageKey,HTMLImageElement>>={};
+    let trainSettled=false;
+    const loadArt=(key:ImageKey)=>{
+      if(artByKey[key]||closed)return;
+      const art=new Image();artByKey[key]=art;assets[key]=art;
+      art.decoding='async';
+      if(key==='train')art.fetchPriority='high';
+      else if(key!=='festival')art.fetchPriority='low';
+      if(key==='train')art.onerror=()=>{
+        art.onerror=()=>{trainSettled=true;syncArt();};
+        if(!closed)art.src=nightAsset('train-night.webp');
+      };
+      art.onload=()=>{
+        if(closed)return;
+        if(key==='train'){
+          view.dataset.trainArt='blender';
+          view.dataset.trainHeadings=art.naturalWidth===2560&&art.naturalHeight===1920?'64':'16';
+          trainSettled=true;syncArt();
+        }
+        if(key==='festival')setFestivalReady(true);
+        if(held())paint();else queue();
+      };
+      art.src=key==='train'?nightAsset('train-night-64.webp'):key==='festival'?nightAsset('festival-atlas.webp'):
+        key==='elf'||key==='courier'?artAsset(key):nightAsset(tiles[key]);
+    };
+    let depthController:AbortController|undefined;
+    let depthTimer=0;
+    let depthWanted:ReturnType<typeof trainDepthKey>;
+    const syncArt=()=>{
+      if(!c||closed)return;
+      const plateElement=view.querySelector<HTMLImageElement>('.night-plate');
+      const plateName=plateElement?.complete&&plateElement.naturalWidth?plateElement.currentSrc.split('/').pop()??'':'';
+      const phone=f.plate.width===750;
+      const link=(navigator as Navigator&{connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;
+      const constrained=phone&&!!link&&(link.saveData||link.effectiveType==='slow-2g'||link.effectiveType==='2g'||
+        link.effectiveType==='3g'||!!link.downlink&&link.downlink<2);
+      if(plateName||!constrained)loadArt('train');
+      if(plateName&&trainSettled){
+        // No unused portrait/landscape set. Optional decoration waits until
+        // both the exact image and first real train are available.
+        loadArt('festival');loadArt('elf');loadArt('courier');
+        loadArt(phone?'hoofTall':'hoofWide');
+        loadArt(phone?'stationTall':'stationWide');
+        loadArt(festivalLayout(f).openLawns?'snowWide':'snowCompact');
+        if(!inputRef.current.reducedMotion){loadArt('flybyTeam');loadArt('flybyGifts');}
       }
-    }
+      const next=trainDepthKey(trainSettled?plateName:'');
+      if(next===depthWanted)return;
+      depthWanted=next;
+      if(depthTimer)clearTimeout(depthTimer);
+      depthController?.abort();depthController=undefined;
+      assets.trainDepth=undefined;
+      delete view.dataset.trainDepth;
+      if(!next)return;
+      // The Z data cannot hold back the plate or train. Canvas briefly draws
+      // the normal sprite on slow/offline clients while this extra loads.
+      depthTimer=window.setTimeout(async()=>{
+        depthTimer=0;
+        if(closed||depthWanted!==next)return;
+        const controller=depthController=new AbortController();
+        try{
+          const field=await fetchTrainDepth(next,nightAsset('train-depth-'+next+'.bin.gz'),controller.signal);
+          if(!closed&&!controller.signal.aborted&&field&&depthWanted===next){
+            assets.trainDepth=field;view.dataset.trainDepth=next;
+            if(held())paint();else queue();
+          }
+        }catch{/* Old browsers, missing optional data, and offline use unchanged sprites. */}
+      },150);
+    };
     refresh.current=resync;size();
     return ()=>{
       closed=true;stop();obs.disconnect();vis.disconnect();document.removeEventListener('visibilitychange',visibility);
-      preference.removeEventListener('change',onRed);view.removeEventListener('pointerdown',gesture);view.removeEventListener('keydown',gesture);
-      for(const asset of Object.values(assets))asset.onload=asset.onerror=null;
+      preference.removeEventListener('change',onRed);
+      for(const asset of Object.values(artByKey))asset.onload=asset.onerror=null;
+      if(depthTimer)clearTimeout(depthTimer);depthController?.abort();
       loadWhistle.abort();
       if(audio)void audio.close().catch(()=>{});
       refresh.current=()=>{};
     };
   },[]);
-  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops,eggs,spots]);
+  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops,eggs,spots,loaded]);
   useLayoutEffect(()=>{
     const root=town.current;if(!root||!festivalReady)return;
     const nodes=[...root.querySelectorAll('.town-pin,.town-progress-panel')];
@@ -239,18 +298,21 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   }
   const fair=festivalLayout(frame);
   const compact=frame.h<305;
+  const plateStyle={width:frame.plate.width*frame.s,height:frame.plate.height*frame.s,left:frame.left,top:frame.top};
   return <section ref={town} className="winter-town winter-night" aria-label="Новогодний город"
     data-city-renderer="blender-plate" data-city-plaza="baked" data-city-landscape="night-village"
     data-city-stage={stage} data-city-roads="4" data-city-stars={earned} data-train-carriages="3"
     data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
     data-city-visitors={details.extraPeople} data-city-gatherings={details.gatherings.join(' ')}>
-    <img key={plate} className="night-plate" alt="" aria-hidden="true" draggable={false} src={nightAsset(plate)}
+    {loaded!==plate&&nightPlatePreviews[plate]&&<img className="night-plate-preview" alt="" aria-hidden="true" draggable={false}
+      src={nightPlatePreviews[plate]} style={plateStyle}/>}
+    <img key={plate} className="night-plate" alt="" aria-hidden="true" draggable={false} fetchPriority="high" src={nightAsset(plate)}
       onLoad={()=>setLoaded(plate)} onError={()=>{
         // An unavailable festive image should never remove the playable map.
         if(plate!==frame.plate.file)setUnavailablePlates(previous=>[...previous,plate]);
         else onError();
       }}
-      style={{width:frame.plate.width*frame.s,height:frame.plate.height*frame.s,left:frame.left,top:frame.top}}/>
+      style={plateStyle}/>
     <canvas ref={canvas} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
     <canvas ref={snowCanvas} className="town-snowfall" aria-hidden="true"/>
     <nav className="town-destinations" aria-label="Места зимнего города">

@@ -115,7 +115,10 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     const inView=new IntersectionObserver(x=>{visible=Boolean(x[0]?.isIntersecting);if(visible)start();else{stop();closeSound();}}, {rootMargin:'2px'});inView.observe(view);
     document.addEventListener('visibilitychange',onVisibility);
     media.addEventListener('change',onRed);
-    view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
+    const whistleGestures = new AbortController();
+    const unlockWhistle=(event:Event)=>{if(event.isTrusted)gesture();};
+    for(const type of ['pointerup','click','keydown'])
+      view.addEventListener(type,unlockWhistle,{passive:true,signal:whistleGestures.signal});
     size();
     if(c){snow.onload=()=>{if(!done)paintTerrain();};snow.src=winterMaterial.snowDiffuse;}
     if(c&&ctx)for(const name of artNames){
@@ -126,7 +129,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
     return ()=>{
       done=true;stop();observed.disconnect();inView.disconnect();
       document.removeEventListener('visibilitychange',onVisibility);media.removeEventListener('change',onRed);
-      view.removeEventListener('pointerdown',gesture);view.removeEventListener('keydown',gesture);
+      whistleGestures.abort();
       snow.onload=null;for(const art of Object.values(assets))art.onload=null;
       if(audio)void audio.close().catch(()=>{});
     };
