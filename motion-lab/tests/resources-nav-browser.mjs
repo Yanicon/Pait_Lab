@@ -38,6 +38,19 @@ async function measure(page) {
   assert.equal(size.overflow, 0, JSON.stringify(size));
 }
 
+async function checkNavDecoration(nav, active) {
+  const links = await nav.locator('.studio-nav-link').evaluateAll(nodes => nodes.map(a => ({
+    label: a.textContent,
+    decoration: getComputedStyle(a).textDecorationLine,
+    background: getComputedStyle(a).backgroundColor,
+    isCurrent: a.hasAttribute('aria-current'),
+  })));
+  assert.equal(links.length, 2);
+  assert.ok(links.every(link => link.decoration === 'none'), JSON.stringify(links));
+  assert.equal(links.find(link => link.isCurrent)?.label, active);
+  assert.notEqual(links.find(link => link.isCurrent)?.background, 'rgba(0, 0, 0, 0)');
+}
+
 async function headingFocused(page, id) {
   await page.waitForFunction(id => document.activeElement?.id === id && scrollY <= 1, id);
 }
@@ -63,6 +76,7 @@ try {
     }
     await page.locator('.program').waitFor();
     assert.equal(await lessonNav.getAttribute('aria-current'), 'page');
+    await checkNavDecoration(nav, 'Уроки');
     assert.equal(await page.locator('footer').getByRole('link').count(), 0);
     assert.equal(await page.locator('.resources-view').count(), 0);
     await measure(page);
@@ -73,8 +87,11 @@ try {
     assert.match(await page.title(), /^Полезные ссылки/);
     assert.equal(await resourceNav.getAttribute('aria-current'), 'page');
     assert.equal(await lessonNav.getAttribute('aria-current'), null);
-    assert.equal(await lessonNav.evaluate(el => getComputedStyle(el).textDecorationLine), 'none');
-    assert.equal(await resourceNav.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+    await checkNavDecoration(nav, resourceLabel);
+    if (width === 1440) {
+      await lessonNav.hover();
+      await checkNavDecoration(nav, resourceLabel);
+    }
     assert.equal(await page.getByRole('dialog').count(), 0);
     const links = await page.locator('.resources-view .resource-link').evaluateAll(nodes => nodes.map(a => ({
       href: a.href, target: a.target, rel: a.rel, width: a.getBoundingClientRect().width, height: a.getBoundingClientRect().height,
@@ -125,6 +142,7 @@ try {
     await page.locator('.lesson-title').waitFor();
     assert.equal(await lessonNav.getAttribute('aria-current'), 'location');
     assert.equal(await resourceNav.getAttribute('aria-current'), null);
+    await checkNavDecoration(nav, 'Уроки');
     await measure(page);
 
     if (width <= 1024) {

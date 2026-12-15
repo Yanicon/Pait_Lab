@@ -28,8 +28,6 @@
 }
 .studio-nav a.studio-nav-link[aria-current] {
   background: var(--ui-well);
-  text-decoration: underline;
-  text-underline-offset: .26em;
 }
 @media (hover: hover) {
   .studio-nav a.studio-nav-link:hover { background: var(--ui-well); color: var(--ui-ink); }
