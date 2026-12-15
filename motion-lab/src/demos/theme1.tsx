@@ -280,9 +280,9 @@ export function DemoT1Combine() {
   return (
     <DemoCard>
       <DemoStage
-        caption="Мера и перебор свойств"
+        caption="Понятная и перегруженная анимация"
         tall
-        hint="В режиме «Перебор» путь длиннее, масштаб заметнее и появляется поворот. Ползунок задаёт одинаковую длительность входа и выхода."
+        hint="В режиме «Перегруженная» путь длиннее, масштаб заметнее и появляется поворот. Ползунок задаёт одинаковую длительность входа и выхода."
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
           <div
@@ -309,8 +309,8 @@ export function DemoT1Combine() {
         <Segmented
           ariaLabel="Режим демо"
           options={[
-            { value: 'balanced', label: 'Мера' },
-            { value: 'overdone', label: 'Перебор' },
+            { value: 'balanced', label: 'Понятная' },
+            { value: 'overdone', label: 'Перегруженная' },
           ]}
           value={mode}
           onChange={setMode}

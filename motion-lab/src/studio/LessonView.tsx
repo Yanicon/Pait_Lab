@@ -14,6 +14,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { lessonNeighbors, topicOf } from '../data/course';
 import { assignmentIntro, FINAL_ASSIGNMENT_NOTE } from '../data/lessons/defineLessons';
+import { LESSON_STORIES } from '../data/lessons/stories';
 import { useProgress } from '../progress/ProgressContext';
 import { lessonStatus } from '../progress/adapters/localProgress';
 import { Badge, Button, StatusBadge } from '../components/ui/Kit';
@@ -73,6 +74,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
   const status = lessonStatus(lesson, progress);
   const taskProgress = progress.tasks[lesson.id];
   const Demo = DEMO_REGISTRY[lesson.demoId];
+  const story = LESSON_STORIES[lesson.id];
 
   useEffect(() => { headingRef.current?.focus({ preventScroll: true }); }, [lesson.id]);
 
@@ -134,10 +136,42 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       {/* Демонстрация */}
       <motion.section variants={item} className="editorial-demonstration" aria-labelledby="demo-heading">
         <SectionHeading id="demo-heading" title="Демонстрация" />
-        {Demo ? <><DemoBoundary><Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}><Demo /></Suspense></DemoBoundary><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
+        {Demo ? <><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p><DemoBoundary><Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}><Demo /></Suspense></DemoBoundary></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
       </motion.section>
 
-      {/* Параметры движения */}
+      {/* Сначала смысл движения и сравнение, затем цифры и настройка. */}
+      <motion.section variants={item} className="editorial-explanation" aria-labelledby="explanation-heading">
+        <SectionHeading id="explanation-heading" title="Разбор движения" />
+        <Card className="explain-block-wrap lesson-story">
+          <ExplainBlock title="Что происходит" paragraphs={[story.what]} />
+          <div className="explain-divider" />
+          <ExplainBlock title="Зачем это нужно" paragraphs={[story.purpose]} />
+          <div className="explain-divider" />
+          <ExplainBlock title="Почему это работает" paragraphs={[story.why]} />
+          <div className="explain-divider" />
+          <div className="explain-block">
+            <Heading level={3}>Где применить</Heading>
+            <p>{story.where}</p>
+            <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
+          </div>
+        </Card>
+
+        {lesson.comparison && (
+          <section className="compare-grid" aria-label="Сравнение хорошего и плохого варианта">
+            <Card className="compare-card is-bad">
+              <Badge tone="error">Неудачно</Badge>
+              <Heading level={3}>{lesson.comparison.bad.title}</Heading>
+              <p className="comparison-reason"><b>Почему не стоит так делать.</b> {story.comparison ?? lesson.comparison.bad.text}</p>
+            </Card>
+            <Card className="compare-card is-good">
+              <Badge tone="success">Лучше</Badge>
+              <Heading level={3}>{lesson.comparison.good.title}</Heading>
+              <p>{lesson.comparison.good.text}</p>
+            </Card>
+          </section>
+        )}
+      </motion.section>
+
       <motion.section variants={item} className="spec-strip-wrap" aria-label="Параметры движения">
         <SectionHeading title="Параметры движения" />
         <div className="spec-strip">
@@ -149,37 +183,12 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
             </Card>
           ))}
         </div>
-      </motion.section>
-
-      {/* Объяснение */}
-      <motion.section variants={item} className="editorial-explanation" aria-labelledby="explanation-heading">
-        <SectionHeading id="explanation-heading" title="Разбор движения" />
-        <Card className="explain-block-wrap">
-          <ExplainBlock title="Что происходит" paragraphs={lesson.whatHappens} />
-          <div className="explain-divider" />
-          <ExplainBlock title="Почему это работает" paragraphs={lesson.whyItWorks} />
-          <div className="explain-divider" />
+        <details className="lesson-technical">
+          <summary>Технические детали</summary>
           <div className="explain-block">
-            <Heading level={3}>Где применить</Heading>
-            <p><b>{lesson.useCase.title}.</b> {lesson.useCase.example}</p>
-            <p><b>На что обратить внимание. </b>{lesson.useCase.avoid}</p>
+            {[...lesson.whatHappens, ...lesson.whyItWorks].map((paragraph, i) => <p key={i}>{paragraph}</p>)}
           </div>
-        </Card>
-
-        {lesson.comparison && (
-          <section className="compare-grid" aria-label="Сравнение хорошего и плохого варианта">
-            <Card className="compare-card is-bad">
-              <Badge tone="error">Неудачно</Badge>
-              <Heading level={3}>{lesson.comparison.bad.title}</Heading>
-              <p>{lesson.comparison.bad.text}</p>
-            </Card>
-            <Card className="compare-card is-good">
-              <Badge tone="success">Лучше</Badge>
-              <Heading level={3}>{lesson.comparison.good.title}</Heading>
-              <p>{lesson.comparison.good.text}</p>
-            </Card>
-          </section>
-        )}
+        </details>
       </motion.section>
 
       {/* Домашнее задание в Figma */}

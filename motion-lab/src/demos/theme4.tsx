@@ -7,7 +7,7 @@
    ============================================================ */
 
 import './lesson-stability.css';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FC } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset, PlayIcon } from './ui';
@@ -585,39 +585,35 @@ type SystemMode = 'unified' | 'chaos';
 export const DemoT4System: FC = () => {
   const [mode, setMode] = useState<SystemMode>('unified');
   const [base, setBase] = useState(300);
-  const [seed, setSeed] = useState(0);
-  const clock = useClock(1000, { autoplay: false, loop: false });
+  const [active, setActive] = useState<number | null>(null);
+  const reduced = usePrefersReducedMotion();
+  const clock = useClock(900, { autoplay: false, loop: false });
+  const chaos: readonly ChaosConfig[] = [
+    { dur: 700, kind: 'spin', ease: easeInOut },
+    { dur: 450, kind: 'jump', ease: easeOutBack(2) },
+    { dur: 250, kind: 'blink', ease: easeOut },
+  ];
 
-  // Хаотичные параметры генерируются заново на каждый запуск в режиме «Хаос»
-  const chaos = useMemo<ChaosConfig[]>(() => {
-    const kinds: ChaosConfig['kind'][] = ['spin', 'jump', 'blink'];
-    const easings: EasingFn[] = [easeInOut, easeOut, easeOutBack(2)];
-    return kinds.map((kind) => ({
-      dur: 150 + Math.round(Math.random() * 750),
-      ease: easings[Math.floor(Math.random() * easings.length)],
-      kind,
-    }));
-  }, [seed]);
-
-  const launch = () => {
-    if (mode === 'chaos') setSeed((s) => s + 1);
-    clock.replay();
+  const launch = (i: number) => {
+    setActive(i);
+    if (!reduced) clock.replay();
   };
-
   const changeMode = (m: SystemMode) => {
     setMode(m);
+    setActive(null);
     clock.pause();
     clock.seek(0);
   };
 
   const visual = (i: number): CSSProperties => {
+    if (reduced || active !== i || !clock.playing) return { opacity: 1, transform: 'none' };
     if (mode === 'unified') {
       const p = easeOut(clamp01(clock.t / Math.max(1, base)));
       return { opacity: 0.4 + 0.6 * p, transform: `scale(${(0.88 + 0.12 * p).toFixed(3)})` };
     }
     const c = chaos[i];
     const p = c.ease(clamp01(clock.t / c.dur));
-    const pp = Math.min(1, p);
+    const pp = clamp01(p);
     if (c.kind === 'spin') {
       return {
         opacity: 0.4 + 0.6 * pp,
@@ -638,17 +634,31 @@ export const DemoT4System: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Набор иконок: единый язык против хаоса"
-        hint="Сравните единые правила движения и независимые эффекты на тех же трёх иконках."
+        hint="Наведите курсор на иконку, чтобы запустить её анимацию. Можно также перейти на неё клавишей Tab или коснуться на телефоне."
         label="Сравнение системного и хаотичного наборов иконок"
-        status={`${Math.round(clock.t)} мс`}
+        status={`${Math.round(Math.min(clock.t, active === null ? 0 : mode === 'unified' ? base : chaos[active].dur))} мс`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="system-icons">
             {SYSTEM_ICONS.map((icon, i) => (
               <div key={icon.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                <div
-                  className="stage-card"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                <button
+                  type="button"
+                  className="stage-card system-icon-target"
+                  aria-label={icon.label}
+                  data-preview={active === i ? 'active' : 'idle'}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === 'mouse') launch(i);
+                  }}
+                  onFocus={(event) => {
+                    if (event.currentTarget.matches(':focus-visible')) launch(i);
+                  }}
+                  onPointerUp={(event) => {
+                    if (event.pointerType === 'touch' || event.pointerType === 'pen') launch(i);
+                  }}
+                  onClick={(event) => {
+                    if (event.detail === 0) launch(i);
+                  }}
                 >
                   <svg
                     width={42}
@@ -664,7 +674,7 @@ export const DemoT4System: FC = () => {
                   >
                     <path d={icon.d} />
                   </svg>
-                </div>
+                </button>
                 <span className="stage-readout system-icon-readout">
                   <span>{mode === 'unified' ? base : chaos[i].dur} мс</span>
                   {mode === 'unified'
@@ -677,9 +687,6 @@ export const DemoT4System: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Button className="demo-action" onClick={launch} aria-label="Анимировать все иконки одновременно">
-          <span className="demo-button-label"><PlayIcon size={13} /> Анимировать все</span>
-        </Button>
         <Segmented
           ariaLabel="Режим набора"
           options={[

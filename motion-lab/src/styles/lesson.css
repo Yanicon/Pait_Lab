@@ -466,3 +466,25 @@
   border-radius: var(--ui-control);
   color: var(--ui-ink);
 }
+
+/* Read the scene instructions before reaching the interactive surface. */
+.editorial-demonstration .demo-instructions {
+  margin-block: 0 var(--sp-3);
+}
+.lesson-story .explain-divider { margin-block: var(--sp-4); }
+.lesson-technical {
+  margin-top: var(--sp-3);
+  padding-inline: var(--ui-panel-pad);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-card);
+  background: var(--ui-surface);
+}
+.lesson-technical > summary {
+  padding-block: var(--sp-3);
+  min-height: var(--ui-control-min);
+  cursor: pointer;
+  font-weight: 600;
+}
+.lesson-technical[open] > summary { border-bottom: 1px solid var(--ui-line); }
+.lesson-technical .explain-block { padding-block: var(--sp-3); }
+@media (max-width: 500px) { .lesson-story .explain-divider { margin-block: var(--sp-3); } }

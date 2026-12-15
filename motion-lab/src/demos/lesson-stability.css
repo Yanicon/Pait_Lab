@@ -113,3 +113,16 @@ button.accordion-demo-question { cursor: pointer; }
   .stroke-readout .stage-readout { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .stable-lesson-demo .system-icon-readout { font-size: .72rem; }
 }
+
+/* Only the glyph moves; the hover/focus target stays fixed. */
+.system-icon-target {
+  display: grid;
+  place-items: center;
+  min-height: var(--ui-control-min);
+  cursor: pointer;
+}
+.system-icon-target > svg { pointer-events: none; }
+.system-icon-target[data-preview="active"], .system-icon-target:focus-visible {
+  outline: 2px solid #7cc4ff;
+  outline-offset: -2px;
+}

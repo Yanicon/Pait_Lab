@@ -145,9 +145,16 @@ async function verify(width,reduce){
         await seek(1200);
         assert.deepEqual(await scene.locator('svg [style*="stroke-dasharray"]').evaluateAll(nodes=>nodes.map(el=>Number(el.style.strokeDashoffset))),[0,0,0,0]);
       } else if(n===20) {
-        await control.locator('.demo-action').click();
-        await page.waitForFunction(()=>[...document.querySelectorAll('.system-icons svg')].every(e=>e.style.opacity==='1'));
-        assert.deepEqual(await scene.locator('.system-icons svg').evaluateAll(nodes=>nodes.map(el=>el.style.opacity)),['1','1','1']);
+        const icons=scene.locator('.system-icon-target');
+        assert.equal(await icons.count(),3);
+        assert.equal(await control.locator('.demo-action').count(),0);
+        const first=scene.getByRole('button',{name:'Меню',exact:true});
+        await first.hover();
+        await page.waitForFunction(()=>document.querySelector('.system-icon-target')?.dataset.preview==='active');
+        if(!reduce) {
+          await page.waitForFunction(()=>Number(document.querySelector('.stage-status span')?.textContent?.split(' ')[0])>=300);
+        }
+        assert.deepEqual(await icons.evaluateAll(nodes=>nodes.map(el=>el.querySelector('svg').style.opacity)),['1','1','1']);
       } else if(n===21) {
         await mode('Вылет');
         await seek(0);
