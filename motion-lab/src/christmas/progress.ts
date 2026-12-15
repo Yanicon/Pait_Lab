@@ -1,10 +1,11 @@
 import { storage } from '../storage';
+import { winterProgressKey as key, winterProgressVersion } from './mapMusicIntro';
 import type { ChristmasProgress, GameCommit, GameId, Settings } from './contract';
 
 export const GAME_IDS = ['santa', 'ux', 'factory', 'airlines'] as const satisfies readonly GameId[];
 export const STAGE_COUNT = 10;
 export const WORLD_STAR_MAX = GAME_IDS.length * STAGE_COUNT * 3;
-export const PROGRESS_VERSION = 1;
+export const PROGRESS_VERSION = winterProgressVersion;
 export const AIRLINE_COSTS = [50, 80, 120, 180, 260, 370, 520, 720, 1000] as const;
 export const FACTORY_COSTS = [20, 40, 70] as const;
 export const AIRLINE_UPGRADES = ['power', 'speed', 'sliding'] as const;
@@ -54,7 +55,6 @@ type Saved = ChristmasProgress & {
   legacy?: Legacy; purchaseAt: Record<string, number>;
 };
 const PROFILE_INDEX = 'christmas-release/index-v1';
-const key = (profile: string) => 'christmas-release/save/' + encodeURIComponent(profile);
 const MAX_AMOUNT = 1_000_000_000;
 const asInt = (input: unknown, max = MAX_AMOUNT) =>
   typeof input === 'number' && Number.isFinite(input) ? Math.min(max, Math.max(0, Math.floor(input))) : 0;

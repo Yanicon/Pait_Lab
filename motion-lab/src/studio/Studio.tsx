@@ -21,6 +21,7 @@ import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
 import { BrandLockup } from './Brand';
+import { isMapEntryClick, mapMusicForProfile, startMapMusicIntro } from '../christmas/mapMusicIntro';
 import { COURSE_URL, GAMES_URL, useAppHash, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
 import { LessonView } from './LessonView';
@@ -206,7 +207,8 @@ export function Studio() {
               <span className="visually-hidden"> уроков</span>
             </Text>
             <AstryxButton ref={gamesLinkRef} className="winter-button pait-button" href={GAMES_URL}
-              variant="secondary" size="lg" label="Праздничная карта">
+              variant="secondary" size="lg" label="Праздничная карта"
+              onClick={e=>{if(user && isMapEntryClick(e.nativeEvent) && mapMusicForProfile(user.id))startMapMusicIntro();}}>
               <span className="winter-glimmer" aria-hidden="true" />
               <span className="winter-content">
                 <svg className="winter-button-flake" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">

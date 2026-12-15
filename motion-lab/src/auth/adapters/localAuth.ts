@@ -56,7 +56,7 @@ export interface AuthAdapter {
 }
 
 /** Стабильный id профиля по никнейму: один ник = один прогресс */
-function slugify(name: string): string {
+export function profileIdForNickname(name: string): string {
   const slug = name
     .trim()
     .toLowerCase()
@@ -68,7 +68,7 @@ function readUser(raw: string | null): AppUser | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as AppUser;
-    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.name !== 'string' || validateNickname(parsed.name) || parsed.id !== slugify(parsed.name)) return null;
+    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.name !== 'string' || validateNickname(parsed.name) || parsed.id !== profileIdForNickname(parsed.name)) return null;
     return { id: parsed.id, name: parsed.name, createdAt: parsed.createdAt ?? Date.now() };
   } catch {
     return null;
@@ -88,10 +88,10 @@ class LocalAuthAdapter implements AuthAdapter {
     const name = nickname.trim().replace(/\s+/g, ' ');
     const existing = this.getSession();
     // Тот же никнейм → тот же профиль и тот же прогресс
-    if (existing && existing.id === slugify(name)) {
+    if (existing && existing.id === profileIdForNickname(name)) {
       return existing;
     }
-    const user: AppUser = { id: slugify(name), name, createdAt: Date.now() };
+    const user: AppUser = { id: profileIdForNickname(name), name, createdAt: Date.now() };
     storage.setItem(LS_SESSION, JSON.stringify(user));
     storage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
     return user;
@@ -103,7 +103,7 @@ class LocalAuthAdapter implements AuthAdapter {
     const error = validateNickname(nickname);
     if (error) throw new Error(error);
     const name = nickname.trim().replace(/\s+/g, ' ');
-    const user: AppUser = { id: slugify(name), name, createdAt: current.createdAt };
+    const user: AppUser = { id: profileIdForNickname(name), name, createdAt: current.createdAt };
     storage.setItem(LS_SESSION, JSON.stringify(user));
     storage.setItem(LS_LAST_NICKNAME, JSON.stringify(name));
     return user;

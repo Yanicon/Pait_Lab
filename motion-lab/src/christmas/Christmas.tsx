@@ -10,6 +10,7 @@ import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense,
 import { GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
 import { createMapMusic } from './mapMusic';
+import { handoffMapMusicIntro, isMapEntryClick, startMapMusicIntro, stopMapMusicIntro } from './mapMusicIntro';
 import { MapMusicCredits } from './MapMusicCredits';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
@@ -179,9 +180,9 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const allowSound=!hidden&&(overlay===null||overlay==='settings');
   const mapAllowsMusic=!game&&!hidden;
   const musicWanted=mapAllowsMusic&&progress.settings.music;
-  useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();},[]);
+  useEffect(()=>()=>{audio.current?.close();mapMusic.current?.close();stopMapMusicIntro(true);},[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
-  useEffect(()=>{mapMusic.current?.setEnabled(musicWanted);},[musicWanted]);
+  useEffect(()=>{mapMusic.current?.setEnabled(musicWanted);if(!musicWanted)stopMapMusicIntro(true);},[musicWanted]);
   const handleAudioGesture=({nativeEvent}: {nativeEvent: Event})=>{
     if(!nativeEvent.isTrusted) return;
     if(nativeEvent instanceof KeyboardEvent && (nativeEvent.repeat ||
@@ -189,7 +190,12 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     if(progress.settings.sound && allowSound) audio.current?.gesture();
     // Pointer down may not grant media playback on touch browsers.
     if(nativeEvent.type==='pointerdown') return;
-    mapMusic.current?.gesture(musicWanted);
+    const target=nativeEvent.target;
+    const leavesMap=target instanceof Element && target.closest('.town-pin,.x-imm-back');
+    if(!leavesMap){
+      if(musicWanted && (!musicElement.current || musicElement.current.paused || musicElement.current.readyState<3))startMapMusicIntro();
+      mapMusic.current?.gesture(musicWanted);
+    }
     if(game==='santa') santaAudioGesture.current?.(nativeEvent);
   };
   useLayoutEffect(()=>{
@@ -234,10 +240,11 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={handleAudioGesture} onPointerUpCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
     <audio ref={musicElement} hidden preload="none" data-town-music
-      onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
+      onPlaying={handoffMapMusicIntro} onEnded={()=>mapMusic.current?.ended()} onError={()=>mapMusic.current?.failed()}/>
     <header className="x-imm-top">
       <Button className="x-button x-imm-back" variant="secondary" size="lg" href={game?GAMES_URL:COURSE_URL}
-        label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
+        label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}
+        onClick={e=>{if(game && progress.settings.music && isMapEntryClick(e.nativeEvent) && (!musicElement.current || musicElement.current.readyState<3))startMapMusicIntro();}}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
       <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
@@ -269,8 +276,10 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
           {summary.perfect&&<GameButton primary onClick={e=>downloadTownDiploma(name,e.currentTarget)}>Скачать диплом</GameButton>}
         </div><p className="x-small">Результаты сохраняются для профиля в этом браузере.</p></>}
       {overlay==='settings'&&<SettingsPanel settings={progress.settings} reduced={systemReduced} change={patch=>{
-        if(patch.music===true)mapMusic.current?.gesture(mapAllowsMusic);
-        else if(patch.music===false)mapMusic.current?.setEnabled(false);
+        if(patch.music===true){
+          if(mapAllowsMusic && (!musicElement.current || musicElement.current.readyState<3))startMapMusicIntro();
+          mapMusic.current?.gesture(mapAllowsMusic);
+        }else if(patch.music===false){stopMapMusicIntro(true);mapMusic.current?.setEnabled(false);}
         syncFlight(storeSettings(profile,patch));
       }}/>}
       {overlay==='ratings'&&<Ratings profile={profile}/>}

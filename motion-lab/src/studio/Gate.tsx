@@ -10,17 +10,19 @@ import { useReducedMotion } from 'framer-motion';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
-import { validateNickname, authAdapter } from '../auth/adapters/localAuth';
+import { validateNickname, authAdapter, profileIdForNickname } from '../auth/adapters/localAuth';
 import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
 import { CourseArt, CourseFacts } from './CourseArt';
 import { parseGamesRoute, useAppHash } from '../games/winterRoutes';
+import { mapMusicForProfile, startMapMusicIntro, stopMapMusicIntro } from '../christmas/mapMusicIntro';
 import '../styles/editorial-home.css';
 
 export function Gate() {
   const { signIn } = useAuth();
   const reduceMotion = useReducedMotion();
-  const gamesDestination = parseGamesRoute(useAppHash()) !== null;
+  const destination = parseGamesRoute(useAppHash());
+  const gamesDestination = destination !== null;
   const [nickname, setNickname] = useState(() => authAdapter.lastNickname());
   const [error, setError] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
@@ -39,11 +41,13 @@ export function Gate() {
       return;
     }
     setError(null);
+    if (e.nativeEvent.isTrusted && destination?.screen === 'catalog' && mapMusicForProfile(profileIdForNickname(nickname))) startMapMusicIntro();
     setEntering(true);
     // Состояние отправки не задерживает переход при уменьшенном движении.
     timer.current = window.setTimeout(() => {
       timer.current = null;
       try { signIn(nickname); } catch (err) {
+        stopMapMusicIntro(true);
         setError(err instanceof Error ? err.message : 'Не удалось войти');
         setEntering(false);
       }
