@@ -207,6 +207,7 @@ export function Studio() {
             </Text>
             <AstryxButton ref={gamesLinkRef} className="winter-button pait-button" href={GAMES_URL}
               variant="secondary" size="lg" label="Праздничная карта">
+              <span className="winter-glimmer" aria-hidden="true" />
               <span className="winter-content">
                 <svg className="winter-button-flake" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                   <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">

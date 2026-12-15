@@ -87,8 +87,78 @@
 .topbar-logo { padding-inline: var(--sp-2); margin-inline-start: calc(-1 * var(--sp-2)); }
 .topbar-side { min-width: 0; }
 .topbar-progress { white-space: nowrap; margin-inline-end: var(--sp-2); }
-.winter-button { min-width: var(--ui-control-min); }
-.winter-content { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+.topbar .winter-button.pait-button {
+  position: relative;
+  isolation: isolate;
+  min-width: var(--ui-control-min);
+  color: #fffaf0;
+  background: linear-gradient(112deg, #102d26, #215042);
+  border-color: #326956;
+}
+.topbar .winter-button.pait-button:is(:hover, :focus-visible) {
+  color: #fffaf0;
+  background: linear-gradient(112deg, #16392f, #285c4b);
+  border-color: #43856e;
+}
+.topbar .winter-button.pait-button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+.winter-glimmer {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 7% 77%, #f9db95 0 .8px, transparent 1.6px),
+    radial-gradient(circle at 17% 15%, #c3ecdc 0 .65px, transparent 1.4px),
+    radial-gradient(circle at 90% 86%, #f9db95 0 1px, transparent 1.9px),
+    radial-gradient(circle at 94% 19%, #ffe1a0 0 .8px, transparent 1.7px),
+    radial-gradient(ellipse at 100% 0, #edb76636, transparent 46%);
+}
+.winter-glimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(112deg, transparent 28%, #d1f6e636 48%, #ffe3a94a 53%, transparent 72%);
+  animation: winter-lights-arrive 2.35s .35s ease-in-out both;
+}
+.winter-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+.winter-button-flake {
+  color: #ffe3a6;
+  transition: transform 650ms var(--ease-standard);
+}
+.winter-button:is(:hover, :focus-visible) .winter-button-flake { transform: rotate(22deg); }
+.winter-button:is(:hover, :focus-visible) .winter-glimmer::after {
+  animation: winter-lights-replay 1.25s ease-in-out both;
+}
+@keyframes winter-lights-arrive {
+  0% { opacity: 0; transform: translateX(-100%); }
+  30%, 64% { opacity: .8; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+@keyframes winter-lights-replay {
+  0% { opacity: 0; transform: translateX(-100%); }
+  30%, 64% { opacity: .8; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-button .winter-glimmer::after,
+  .winter-button:is(:hover, :focus-visible) .winter-glimmer::after { animation: none; }
+  .winter-button .winter-button-flake { transition: none; }
+  .winter-button:is(:hover, :focus-visible) .winter-button-flake { transform: none; }
+}
 .winter-label { white-space: nowrap; }
 .user-chip {
   padding-inline: var(--sp-2);
