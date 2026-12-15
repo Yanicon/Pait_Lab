@@ -61,7 +61,11 @@ export function DemoT5CardAppear() {
             { value: 'fly', label: 'Вылет' },
           ]}
           value={mode}
-          onChange={(m) => { setMode(m); if (!reduced) clock.replay(); }}
+          onChange={value => {
+            setMode(value);
+            if (reduced) { clock.pause(); clock.seek(duration / 2); }
+            else clock.replay();
+          }}
         />
           <Param
             label="Дистанция"
@@ -95,14 +99,19 @@ export function DemoT5CardAppear() {
 const STAGGER_ROWS = ['Профиль', 'Уведомления', 'Безопасность', 'Приватность', 'Помощь'];
 
 export function DemoT5Stagger() {
-  const [stagger, setStagger] = useState(60);
-  const [itemDur, setItemDur] = useState(300);
+  const [customStagger, setStagger] = useState(60);
+  const [customDuration, setItemDur] = useState(300);
+  const [waitInLine, setWaitInLine] = useState(false);
   const [waveOn, setWaveOn] = useState(false);
+  const reduced = usePrefersReducedMotion();
+  // Preserve the student's own timing for an immediate A/B comparison.
+  const stagger = waitInLine ? 300 : customStagger;
+  const itemDur = waitInLine ? 300 : customDuration;
   const clock = useClock(itemDur + stagger * 4 + 600, { autoplay: true, loop: true, poster: 1 });
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="На исходных настройках нажмите «240 мс». Пятая строка только начинает появляться, а первая уже почти на месте.">
+      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="Подсветите волну и посмотрите, сколько строк движется одновременно. В плохом примере каждая ждёт, пока остановится предыдущая.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
@@ -140,11 +149,18 @@ export function DemoT5Stagger() {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} checkpoints={[stagger * 4]} />
+        <StageChip on={waitInLine} onClick={() => {
+          setWaitInLine(value => !value);
+          if (reduced) { clock.pause(); clock.seek(240); }
+          else clock.replay();
+        }}>
+          Плохой пример
+        </StageChip>
         <StageChip on={waveOn} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
           Показать волну
         </StageChip>
-        <Param label="Интервал между строками" value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
-        <Param label="Длительность элемента" value={itemDur} min={150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Интервал между строками" disabled={waitInLine} value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность элемента" disabled={waitInLine} value={itemDur} min={150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
   );
@@ -156,6 +172,7 @@ type OrderMode = 'main-last' | 'main-first' | 'all-at-once';
 
 export function DemoT5Hierarchy() {
   const [mode, setMode] = useState<OrderMode>('main-last');
+  const reduced = usePrefersReducedMotion();
   const [step, setStep] = useState(80);
   const [itemDur, setItemDur] = useState(260);
   const base = mode === 'all-at-once' ? 0 : step;
@@ -231,7 +248,11 @@ export function DemoT5Hierarchy() {
             { value: 'all-at-once', label: 'Всё сразу' },
           ]}
           value={mode}
-          onChange={setMode}
+          onChange={value => {
+            setMode(value);
+            if (reduced) { clock.pause(); clock.seek(step / 2); }
+            else clock.replay();
+          }}
         />
         <Param label="Базовый интервал" value={step} min={40} max={500} step={5} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" value={itemDur} min={150} max={1100} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
@@ -266,9 +287,10 @@ export function DemoT5Accordion() {
   const [dur, setDur] = useState(300);
   const [ease, setEase] = useState<AccEase>('ease-out');
   const [instant, setInstant] = useState(false);
+  const [leaveGap, setLeaveGap] = useState(false);
   const reduced = usePrefersReducedMotion();
   const noAnim = instant || reduced;
-  const rowsTransition = noAnim ? 'none' : `grid-template-rows ${dur}ms ${ACC_EASINGS[ease]}`;
+  const rowsTransition = noAnim ? 'none' : `${leaveGap ? 'opacity' : 'grid-template-rows'} ${dur}ms ${ACC_EASINGS[ease]}`;
   const arrowTransition = noAnim ? 'none' : `transform ${dur}ms ${ACC_EASINGS[ease]}`;
 
   const toggle = (i: number) => setOpen((cur) => (cur === i ? null : i));
@@ -277,16 +299,14 @@ export function DemoT5Accordion() {
     <DemoCard>
       <DemoStage className="stable-lesson-demo" caption="Раскрывающиеся блоки" hint="Откройте один ответ, чтобы закрыть другой.">
         <div className="accordion-demo">
-          {/* Size the scene against the largest open answer, not the current state. */}
+          {/* The bad variant reserves both panels. Keep the stage fixed when comparing. */}
           <div className="accordion-demo-layout" aria-hidden="true">
             {ACC_ITEMS.map(item => (
               <div key={item.q} className="stage-card" style={{ padding: 0 }}>
                 <div className="accordion-demo-question">{item.q}<span /></div>
+                <p className="accordion-demo-answer">{item.a}</p>
               </div>
             ))}
-            <div className="accordion-demo-reference">
-              {ACC_ITEMS.map(item => <p key={item.q} className="accordion-demo-answer">{item.a}</p>)}
-            </div>
           </div>
           <div className="accordion-demo-layout">
           {ACC_ITEMS.map((item, i) => {
@@ -325,7 +345,12 @@ export function DemoT5Accordion() {
                   role="region"
                   aria-labelledby={`t5-acc-head-${i}`}
                   aria-hidden={!isOpen}
-                  style={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', transition: rowsTransition }}
+                  style={{
+                    display: 'grid',
+                    gridTemplateRows: isOpen || leaveGap ? '1fr' : '0fr',
+                    opacity: leaveGap && !isOpen ? 0 : 1,
+                    transition: rowsTransition,
+                  }}
                 >
                   <div style={{ overflow: 'hidden', minHeight: 0 }}>
                     <p className="accordion-demo-answer">{item.a}</p>
@@ -338,6 +363,9 @@ export function DemoT5Accordion() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <StageChip on={leaveGap} onClick={() => setLeaveGap(value => !value)}>
+          Плохой пример
+        </StageChip>
         <Param label="Длительность" value={dur} min={150} max={1400} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
         <Segmented
           ariaLabel="Кривая раскрытия"
@@ -383,6 +411,7 @@ export function DemoT5Reorder() {
   const [permIndex, setPermIndex] = useState(0);
   const [dur, setDur] = useState(320);
   const [speed, setSpeed] = useState<ReorderSpeed>('smooth');
+  const [numberBySlot, setNumberBySlot] = useState(false);
   const reduced = usePrefersReducedMotion();
   const order = FLIP_PERMS[permIndex];
   const tileRefs = useRef(new Map<number, HTMLDivElement>());
@@ -437,7 +466,7 @@ export function DemoT5Reorder() {
     <DemoCard>
       <DemoStage className="stable-lesson-demo" caption="Перестановка плиток в сетке" hint={`Перестановка ${permIndex + 1} из ${FLIP_PERMS.length} в цикле · следите за одной плиткой`}>
         <div className="flip-grid">
-          {order.map((tile) => (
+          {order.map((tile, position) => (
             <div
               key={tile}
               ref={(node) => {
@@ -447,7 +476,7 @@ export function DemoT5Reorder() {
               className="stage-card"
               style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start', willChange: 'transform' }}
             >
-              <span style={{ fontSize: '1.15rem', fontWeight: 700, color: '#7cc4ff', fontVariantNumeric: 'tabular-nums' }}>{tile + 1}</span>
+              <span style={{ fontSize: '1.15rem', fontWeight: 700, color: '#7cc4ff', fontVariantNumeric: 'tabular-nums' }}>{(numberBySlot ? position : tile) + 1}</span>
               <span style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', color: 'var(--stage-muted)' }}>{TILE_LABELS[tile]}</span>
             </div>
           ))}
@@ -455,6 +484,9 @@ export function DemoT5Reorder() {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Button className="demo-action" onClick={handleShuffle}>Перестроить</Button>
+        <StageChip on={numberBySlot} onClick={() => setNumberBySlot(value => !value)}>
+          Плохой пример
+        </StageChip>
         <Segmented
           ariaLabel="Режим перестроения"
           options={[

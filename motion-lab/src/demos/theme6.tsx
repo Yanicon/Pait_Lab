@@ -8,7 +8,7 @@ import './lesson-stability.css';
 import './shared-article.css';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, Param, Segmented } from './ui';
+import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeInOut, easeOut, lerp, linear, type EasingFn } from './motion';
 
 /* ---------- Общий rAF-драйвер переходов ---------- */
@@ -332,6 +332,7 @@ function animateRect(element: HTMLElement, prefix: string, from: ArticleRect, to
 export function DemoT6SharedElement() {
   const [item, setItem] = useState<SharedArticle>(T6_SHARE_CARDS[0]);
   const [phase, setPhase] = useState<SharedArticlePhase>('list');
+  const [fromCenter, setFromCenter] = useState(false);
   const [duration, setDuration] = useState(320);
   const reduced = usePrefersReducedMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -382,10 +383,22 @@ export function DemoT6SharedElement() {
     const measure = () => {
       const area = viewport.getBoundingClientRect();
       viewport.style.setProperty('--article-view-width', `${area.width}px`);
+      // A deliberately disconnected origin: the same rectangle is used
+      // regardless of the selected article. Keep the actual destination.
+      const source = relativeRect(row, area);
+      const coverFrom = relativeRect(cover, area);
+      if (fromCenter) {
+        source.w = area.width * .42;
+        source.h = area.height * .25;
+        source.x = (area.width - source.w) / 2;
+        source.y = (area.height - source.h) / 2;
+        coverFrom.x = (area.width - coverFrom.w) / 2;
+        coverFrom.y = (area.height - coverFrom.h) / 2;
+      }
       return {
         full: { x: 0, y: 0, w: area.width, h: area.height },
-        source: relativeRect(row, area),
-        coverFrom: relativeRect(cover, area),
+        source,
+        coverFrom,
         coverTo: relativeRect(destinationCover, area),
         radius: Number.parseFloat(getComputedStyle(row).borderTopLeftRadius) || 0,
       };
@@ -411,7 +424,7 @@ export function DemoT6SharedElement() {
     resize.observe(row);
     run(duration * Math.abs(finalProgress - from), p => apply(lerp(from, finalProgress, p)), finish, linear);
     return () => { resize.disconnect(); stop(); };
-  }, [moving, phase, item.id, duration, reduced, run, stop]);
+  }, [moving, phase, item.id, duration, reduced, run, stop, fromCenter]);
 
   const open = (article: SharedArticle) => {
     if (phase !== 'list') return;
@@ -426,11 +439,11 @@ export function DemoT6SharedElement() {
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
-        caption="Карточка раскрывается в экран"
+        caption="Откуда раскрывается экран"
         tall
         label="Общий элемент: карточка статьи и экран деталей"
-        hint="Откройте любую статью. Её карточка станет экраном деталей, а «Назад» вернёт экран к той же строке."
-        status={reduced ? 'Без движения · 0 мс' : `Раскрытие · ${duration} мс · Ease In Out`}
+        hint="Нажмите «Назад» или Escape. В удачном варианте экран свернётся к выбранной строке, в плохом — к центру."
+        status={reduced ? 'Без движения · 0 мс' : `${fromCenter ? 'Из центра' : 'Из строки'} · ${duration} мс · Ease In Out`}
       >
         <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0, width: '100%' }}>
           <div className="mini-screen is-wide">
@@ -497,8 +510,11 @@ export function DemoT6SharedElement() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <StageChip on={fromCenter} onClick={() => setFromCenter(value => !value)}>
+          Плохой пример
+        </StageChip>
         <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={moving} />
-        <p className="demo-note">Увеличьте длительность, чтобы проследить границу растущей карточки. Обложка меняет размер с 46 до 52 px и сохраняет цвет. Возврат повторяет тот же путь в обратном направлении.</p>
+        <p className="demo-note">Увеличьте длительность, чтобы проследить за обложкой. Её размер в обоих вариантах меняется с 46 до 52 px, но только в одном она движется от выбранной строки.</p>
       </div>
     </DemoCard>
   );
@@ -529,6 +545,7 @@ export function DemoT6Modal() {
   const [phase, setPhase] = useState<T6ModalPhase>('closed');
   const [duration, setDuration] = useState(260);
   const [closeMode, setCloseMode] = useState<'animated' | 'instant'>('animated');
+  const [hideContext, setHideContext] = useState(false);
 
   const reduced = usePrefersReducedMotion();
   const dialogTitle = useId();
@@ -661,6 +678,7 @@ export function DemoT6Modal() {
                 onClick={closeLayer}
                 style={{
                   opacity: entered ? 1 : 0,
+                  background: hideContext ? '#1c1c1e' : undefined,
                   transition: `opacity ${overlayMs}ms ease-out`,
                   pointerEvents: entered ? 'auto' : 'none',
                 }}
@@ -674,6 +692,7 @@ export function DemoT6Modal() {
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     padding: 16,
+                    borderColor: hideContext ? 'transparent' : undefined,
                     opacity: entered ? 1 : 0,
                     transform: reduced || entered ? 'none' : 'translateY(16px) scale(0.97)',
                     transition: `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1), opacity ${dialogMs}ms ease-out`,
@@ -698,6 +717,9 @@ export function DemoT6Modal() {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <StageChip on={hideContext} onClick={() => setHideContext(value => !value)}>
+          Плохой пример
+        </StageChip>
         <Segmented
           ariaLabel="Режим закрытия"
           options={[
@@ -927,7 +949,7 @@ export function DemoT6Nav() {
    6.5 Reduced motion: альтернативы, а не отсутствие движения
    ============================================================ */
 
-type T6RMMode = 'full' | 'soft' | 'none';
+type T6RMMode = 'full' | 'soft' | 'none' | 'fast';
 
 interface T6RMPose {
   listX: number;
@@ -958,6 +980,9 @@ const T6_RM_ITEMS = [
 export function DemoT6ReducedMotion() {
   const prefersReduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<T6RMMode>(() => (prefersReduced ? 'none' : 'full'));
+  // Only an explicit comparison followed by a navigation action plays
+  // the counterexample. It covers the full distance in the fade's 120 ms.
+  const duration = mode === 'none' ? 0 : mode === 'full' ? 280 : 120;
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
   const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
@@ -1018,7 +1043,7 @@ export function DemoT6ReducedMotion() {
       applyPose();
       const from = { ...poseRef.current };
       run(
-        120,
+        duration,
         (p) => {
           const s = poseRef.current;
           s.listOp = lerp(from.listOp, T6_RM_SOFT.listOp, p);
@@ -1033,10 +1058,10 @@ export function DemoT6ReducedMotion() {
       );
       return;
     }
-    // Полное движение: translate + fade 280 мс
+    // Полное движение и ускоренный антипример: одинаковый путь.
     const from = { ...poseRef.current };
     run(
-      280,
+      duration,
       (p) => {
         const s = poseRef.current;
         s.listX = lerp(from.listX, T6_RM_FULL.listX, p);
@@ -1062,7 +1087,7 @@ export function DemoT6ReducedMotion() {
     if (mode === 'soft') {
       const from = { ...poseRef.current };
       run(
-        120,
+        duration,
         (p) => {
           const s = poseRef.current;
           s.listOp = lerp(from.listOp, T6_RM_IDLE.listOp, p);
@@ -1079,7 +1104,7 @@ export function DemoT6ReducedMotion() {
     }
     const from = { ...poseRef.current };
     run(
-      280,
+      duration,
       (p) => {
         const s = poseRef.current;
         s.listX = lerp(from.listX, T6_RM_IDLE.listX, p);
@@ -1104,11 +1129,11 @@ export function DemoT6ReducedMotion() {
   };
 
   const item = T6_RM_ITEMS[selected];
-  const modeHint = mode === 'full' ? 'Длительность 280 мс' : mode === 'soft' ? 'Длительность 120 мс' : 'Длительность 0 мс';
+  const modeHint = mode === 'fast' ? 'Сдвиг за 120 мс' : `Длительность ${duration} мс`;
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Один переход — три режима" tall label="Один переход в трёх режимах: полное движение, сокращённое, без движения" hint="Выберите режим, откройте детали и сравните, что меняется в переходе." status={modeHint}>
+      <DemoStage className="stable-lesson-demo" caption="Три режима перехода и антипример" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните два перехода по 120 мс. В сокращённом режиме меняется только прозрачность, в плохом примере экран пересекает всю ширину." status={modeHint}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="mini-screen-header">
@@ -1159,7 +1184,7 @@ export function DemoT6ReducedMotion() {
             </div>
           </div>
           <span className="stage-readout" style={{ maxWidth: 300, textAlign: 'center' }}>
-            Во всех трёх режимах сохраняется понимание состояния: что открылось и куда вернуться
+            Следите за заголовком и выделением: они показывают, какой пункт вы выбрали.
           </span>
         </div>
       </DemoStage>
@@ -1170,6 +1195,7 @@ export function DemoT6ReducedMotion() {
             { value: 'full', label: 'Полное движение' },
             { value: 'soft', label: 'Сокращённое' },
             { value: 'none', label: 'Без движения' },
+            { value: 'fast', label: 'Плохой пример' },
           ]}
           value={mode}
           onChange={changeMode}

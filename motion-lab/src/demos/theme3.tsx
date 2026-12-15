@@ -76,13 +76,16 @@ export const DemoT3HoverPress: FC = () => {
   const [focused, setFocused] = useState(false);
   const focusTarget = useRef<HTMLButtonElement>(null);
 
+  const [hidePress, setHidePress] = useState(false);
+  // Only the visual response is omitted. Never suppress real focus or keyboard operation.
+  const showPress = pressed && !hidePress;
   const idle = !hovered && !pressed && !focused;
-  const shadow = pressed
+  const shadow = showPress
     ? '0 3px 10px rgba(94, 92, 230, 0.4)'
     : hovered
       ? '0 16px 34px rgba(94, 92, 230, 0.5)'
       : '0 8px 20px rgba(94, 92, 230, 0.28)';
-  const transform = pressed
+  const transform = showPress
     ? `translateY(0) scale(${compress.toFixed(2)})`
     : hovered
       ? `translateY(-${lift}px) scale(1)`
@@ -106,11 +109,11 @@ export const DemoT3HoverPress: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Состояния кнопки в реальном времени"
-        hint="В таблице справа или под кнопкой подсвечиваются все активные состояния."
+        hint="Сравните индикатор active с самой кнопкой: заметно ли по ней начало нажатия?"
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
         status={
           <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
-            {`Сдвиг ${hovered && !pressed ? -lift : 0} px · масштаб ${pressed ? Math.round(compress * 100) : 100}% · ${reduced ? 0 : dur} мс`}
+            {`Сдвиг ${hovered && !showPress ? -lift : 0} px · масштаб ${showPress ? Math.round(compress * 100) : 100}% · ${reduced ? 0 : dur} мс`}
           </ReadoutSlot>
         }
       >
@@ -163,8 +166,11 @@ export const DemoT3HoverPress: FC = () => {
         <Button type="button" variant="secondary" onClick={() => focusTarget.current?.focus()}>
           Показать фокус
         </Button>
+        <StageChip on={hidePress} onClick={() => setHidePress(v => !v)} title="Нажатие не меняет вид кнопки">
+          Плохой пример
+        </StageChip>
         <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
+        <Param label="Сжатие при нажатии" disabled={hidePress} value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         <Param label="Длительность отклика" value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -520,7 +526,10 @@ export const DemoT3Micro: FC = () => {
   const reduced = usePrefersReducedMotion();
   const [sparksOn, setSparksOn] = useState(true);
   const [liked, setLiked] = useState(false);
-  const likes = liked ? 129 : 128;
+  const [hideResult, setHideResult] = useState(false);
+  // Keep the real toggle state available to assistive technology even in the counterexample.
+  const showLike = liked && !hideResult;
+  const likes = showLike ? 129 : 128;
   const [scale, setScale] = useState(1);
   const [scaleTransition, setScaleTransition] = useState(`transform 160ms ${SPRING_EASE}`);
   const [pop, setPop] = useState(false);
@@ -650,9 +659,9 @@ export const DemoT3Micro: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Нажатие → отклик → результат"
-        hint="Нажмите сердце, затем снимите лайк повторным кликом"
+        hint="Нажмите сердце и дождитесь конца эффекта. По чему можно узнать, что лайк остался?"
         label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, короткий пульс, счётчик и искры"
-        status={reduced ? 'Без движения · только отметка и число' : `Пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
+        status={reduced ? 'Без движения · сравните итог' : `Пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
       >
         <div className="t3-like">
           <div className="t3-like-button">
@@ -688,9 +697,9 @@ export const DemoT3Micro: FC = () => {
                   style={{
                     display: 'block',
                     fill: '#ff5c7a',
-                    fillOpacity: liked ? 1 : 0,
+                    fillOpacity: showLike ? 1 : 0,
                     stroke: '#ff5c7a',
-                    strokeWidth: liked ? 1.5 : 2,
+                    strokeWidth: showLike ? 1.5 : 2,
                     strokeLinejoin: 'round',
                     transition: `fill-opacity 220ms ${STANDARD_EASE}, stroke-width 220ms ${STANDARD_EASE}`,
                   }}
@@ -727,7 +736,7 @@ export const DemoT3Micro: FC = () => {
                 left: '50%',
                 top: -14,
                 transform: plus ? 'translate(-50%, -16px)' : 'translate(-50%, 0)',
-                opacity: plus ? 1 : 0,
+                opacity: plus && !hideResult ? 1 : 0,
                 transition: `transform 300ms cubic-bezier(0, 0, 0.58, 1), opacity 300ms`,
                 fontWeight: 700,
                 fontSize: 13,
@@ -743,7 +752,7 @@ export const DemoT3Micro: FC = () => {
               style={{
                 display: 'inline-block',
                 transformOrigin: 'left center',
-                transform: pop ? 'scale(1.35)' : 'scale(1)',
+                transform: pop && !hideResult ? 'scale(1.35)' : 'scale(1)',
                 transition: `transform 170ms ${SPRING_EASE}`,
                 fontWeight: 700,
                 fontSize: 26,
@@ -753,11 +762,14 @@ export const DemoT3Micro: FC = () => {
             >
               {likes}
             </span>
-            <ReadoutSlot options={LIKE_CAPTIONS}>{LIKE_CAPTIONS[liked ? 1 : 0]}</ReadoutSlot>
+            <ReadoutSlot options={LIKE_CAPTIONS}>{LIKE_CAPTIONS[showLike ? 1 : 0]}</ReadoutSlot>
           </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <StageChip on={hideResult} onClick={() => setHideResult(v => !v)} title="Есть всплеск, но не меняются ни сердце, ни число">
+          Плохой пример
+        </StageChip>
         <Param label="Длительность пульса" value={pulseDur} min={150} max={1200} step={10} onChange={setPulseDur} format={(v) => `${Math.round(v)} мс`} />
         <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлетаются ли искры при лайке">
           Разлёт искр

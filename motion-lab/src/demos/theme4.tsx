@@ -32,6 +32,7 @@ const MORPH_LINES = [
 
 export const DemoT4Morph: FC = () => {
   const [open, setOpen] = useState(false);
+  const [detached, setDetached] = useState(false);
   const [duration, setDuration] = useState(260);
   const [easing, setEasing] = useState<MorphEasing>('ease-out');
   const reduced = usePrefersReducedMotion();
@@ -64,7 +65,7 @@ export const DemoT4Morph: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Из меню в крестик"
-        hint="Крайние линии поворачиваются, средняя исчезает."
+        hint="Попробуйте закрыть меню, не перемещая курсор или палец."
         label="Демонстрация морфинга иконки меню в крестик"
         status={`${open ? 'Крестик' : 'Меню'} · ${reduced ? '0 мс' : `${duration} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
       >
@@ -75,6 +76,9 @@ export const DemoT4Morph: FC = () => {
             aria-expanded={open}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             style={{
+              // In the counterexample the close target itself jumps, not the surrounding layout.
+              position: 'relative',
+              left: detached && open ? 'calc(50% - 34px - var(--sp-4))' : 0,
               width: 68,
               height: 68,
               borderRadius: 'var(--ui-control)',
@@ -112,6 +116,9 @@ export const DemoT4Morph: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <StageChip on={detached} onClick={() => { reset(); setDetached(v => !v); }} title="Крестик появляется у правого края">
+          Плохой пример
+        </StageChip>
         <Button className="demo-action" onClick={play} aria-label="Проиграть переход автоматически">
           <span className="demo-button-label"><PlayIcon size={13} /> Проиграть</span>
         </Button>
@@ -146,6 +153,7 @@ type StrokeDir = 'start' | 'end';
 
 export const DemoT4Stroke: FC = () => {
   const [duration, setDuration] = useState(1200);
+  const [loseCheck, setLoseCheck] = useState(false);
   const [dirFocus, setDirFocus] = useState<StrokeDir>('start');
   const [lengths, setLengths] = useState<{ circle: number; check: number } | null>(null);
   const circleRef = useRef<SVGCircleElement | null>(null);
@@ -165,7 +173,11 @@ export const DemoT4Stroke: FC = () => {
   // Таймлайн: круг рисуется на первых 62% длительности, галочка — на оставшихся 38%
   const segStart = duration * 0.62;
   const pCircle = easeInOut(clamp01(clock.t / Math.max(1, segStart)));
-  const pCheck = easeInOut(clamp01((clock.t - segStart) / Math.max(1, duration - segStart)));
+  const checkProgress = clamp01((clock.t - segStart) / Math.max(1, duration - segStart));
+  // A deliberately short-lived result: draw, briefly hold, then erase within the last 38%.
+  const pCheck = loseCheck
+    ? easeInOut(clamp01(checkProgress / 0.6)) * (1 - easeInOut(clamp01(checkProgress * 5 - 4)))
+    : easeInOut(checkProgress);
   const lenC = lengths?.circle ?? 0;
   const lenK = lengths?.check ?? 0;
   const offset = (len: number, p: number, dir: StrokeDir): number => (dir === 'start' ? (1 - p) * len : -(1 - p) * len);
@@ -255,6 +267,9 @@ export const DemoT4Stroke: FC = () => {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} checkpoints={[segStart]} />
+        <StageChip on={loseCheck} onClick={() => setLoseCheck(v => !v)} title="Галочка исчезает в конце">
+          Плохой пример
+        </StageChip>
         <Param
           label="Длительность"
           value={duration}
@@ -289,6 +304,7 @@ const SPARK_COUNT = 8;
 type HeartVariant = 'heart' | 'bookmark';
 
 export const DemoT4Heart: FC = () => {
+  const [hideFill, setHideFill] = useState(false);
   const [variant, setVariant] = useState<HeartVariant>('heart');
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(127);
@@ -398,7 +414,7 @@ export const DemoT4Heart: FC = () => {
                 <path
                   d={variant === 'heart' ? HEART_D : BOOKMARK_D}
                   fill="currentColor"
-                  fillOpacity={liked ? 1 : 0}
+                  fillOpacity={liked && !hideFill ? 1 : 0}
                   stroke="currentColor"
                   strokeWidth={2}
                   strokeLinecap="round"
@@ -424,6 +440,9 @@ export const DemoT4Heart: FC = () => {
           value={variant}
           onChange={setVariant}
         />
+        <StageChip on={hideFill} onClick={() => setHideFill(v => !v)} title="Счётчик меняется, но значок остаётся пустым">
+          Плохой пример
+        </StageChip>
         <Param
           label="Сила пульса"
           value={pulse}
