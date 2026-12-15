@@ -32,6 +32,31 @@ try {
       await page.evaluate(id=>location.hash='#/lesson/'+id,lesson.id);
       await page.getByRole('heading',{name:lesson.title,level:1,exact:true}).waitFor();
       const article=page.locator('.lesson-flow');
+      const demo=article.getByRole('region',{name:'Демонстрация',exact:true});
+      const panel=demo.locator('.lesson-demo-panel');
+      await panel.locator('.demo-stage').waitFor();
+      assert.equal(await panel.locator('header').getByRole('heading',{name:'Демонстрация',level:2}).count(),1);
+      assert.equal(await panel.locator('.demo-instructions').textContent(),lesson.demoGuide);
+      assert.equal(await demo.getByText('Как проверить',{exact:true}).count(),0);
+      assert.deepEqual(await panel.evaluate(card=>{
+        const story=document.querySelector('.lesson-story');
+        const baseStyle=getComputedStyle(story),style=getComputedStyle(card);
+        const heading=card.querySelector('h2').getBoundingClientRect();
+        const guide=card.querySelector('.demo-instructions').getBoundingClientRect();
+        const stage=card.querySelector('.demo-stage').getBoundingClientRect();
+        return [
+          style.backgroundColor===baseStyle.backgroundColor && style.backgroundColor==='rgb(255, 255, 255)',
+          style.paddingLeft===baseStyle.paddingLeft && parseFloat(style.paddingLeft)>0,
+          style.borderRadius===baseStyle.borderRadius && parseFloat(style.borderRadius)>0,
+          guide.top>heading.bottom && stage.top>guide.bottom,
+          Math.abs(heading.left-guide.left)<1 && Math.abs(heading.left-stage.left)<1,
+        ];
+      }),[true,true,true,true,true],width+' card '+lesson.id);
+      if(shots&&[1,8,20,27].includes(lesson.globalNumber)){
+        await panel.scrollIntoViewIfNeeded();
+        await panel.locator('header').scrollIntoViewIfNeeded();
+        await page.screenshot({path:shots+'/demo-'+width+'-'+lesson.id+'.png'});
+      }
       const story=article.locator('.lesson-story');
       const expected=LESSON_STORIES[lesson.id];
       assert.deepEqual(await story.getByRole('heading').allTextContents(),['Что происходит','Зачем это нужно','Почему это работает','Где применить']);
@@ -45,7 +70,7 @@ try {
       const geometry=await article.evaluate(async e=>{
         await document.fonts.ready;
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const els=[...e.querySelectorAll('.lesson-story, .lesson-story p, .comparison-reason, .compare-card, .demo-instructions, .lesson-technical, .lesson-technical p')];
+        const els=[...e.querySelectorAll('.lesson-story, .lesson-story p, .comparison-reason, .compare-card, .lesson-demo-panel, .demo-instructions, .lesson-technical, .lesson-technical p')];
         return els.filter(x=>x.scrollWidth-x.clientWidth>1||x.getBoundingClientRect().right>innerWidth+1).map(x=>[x.className,x.innerText.slice(0,35)]);
       });
       assert.deepEqual(geometry,[],width+' '+lesson.id);
@@ -55,7 +80,7 @@ try {
       }
     }
     assert.deepEqual(faults,[]);
-    console.log(width+': 30 explanations, comparisons, details and responsive geometry');
+    console.log(width+': 30 demo cards, explanations and responsive geometry');
     await page.close();
   }
   for(const input of ['mouse','touch','keyboard','reduced']){

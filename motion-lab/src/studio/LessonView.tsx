@@ -135,8 +135,19 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
 
       {/* Демонстрация */}
       <motion.section variants={item} className="editorial-demonstration" aria-labelledby="demo-heading">
-        <SectionHeading id="demo-heading" title="Демонстрация" />
-        {Demo ? <><p className="demo-instructions"><b>Как проверить</b><span>{lesson.demoGuide}</span></p><DemoBoundary><Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}><Demo /></Suspense></DemoBoundary></> : <div className="card card-pad">Демонстрация временно недоступна.</div>}
+        <Card className="lesson-demo-panel">
+          <header className="lesson-demo-header">
+            <SectionHeading id="demo-heading" title="Демонстрация" />
+            {Demo && <p className="demo-instructions">{lesson.demoGuide}</p>}
+          </header>
+          {Demo ? (
+            <DemoBoundary>
+              <Suspense fallback={<p className="demo-load" role="status">Загружаем демонстрацию…</p>}>
+                <Demo />
+              </Suspense>
+            </DemoBoundary>
+          ) : <p className="muted">Демонстрация временно недоступна.</p>}
+        </Card>
       </motion.section>
 
       {/* Сначала смысл движения и сравнение, затем цифры и настройка. */}

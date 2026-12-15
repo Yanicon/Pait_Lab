@@ -44,7 +44,7 @@
 .lesson-title:focus { outline: none; }
 .lesson-goal { max-width: 75ch; color: var(--ui-muted); }
 .lesson-section-head { margin-bottom: var(--sp-3); }
-.lesson-flow :is(.demo-card, .explain-block-wrap, .task-sheet, .compare-card) {
+.lesson-flow :is(.demo-card, .explain-block-wrap, .task-sheet, .compare-card, .lesson-demo-panel) {
   min-width: 0;
   padding: calc(var(--ui-panel-pad) - 1px);
 }
@@ -99,16 +99,21 @@
 }
 .demo-stage .stage-card > button:focus-visible { outline-offset: -3px; }
 .demo-desc, .demo-note { color: var(--ui-muted); max-width: 80ch; font-size: var(--text-body-size); line-height: var(--lh-body); }
+/* Keep the heading, instructions and interactive scene on one card surface. */
+.lesson-demo-header { margin-bottom: var(--sp-4); }
+.lesson-demo-header .lesson-section-head { margin: 0; }
 .demo-instructions {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--sp-2) var(--sp-4);
-  margin-top: var(--sp-4);
-  padding-inline: var(--ui-panel-pad);
+  margin: var(--sp-2) 0 0;
   color: var(--ui-muted);
-  line-height: var(--lh-body);
+  max-width: 80ch;
+  line-height: var(--text-body-leading);
 }
-.demo-instructions b { color: var(--ui-ink); }
+.lesson-flow .lesson-demo-panel > .demo-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 
 /* Position the controls by their intrinsic role, never by lesson number. */
 .demo-card > .demo-controls {
@@ -414,9 +419,8 @@
   .lesson-flow { gap: var(--sp-5); }
 }
 @container lesson (max-width: 580px) {
-  .compare-grid, .lesson-nav-row, .demo-instructions { grid-template-columns: minmax(0, 1fr); }
+  .compare-grid, .lesson-nav-row { grid-template-columns: minmax(0, 1fr); }
   .lesson-nav-spacer { display: none; }
-  .demo-instructions { padding-inline: 0; }
   .task-body { gap: var(--sp-4); }
   .agent-prompt { padding: var(--sp-3); }
   .task-actions > .btn, .task-complete-row > .btn, .agent-head > .btn, .complete-card > .btn { width: 100%; }
@@ -467,10 +471,6 @@
   color: var(--ui-ink);
 }
 
-/* Read the scene instructions before reaching the interactive surface. */
-.editorial-demonstration .demo-instructions {
-  margin-block: 0 var(--sp-3);
-}
 .lesson-story .explain-divider { margin-block: var(--sp-4); }
 .lesson-technical {
   margin-top: var(--sp-3);
