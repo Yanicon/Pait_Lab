@@ -48,7 +48,7 @@ export function inspectDesign() {
   if (root.scrollWidth>innerWidth+1) failures.add('Horizontal overflow: '+root.scrollWidth+'px');
   if (document.querySelector('.game-host') && root.scrollHeight>innerHeight+1) failures.add('Game page scrolls vertically');
   const role = {
-    card: '.pait-dialog,.spec-chip,.task-interface-note,.demo-card,.compare-card,.explain-block-wrap,.task-sheet,.agent-card,.complete-card,.lesson-nav-card,.modal-panel,.user-menu,.town-overlay,.town-house-card,.x-csense-card,.cg-dock,.ai-sheet,.footer-link,.footer-link-body,.gate-panel,.astryx-card.hero,.astryx-card.topic,.play-surface',
+    card: '.pait-dialog,.spec-chip,.task-interface-note,.demo-card,.compare-card,.explain-block-wrap,.task-sheet,.agent-card,.complete-card,.lesson-nav-card,.modal-panel,.user-menu,.town-overlay,.santa-room-card,.x-csense-card,.cg-dock,.ai-sheet,.footer-link,.footer-link-body,.gate-panel,.astryx-card.hero,.astryx-card.topic,.play-surface',
     control: '.topbar-logo,.town-overlay select,.outline-item,.outline-acc-head,.lesson-row,.btn,.pait-button,.pait-field-control,.field-input,.user-chip,.winter-button,.drawer-fab,.stage-chip,.play-btn,.x-button,.town-pin,.x-csense-cta,.cg-primary,.cg-practice,.cg-hex input',
     tag: '.badge:not(.pait-badge),.task-step-num,.explain-num,.town-pin-dot',
     full: '.pait-badge',
@@ -90,7 +90,7 @@ export function inspectDesign() {
       failures.add(key+' height '+el.offsetHeight+'px (<'+tokens['control-min']+')');
     }
     const fill = el.matches('.task-interface-note,.agent-card,.town-pin-dot,.x-imm-star') ? 'well'
-      : el.matches('.gate-panel,.astryx-card.hero,.astryx-card.topic,.footer-link-body,.pait-dialog,.pait-field-control,.outline,.demo-card,.spec-chip,.explain-block-wrap,.compare-card,.task-sheet,.agent-prompt,.complete-card,.lesson-nav-card,.town-pin,.town-overlay,.town-overlay select,.town-house-card,.play-surface') ? 'surface'
+      : el.matches('.gate-panel,.astryx-card.hero,.astryx-card.topic,.footer-link-body,.pait-dialog,.pait-field-control,.outline,.demo-card,.spec-chip,.explain-block-wrap,.compare-card,.task-sheet,.agent-prompt,.complete-card,.lesson-nav-card,.town-pin,.town-overlay,.town-overlay select,.play-surface') ? 'surface'
       : null;
     if (fill && c.backgroundColor!==tokens[fill]) failures.add(key+' background '+c.backgroundColor+' (expected '+tokens[fill]+')');
     if (el.matches('.outline') && (c.borderTopLeftRadius!==tokens.card || c.borderBottomLeftRadius!==tokens.card)) {

@@ -29,12 +29,11 @@ try{
     await page.getByRole('heading',{name,level:1,exact:true}).waitFor();
     assert.ok(new URL(page.url()).hash.endsWith('/'+slug));
     if(slug==='santa-house'){
-      await page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
-      await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
-      assert.equal(await page.locator('.town-house button,.town-house input,.town-house dialog,.town-house canvas').count(),0);
-      const cabin=page.locator('.town-house-bg[data-renderer=blender-cycles] img');
+      await page.locator('.santa-room-card').waitFor();
+      assert.equal(await page.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
+      const cabin=page.locator('.santa-room-screen[data-renderer=blender-cycles] .santa-room-poster');
       await cabin.evaluate(image=>image.decode());
-      assert.match(await cabin.evaluate(image=>image.currentSrc),/santa-cabin-night-wide\.webp$/);
+      assert.match(await cabin.evaluate(image=>image.currentSrc),/santa\/poster\.webp$/);
     }
     await page.getByRole('link',{name:'К карте',exact:true}).click();
     await town.waitFor();
@@ -43,10 +42,10 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-tall-clean.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
   await page.getByRole('button',{name:'Дом Санты',exact:true}).press('Enter');
-  const portrait=page.locator('.town-house-bg img');
+  const portrait=page.locator('.santa-room-poster');
   await portrait.evaluate(image=>image.decode());
-  assert.match(await portrait.evaluate(image=>image.currentSrc),/santa-cabin-night-tall\.webp$/);
-  await page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
+  assert.match(await portrait.evaluate(image=>image.currentSrc),/santa\/poster\.webp$/);
+  await page.locator('.santa-room-card').waitFor();
   await page.getByRole('link',{name:'К карте',exact:true}).click();
   await town.waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});

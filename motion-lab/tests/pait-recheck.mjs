@@ -81,11 +81,14 @@ try{
   if(shots)await p.screenshot({path:shots+'/plaza-desktop.png'});
   const go=async path=>p.evaluate(v=>{location.hash='#/games/'+v;},path);
   await go('santa-house');
-  await p.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
-  await p.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
-  assert.equal(await p.locator('.town-house button, .town-house input, .town-house dialog').count(),0);
+  const card=p.locator('.santa-room-card');
+  await card.waitFor();
+  const greeting=await card.getAttribute('data-greeting');
+  assert.equal(await p.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
+  await p.getByRole('button',{name:'Послушать Санту'}).waitFor();
   await p.reload();
-  await p.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
+  await card.waitFor();
+  assert.equal(await card.getAttribute('data-greeting'),greeting);
   await p.setViewportSize({width:320,height:256});
   await go('color-gessr');
   await p.getByRole('button',{name:'Тренировка без таймера'}).click();

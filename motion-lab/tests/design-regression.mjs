@@ -131,7 +131,7 @@ async function visit(width,height) {
   await audit('16-settings');
   await page.keyboard.press('Escape');
   for(const [name,selector,id] of [
-    ['Дом Санты','.town-house-card','17-santa'],
+    ['Дом Санты','.santa-room-card','17-santa'],
     ['Color Sense','.x-csense-card','18-sense'],
     ['Color Gessr','.cg-dock','19-gessr'],
     ['Figma Airlines','.ai-tools','20-airlines'],

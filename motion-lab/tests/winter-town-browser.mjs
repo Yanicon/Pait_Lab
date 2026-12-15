@@ -74,10 +74,9 @@ try{
   console.log('City, four destinations and all common menus fit five viewports; retired routes return to city.');
   await page.setViewportSize({width:320,height:568});
   await nav('santa-house','Дом Санты');
-  const greeting=page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true});
+  const greeting=page.locator('.santa-room-card');
   await greeting.waitFor();
-  await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
-  assert.equal(await page.locator('.town-house button, .town-house input, .town-house dialog').count(),0);
+  assert.equal(await page.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
   const old=await page.evaluate(()=>{
     const profile=JSON.parse(localStorage.getItem('pait-lab-next:motionlab.session.v1')).id;
     const key='pait-lab-next:winter-town/score-v1/'+encodeURIComponent(profile);

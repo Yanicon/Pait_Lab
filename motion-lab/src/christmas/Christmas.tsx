@@ -7,16 +7,16 @@ import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
-import { christmasArt, GameButton, GameDialog, Panel } from './kit';
+import { GameButton, GameDialog, Panel } from './kit';
 import { createChristmasAudio } from './audio';
 import { createMapMusic } from './mapMusic';
 import { MapMusicCredits } from './MapMusicCredits';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
 import './immersive.css';
-import './town-shell.css';
 import './music.css';
 
+const SantaHouse = lazy(() => import('./santa/SantaHouse'));
 const TownMap = lazy(() => import('./city/TownMap'));
 const ColorSense = lazy(() => import('./colorSense/ColorSense'));
 const ColorGessr = lazy(() => import('./colorGessr/ColorGessr'));
@@ -147,26 +147,6 @@ function downloadTownDiploma(name:string, source:HTMLElement){
   const link=document.createElement('a');link.href=file;link.download='PAIT-Lab-Zimniy-Gorod.svg';link.click();
   setTimeout(()=>URL.revokeObjectURL(file),2000);
 }
-function SantaHouse(){
-  return <section className="town-house" aria-labelledby="town-house-title">
-    <picture className="town-house-bg" data-renderer="blender-cycles" aria-hidden="true">
-      <source media="(max-width: 820px) and (orientation: portrait)" srcSet={christmasArt('santa-cabin-night-tall')}/>
-      <img src={christmasArt('santa-cabin-night-wide')} alt="" decoding="async" fetchPriority="high"/>
-    </picture>
-    <div className="town-house-layout">
-      <article className="town-house-card">
-        <p className="town-house-kicker">Открытка из Зимнего города · 2027</p>
-        <h2 id="town-house-title">С Новым годом и Рождеством!</h2>
-        <p className="town-house-wish">Пусть в новом году будет больше смелых идей, добрых коллег и вечеров, когда можно закрыть Figma и выдохнуть.</p>
-        <section className="town-house-advice" aria-labelledby="town-house-advice-title">
-          <h3 id="town-house-advice-title">Совет дизайнерам на 2027 год</h3>
-          <p>Перед тем как рисовать экран, запишите, кому он помогает, что человек хочет сделать и как вы поймёте, что у него получилось. Покажите черновик человеку из вашей аудитории. Не подсказывайте: посмотрите, на каком шаге он замешкается.</p>
-        </section>
-        <p className="town-house-signature">С теплом, Санта</p>
-      </article>
-    </div>
-  </section>;
-}
 const titles={menu:'Игровое меню',settings:'Настройки',ratings:'Рейтинг',awards:'Достижения',help:'Как играть',progress:'Мой прогресс'};
 function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:GamesRoute}) {
   const [progress,setProgress]=useState(()=>loadProgress(profile));
@@ -261,7 +241,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     <div className="x-imm-arena" data-mode={game?'game':'town'}>
       <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
         {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&<SantaHouse/>}
+        {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}

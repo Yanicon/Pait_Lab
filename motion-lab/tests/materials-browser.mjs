@@ -41,15 +41,13 @@ async function winter(withTextures) {
   const ground=await page.locator('.town-ground').screenshot(shots?{path:resolve(shots,withTextures?'snow-map.png':'snow-fallback.png')}:undefined);
   if(shots)await page.screenshot({path:resolve(shots,withTextures?'map.png':'map-fallback.png')});
   await page.getByRole('button',{name:'Дом Санты',exact:true}).click();
-  const room=page.locator('.town-house-bg[data-renderer="blender-cycles"] img');
+  const room=page.locator('.santa-room-screen[data-renderer="blender-cycles"] .santa-room-poster');
   await room.waitFor();
   await room.evaluate(image=>image.decode());
-  assert.equal(await page.locator('.town-house canvas').count(),0);
+  assert.equal(await page.locator('.santa-house canvas').count(),0);
   const house=await room.screenshot(shots?{path:resolve(shots,withTextures?'cycles-house.png':'cycles-house-offline-materials.png')}:undefined);
   if(shots)await page.screenshot({path:resolve(shots,withTextures?'house.png':'house-fallback.png')});
-  await page.getByRole('heading',{name:'С Новым годом и Рождеством!',exact:true}).waitFor();
-  await page.getByRole('heading',{name:'Совет дизайнерам на 2027 год',exact:true}).waitFor();
-  assert.equal(await page.locator('.town-house button').count(),0);
+  await page.locator('.santa-room-card').waitFor();
   if(withTextures)assert.deepEqual([...delivered].sort(),['oak-diffuse.webp','oak-roughness.webp','snow-diffuse.webp','snow-normal.webp','snowy-forest-light.hdr']);
   else assert.equal(delivered.size,0);
   await page.close();
