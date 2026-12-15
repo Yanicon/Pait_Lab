@@ -234,6 +234,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
       <nav className="x-imm-top-actions" aria-label="Игровая навигация">
+        {game==='santa'&&<div id="santa-room-shortcuts"/>}
         {game&&game!=='santa'&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:' / '+TOWN_MAX}</span></span>}
         <GameButton primary className="x-menu-toggle" aria-haspopup="dialog" aria-expanded={Boolean(overlay)} onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
       </nav>

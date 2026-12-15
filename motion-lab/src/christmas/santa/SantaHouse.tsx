@@ -1,30 +1,45 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { storage } from '../../storage';
 import { gameURL } from '../../games/winterRoutes';
 import { GameButton } from '../kit';
 import { beginSantaVisit, endSantaVisit, santaAsset, type SantaGreeting } from './greetings';
 import './santa-house.css';
 
-const LINE = 'Ho - Ho - Ho, С Новым годом, Дизайнеры!';
+const LINE = 'Хо-хо-хо! С Новым годом, дизайнеры!';
 const CUE_FROM = 5.72;
 const CUE_UNTIL = 10.22;
-const SPEECH_INTERVAL = 5;
+const SPEECH_PERIOD = 55;
 const ROOM = gameURL('santa');
-const POSTER = santaAsset('poster.webp');
+const POSTER = santaAsset('room-cycles.webp');
 const SPEECH = santaAsset('voice.m4a');
+const SCENE = santaAsset('room-motion.mp4');
 
 type VoiceAccess = 'idle' | 'allowed' | 'blocked' | 'error';
+type RoomIcon = 'play' | 'pause' | 'voice' | 'muted' | 'letter';
+const ICON: Record<RoomIcon,string> = {
+  play:'M8 5.5v13l10-6.5z',
+  pause:'M9 5v14m6-14v14',
+  voice:'M4 10h4l4-4v12l-4-4H4zm11-1a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12',
+  muted:'M4 10h4l4-4v12l-4-4H4zm12 0 4 4m0-4-4 4',
+  letter:'m4 10 8-5 8 5v8H4zm0 0 8 5 8-5',
+};
+function Icon({kind}: {kind:RoomIcon}) {
+  return <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"
+    fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[kind]}/></svg>;
+}
+
 interface SantaHouseProps {
-  profile: string;
-  motion: boolean;
-  sound: boolean;
-  paused: boolean;
+  profile: string; motion: boolean; sound: boolean; paused: boolean;
 }
 
 export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProps) {
   const [greeting, setGreeting] = useState<SantaGreeting>();
+  const [shortcuts, setShortcuts] = useState<HTMLElement|null>(null);
+  const [postcard, setPostcard] = useState(true);
   const [stopped, setStopped] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [videoVisible,setVideoVisible] = useState(false);
   const [access, setAccess] = useState<VoiceAccess>('idle');
   const [speaking, setSpeaking] = useState(false);
   const [captions, setCaptions] = useState(false);
@@ -32,11 +47,12 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
   const [muted, setMuted] = useState(() => storage.getItem(soundKey) === '1');
   const audio = useRef<HTMLAudioElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const clock = useRef({last: 0, cycle: 0, spoken: -1});
+  const clock = useRef({elapsed:0, spoken:-1, videoTime:0, videoCycle:0});
   const generation = useRef(0);
-  const moving = motion && !stopped && !videoFailed;
+  const moving = motion && !stopped;
 
   useLayoutEffect(() => {
+    setShortcuts(document.getElementById('santa-room-shortcuts'));
     setGreeting(beginSantaVisit(profile));
     return () => {
       // A hard reload retains the current card; navigating out draws anew when returning.
@@ -57,23 +73,9 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
   useEffect(() => {
     if (!sound || muted || paused) stopVoice();
   }, [sound, muted, paused, stopVoice]);
-  useEffect(() => {
-    if (stopped || !motion) stopVoice();
-  }, [stopped, motion, stopVoice]);
+  useEffect(() => () => { generation.current++; }, []);
 
-  useEffect(() => {
-    const player = video.current;
-    if (!player) return;
-    let disposed = false;
-    if (paused || !moving) player.pause();
-    else void player.play().catch((error: unknown) => {
-      // Only a playback policy needs a Play gesture; normal pausing and unmounts do not.
-      if (!disposed && error instanceof DOMException && error.name === 'NotAllowedError') setStopped(true);
-    });
-    return () => { disposed = true; player.pause(); };
-  }, [moving, paused]);
-
-  const playVoice = (manual = false, offset = 0) => {
+  const playVoice = useCallback((manual = false, offset = 0) => {
     const player = audio.current;
     if (!player || paused || !sound || (!manual && muted)) return;
     const request = ++generation.current;
@@ -87,23 +89,55 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
       setAccess(error instanceof DOMException && error.name === 'NotAllowedError' ? 'blocked' : 'error');
       setSpeaking(false);
     });
+  }, [muted, paused, sound]);
+
+  useEffect(() => {
+    const player=video.current;
+    if (!player) return;
+    let active=true;
+    if (!moving || paused) player.pause();
+    else void player.play().catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof DOMException && error.name === 'NotAllowedError') setStopped(true);
+      else if (!(error instanceof DOMException && error.name === 'AbortError')) setVideoFailed(true);
+    });
+    return () => {active=false; player.pause();};
+  }, [moving, paused, videoFailed]);
+
+  const cueAt = useCallback((cycle:number,time:number) => {
+    const within = time >= CUE_FROM && time < CUE_UNTIL;
+    setCaptions(within);
+    if (within && clock.current.spoken !== cycle) {
+      clock.current.spoken = cycle;
+      if (access !== 'blocked' && access !== 'error') playVoice(false, time - CUE_FROM);
+    }
+  }, [access, playVoice]);
+
+  const onVideoTime = () => {
+    const player=video.current;
+    if (!player || player.paused || paused || !moving) return;
+    const time=player.currentTime;
+    const timer=clock.current;
+    if (time+.5 < timer.videoTime) timer.videoCycle++;
+    timer.videoTime=time;
+    if (timer.videoCycle%5===0) cueAt(timer.videoCycle/5,time);
+    else setCaptions(false);
   };
 
-  const tick = () => {
-    const player = video.current;
-    if (!player || !moving || paused || player.paused) return;
-    const t = player.currentTime;
-    const timer = clock.current;
-    if (t + .5 < timer.last) timer.cycle++;
-    timer.last = t;
-    const cue = timer.cycle % SPEECH_INTERVAL === 0;
-    const within = t >= CUE_FROM && t < CUE_UNTIL;
-    setCaptions(cue && within);
-    if (cue && within && timer.spoken !== timer.cycle) {
-      timer.spoken = timer.cycle;
-      if (access !== 'blocked' && access !== 'error') playVoice(false, t - CUE_FROM);
-    }
-  };
+  useEffect(() => {
+    if (!moving || paused) {setCaptions(false); return;}
+    if (!videoFailed) return;
+    let previous = performance.now();
+    const tick = () => {
+      const now = performance.now();
+      if (document.visibilityState==='visible') clock.current.elapsed += Math.min(0.25, (now-previous)/1000);
+      previous = now;
+      const elapsed=clock.current.elapsed;
+      cueAt(Math.floor(elapsed/SPEECH_PERIOD),elapsed%SPEECH_PERIOD);
+    };
+    const timer=window.setInterval(tick,150);
+    return () => window.clearInterval(timer);
+  }, [moving, paused, videoFailed, cueAt]);
 
   const toggleVoice = () => {
     if (!sound) return;
@@ -113,56 +147,67 @@ export default function SantaHouse({profile,motion,sound,paused}: SantaHouseProp
       stopVoice();
       return;
     }
-    if (!moving && speaking) {
-      stopVoice();
-      return;
-    }
+    if (!moving && speaking) { stopVoice(); return; }
     setMuted(false);
     storage.setItem(soundKey, '0');
-    // Run inside this real gesture. Future phrases remain governed by the loop interval.
-    if (moving && video.current && video.current.readyState > 0) {
-      clock.current.spoken = clock.current.cycle;
-      clock.current.last = CUE_FROM;
-      video.current.currentTime = CUE_FROM;
+    // Real gesture unlocks sound; do not interrupt a manual phrase with an automatic one.
+    if (moving) {
+      const timer=clock.current;
+      if (video.current && video.current.readyState>0) {
+        timer.spoken=Math.floor(timer.videoCycle/5);
+        timer.videoTime=CUE_FROM;
+        video.current.currentTime=CUE_FROM;
+      } else {
+        const cycle=Math.floor(timer.elapsed/SPEECH_PERIOD);
+        timer.spoken=cycle;
+        timer.elapsed=cycle*SPEECH_PERIOD+CUE_FROM;
+      }
     }
     playVoice(true);
   };
 
   const toggleMotion = () => {
-    const player=video.current;
-    if (!moving && player && stopped && !videoFailed) {
-      // A device may have blocked the initial muted autoplay. Use the same gesture.
-      void player.play().catch(() => setStopped(true));
-    }
+    if (moving) stopVoice();
+    else if (video.current) void video.current.play().catch(()=>{});
     setStopped(value => !value);
   };
 
   const voiceLabel = !sound ? 'Звук выключен'
     : !moving ? (speaking ? 'Остановить звук' : 'Послушать Санту')
     : access === 'allowed' && !muted ? 'Выключить звук' : 'Включить звук';
+  const motionLabel = stopped ? 'Продолжить' : 'Пауза';
+  const postcardLabel = postcard ? 'Скрыть открытку' : 'Показать открытку';
+  const controls = <div className="santa-room-controls" role="group" aria-label="Управление сценой">
+    {motion && <GameButton iconOnly icon={<Icon kind={stopped?'play':'pause'}/>} aria-label={motionLabel} title={motionLabel} onClick={toggleMotion} disabled={paused}/>}
+    <GameButton iconOnly icon={<Icon kind={sound && !muted ? 'voice':'muted'}/>} aria-label={voiceLabel} onClick={toggleVoice} disabled={!sound || paused}
+      title={!sound ? 'Игровые звуки отключены в настройках' : voiceLabel}/>
+    <GameButton iconOnly icon={<Icon kind="letter"/>} aria-label={postcardLabel} aria-expanded={postcard} aria-controls="santa-room-card"
+      title={postcardLabel} onClick={()=>setPostcard(value=>!value)} disabled={paused}/>
+  </div>;
 
   return <section className="santa-house" aria-label="Гостиная Санты" data-room-motion={moving && !paused}>
+    {shortcuts ? createPortal(controls,shortcuts) : controls}
+    <div className="santa-room-haze" style={{backgroundImage:`url("${POSTER}")`}} aria-hidden="true"/>
     <div className="santa-room-layout">
       <figure className="santa-room-film" aria-labelledby="santa-room-scene-title">
         <div className="santa-room-screen" data-renderer="blender-cycles">
-          <img className="santa-room-poster" src={POSTER} alt="Санта с кружкой и печеньем у камина. Рядом украшенная ёлка." fetchPriority="high"/>
-          {motion && !videoFailed && <video ref={video} className="santa-room-video" src={santaAsset('scene.mp4')}
-            poster={POSTER} muted={true} loop={true} playsInline={true} preload="metadata" aria-hidden="true"
-            onTimeUpdate={tick} onError={() => {setVideoFailed(true);setCaptions(false);}}/>}
+          <div className="santa-room-plate">
+            <img className="santa-room-poster" src={POSTER} alt="Санта с кружкой и печеньем у камина. Рядом украшенная ёлка и чёрно-белый кот." fetchPriority="high"/>
+            {motion && !videoFailed && <video className="santa-room-video" ref={video} src={SCENE} muted loop playsInline
+              preload="metadata" aria-hidden="true" data-visible={videoVisible}
+              onPlaying={()=>setVideoVisible(true)} onTimeUpdate={onVideoTime}
+              onError={()=>{setVideoFailed(true);setCaptions(false);}}/>}
+            {motion && videoFailed && <div className="santa-room-ambience" aria-hidden="true">
+              <div className="santa-room-cat"><img src={POSTER} alt="" draggable={false}/></div>
+              <i className="santa-room-firelight"/><i className="santa-room-twinkle"/>
+            </div>}
+          </div>
           {(speaking || (moving && !paused && captions)) && <p className="santa-room-caption" aria-hidden="true">{LINE}</p>}
         </div>
-        <figcaption className="santa-room-toolbar">
-          <strong id="santa-room-scene-title">У камина</strong>
-          <span className="x-sr">Реплика Санты: {LINE}</span>
-          <div className="santa-room-controls" role="group" aria-label="Управление сценой">
-            {motion && !videoFailed && <GameButton onClick={toggleMotion} disabled={paused}>{stopped?'Продолжить':'Пауза'}</GameButton>}
-            <GameButton onClick={toggleVoice} disabled={!sound || paused}
-              title={!sound ? 'Игровые звуки отключены в настройках' : undefined}>{voiceLabel}</GameButton>
-          </div>
-        </figcaption>
+        <figcaption className="x-sr" id="santa-room-scene-title">У камина. Реплика Санты: {LINE}</figcaption>
         <audio ref={audio} src={SPEECH} preload="none" onEnded={() => setSpeaking(false)} aria-hidden="true" />
       </figure>
-      {greeting && <article className="santa-room-card" data-greeting={greeting.id} aria-labelledby="santa-greeting-title">
+      {greeting && <article className="santa-room-card" id="santa-room-card" hidden={!postcard} data-greeting={greeting.id} aria-labelledby="santa-greeting-title">
         <div className="santa-card-art">
           <img src={greeting.image} alt={greeting.art} width="640" height="640" decoding="async" />
         </div>

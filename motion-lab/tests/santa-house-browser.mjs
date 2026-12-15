@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const greetings=JSON.parse(await readFile(new URL('../src/christmas/santa/greetings.json',import.meta.url),'utf8'));
-const SIZES=[[320,568],[390,844],[768,980],[1440,900],[568,320],[700,300]];
+const SIZES=[[320,568],[390,844],[768,980],[1440,900],[1366,768],[568,320],[700,300]];
 const ROOM='#/games/santa-house', MAP='#/games';
 const out=process.env.PAIT_SANTA_SHOTS;
 if(out) await mkdir(out,{recursive:true});
@@ -35,6 +35,13 @@ const stateFor = page => page.evaluate(() => ({
 }));
 async function boxes(page, width, height, card) {
   await page.setViewportSize({width,height});
+  await page.waitForFunction(([w,h]) => innerWidth===w && innerHeight===h &&
+    matchMedia('(min-width:980px) and (min-height:660px)').matches===(w>=980&&h>=660) &&
+    matchMedia('(max-width:520px) and (min-height:650px)').matches===(w<=520&&h>=650),[width,height]);
+  if (width>=980 && height>=660) await page.waitForFunction(() => {
+    const layout=document.querySelector('.santa-room-layout');
+    return layout && getComputedStyle(layout).display==='block' && layout.clientWidth>=innerWidth-1;
+  });
   const data = await page.locator('.santa-room-layout').evaluate(async node => {
     await document.fonts.ready; await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
     const q=(sel)=>node.querySelector(sel);
@@ -46,7 +53,9 @@ async function boxes(page, width, height, card) {
       h:q('.santa-room-card').clientHeight, scroll:q('.santa-room-card').scrollHeight,
       artFit:getComputedStyle(q('.santa-card-art img')).objectFit,
       filmFit:getComputedStyle(q('.santa-room-poster')).objectFit,
-      buttons:[...node.querySelectorAll('.santa-room-controls button')].map(btn=>[rect(btn),btn.textContent]),
+      buttons:[...document.querySelectorAll('.santa-room-controls button')].map(btn=>[rect(btn),btn.getAttribute('aria-label')]),
+      header:rect(document.querySelector('.x-imm-top')),
+      headerColor:getComputedStyle(document.querySelector('.x-imm-route h1')).color,
       doc:[document.documentElement.scrollWidth,window.scrollY,getComputedStyle(document.documentElement).overflowY],
     };
   });
@@ -54,11 +63,17 @@ async function boxes(page, width, height, card) {
   const within=(a,b)=>a[0]>=b[0]-1&&a[1]>=b[1]-1&&a[2]<=b[2]+1&&a[3]<=b[3]+1;
   for (const part of ['frame','film','card','copy','art']) assert.ok(within(data[part],data.available),tag+' '+part+JSON.stringify(data));
   assert.ok(within(data.copy,data.card) && within(data.art,data.card),tag+' fits card');
-  assert.ok(data.card[0]>=data.film[2]-1 || data.card[1]>=data.film[3]-1,tag+' overlaps '+JSON.stringify(data));
+  if(width>=980 && height>=660) {
+    assert.equal(data.headerColor,'rgb(255, 243, 221)',tag+' contrast-safe room title');
+    assert.ok(data.card[0]>width*.58,tag+' card clear of Santa and the cat');
+    assert.ok(Math.abs((width-data.card[2])-width*.062)<2,tag+' card margin');
+    if(width===1440) assert.ok(Math.abs(data.card[2]-data.card[0]-422)<2,tag+' enlarged card size');
+  } else assert.ok(data.card[0]>=data.film[2]-1 || data.card[1]>=data.film[3]-1,tag+' overlaps '+JSON.stringify(data));
   assert.ok(data.scroll<=data.h+1,tag+' entire letter fits');
   assert.deepEqual([data.artFit,data.filmFit],['contain','contain'],tag+' frame not cropped');
   assert.ok(data.doc[0]<=width+1 && data.doc[1]===0 && data.doc[2]==='hidden',tag+' no document scroll '+JSON.stringify(data));
-  for(const [button,label] of data.buttons) assert.ok(within(button,data.film) && button[3]-button[1]>=43,tag+' '+label+' control');
+  for(const [button,label] of data.buttons) assert.ok(within(button,data.header) && button[3]-button[1]>=43 && button[2]-button[0]>=43,tag+' '+label+' control');
+  for(let i=1;i<data.buttons.length;i++) assert.ok(data.buttons[i][0][0]>=data.buttons[i-1][0][2],tag+' controls overlap');
 }
 
 try {
@@ -70,11 +85,19 @@ try {
   const first = await id(page), snapshot = await scoreStorage(page), initial = await stateFor(page);
   assert.deepEqual(initial.local.map(([,cursor])=>cursor),['1'],'one draw');
   assert.deepEqual(initial.tab.map(([,item])=>item),[first]);
-  await page.locator('.santa-room-poster').evaluate(img=>img.decode());
+  const poster=page.locator('.santa-room-poster');
+  assert.match(await poster.getAttribute('src'),/room-cycles\.webp$/);
+  await poster.evaluate(img=>img.decode());
+  assert.deepEqual(await poster.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[1440,810]);
   await page.reload();await sawRoom(page);
   assert.equal(await id(page),first,'reload keeps the current greeting');
   assert.deepEqual(await stateFor(page),initial,'refresh does not consume another');
-  assert.equal(await page.locator('.santa-room-video').count(),0,'reduced motion never loads animation');
+  assert.equal(await page.locator('.santa-room-video,.santa-room-ambience').count(),0,'reduced motion never loads animation');
+  const cardToggle=page.getByRole('button',{name:'Скрыть открытку'});
+  await cardToggle.click();
+  assert.equal(await page.locator('.santa-room-card').isVisible(),false);
+  await page.getByRole('button',{name:'Показать открытку'}).click();
+  assert.equal(await id(page),first,'hide and show do not change the greeting');
   const seen = new Set();
   for(let i=0;i<20;i++) {
     const next = await id(page), index = greetings.findIndex(c=>c.id===next), card = greetings[index];
@@ -99,7 +122,7 @@ try {
   assert.equal(await page.getByRole('button',{name:'Послушать Санту'}).count(),1);
   await page.getByRole('button',{name:'Послушать Санту'}).click();
   await page.getByRole('button',{name:'Остановить звук'}).waitFor();
-  assert.equal(await page.locator('.santa-room-caption').innerText(),'Ho - Ho - Ho, С Новым годом, Дизайнеры!');
+  assert.equal(await page.locator('.santa-room-caption').innerText(),'Хо-хо-хо! С Новым годом, дизайнеры!');
   await page.getByRole('button',{name:'Остановить звук'}).click();
   assert.equal(await page.locator('.santa-room-film audio').evaluate(a=>a.paused),true);
   await go(page,'#');
@@ -130,6 +153,7 @@ try {
   await enter(voice,'Проверка сцены');
   const video=voice.locator('.santa-room-video'), audio=voice.locator('.santa-room-film audio');
   await video.waitFor();
+  assert.match(await video.getAttribute('src'),/room-motion\.mp4$/);
   await voice.waitForFunction(()=>{const v=document.querySelector('.santa-room-video');return v && v.readyState>=2 && !v.paused;});
   assert.equal(await video.evaluate(v=>v.muted),true,'ambient video never leaks dialogue each loop');
   assert.deepEqual(await video.evaluate(v=>[v.videoWidth,v.videoHeight]),[768,432]);
@@ -143,10 +167,11 @@ try {
   }),t);
   await seek(6);
   await voice.locator('.santa-room-caption').waitFor();
+  if(out) await voice.screenshot({path:out+'/santa-live-motion-1440x900.png'});
   assert.equal(await audio.evaluate(a=>a.paused),true,'browser autoplay block does not remove captions');
   await voice.getByRole('button',{name:'Включить звук'}).click();
   await voice.getByRole('button',{name:'Выключить звук'}).waitFor();
-  assert.equal(await voice.locator('.santa-room-caption').innerText(),'Ho - Ho - Ho, С Новым годом, Дизайнеры!');
+  assert.equal(await voice.locator('.santa-room-caption').innerText(),'Хо-хо-хо! С Новым годом, дизайнеры!');
   await audio.evaluate(a=>{a.currentTime=a.duration;});
   const loopEnd = await video.evaluate(v=>v.duration - .18);
   await seek(loopEnd); await seek(.1); await seek(6);
@@ -170,8 +195,18 @@ try {
   await voice.getByRole('button',{name:'Включить звук'}).waitFor();
   assert.equal(await audio.evaluate(a=>a.paused),true,'scene mute survives reload');
   await voice.close();
+  const fallback = await browser.newPage({viewport:{width:390,height:844}});
+  await fallback.route('**/room-motion.mp4', route=>route.abort());
+  await enter(fallback,'Проверка сбоя видео');
+  await fallback.locator('.santa-room-ambience').waitFor();
+  assert.equal(await fallback.locator('.santa-room-video').count(),0);
+  await fallback.getByRole('button',{name:'Пауза',exact:true}).click();
+  assert.equal(await fallback.locator('.santa-house').getAttribute('data-room-motion'),'false');
+  await fallback.getByRole('button',{name:'Послушать Санту'}).click();
+  await fallback.locator('.santa-room-caption').waitFor();
+  await fallback.close();
   assert.deepEqual(errors,[]);
-  console.log('20 greetings/art pairings, 120 fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, voice, mute and pause verified.');
+  console.log('20 greetings/art pairings, 140 fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, voice, captions, mute, pause, disclosure and failed-media fallback verified.');
 } finally {
   await browser.close(); await new Promise(done=>host.httpServer.close(done));
 }
