@@ -62,11 +62,12 @@ function fallbackLayout(f: NightFrame) {
   return {x,y,u,wide,beyondRail,openLawns,booth,cocoa,gifts,toss,build,worldMarket:false,cocoaUnit:booth,cocoaNearSanta:false};
 }
 
-// A small forecourt on the snow downhill of Santa’s house, in front of the
-// firs. Coordinates are Blender world positions, not offsets from the title.
+// Middle of the open snow to Santa's left, between the upper firs and
+// the foreground props. The first point is the source-scene ground sample
+// closest to the centre of the requested crop, adjusted for the booth height.
 const cocoaForecourt:readonly XYZ[]=[
-  [-2.73,4.91,-.175],[-2.35,5.27,-.175],[-2.63,5.55,-.176],[-2.78,5.43,-.176],
-  [-2.16,4.96,-.175],[-2.9,5.31,-.173],[-2.51,5.03,-.176],[-2.43,5.64,-.175],
+  [-11.4683,-4.1202,-.1741],[-10.9833,-4.6052,-.189],[-11.6613,-3.3498,-.1557],
+  [-12.7472,-3.4186,-.1643],[-11.8565,-2.5772,-.1397],[-12.6831,-2.328,-.1775],
 ];
 const targetBox=(spot:Point,scale:number)=>{
   const t=marketTarget(spot,scale);
@@ -115,7 +116,7 @@ export function festivalLayout(f:NightFrame,bounds:readonly ActorBox[]=noActorBo
   const giftHull=sweep([asPair(layout.gifts)],2.50*layout.booth,2.1*layout.booth,1.35*layout.booth,.77*layout.booth);
   for(const p of cocoaForecourt){
     const [x,y]=nightProject(f,...p),spot={x,y};
-    const unit=.78*u;
+    const unit=u;
     const touch=targetBox(spot,unit);
     const hull=sweep([[x,y]],2.50*unit,2.1*unit,1.35*unit,.77*unit);
     if(!within(touch)||!within(hull)||bounds.some(b=>intersects(b,touch,2)||intersects(b,hull,1)))continue;

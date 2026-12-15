@@ -59,7 +59,10 @@ export function nightFrame(w:number,h:number):NightFrame{
   // leaving side bars of empty snow. Everything shares this one scale.
   const cover=Math.max(w/art.width,h/art.height);
   const s=Math.max(cover,Math.min(desired,sideLimit,heightLimit));
-  const aim=h<325?h*.475:h*.46;
+  // Lower the artwork a little so the upper firs and roofs have room.
+  // Leave the short-layout control dock extra clearance and keep the new
+  // aim inside the actual overscan via fit(), without changing zoom.
+  const aim=h<325?h*.475+Math.min(7,h*.026):h*.46+Math.min(32,h*.0375);
   const fit=(size:number,origin:number,viewport:number,goal:number)=>
     Math.min(-origin*s,Math.max(viewport-(origin+size)*s,goal));
   const left=fit(art.width,art.left,w,w*.48-plate.zero[0]*s);
