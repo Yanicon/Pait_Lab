@@ -63,7 +63,10 @@ try{
     URL.revokeObjectURL(url);
     const sheet=new Image();
     sheet.src=base+'christmas/night/festival-atlas.webp';
-    await sheet.decode();
+    const snowWide=new Image(), snowCompact=new Image();
+    snowWide.src=base+'christmas/night/snow-play-wide.webp';
+    snowCompact.src=base+'christmas/night/snow-play-compact.webp';
+    await Promise.all([sheet.decode(),snowWide.decode(),snowCompact.decode()]);
     const f=nightFrame(1440,828), {toss,build,herd,u,x,y}=festivalLayout(f);
     const canvas=document.createElement('canvas');
     canvas.width=f.w;canvas.height=f.h;
@@ -76,15 +79,17 @@ try{
     }
     function sample(t,open=false){
       c.clearRect(0,0,f.w,f.h);
-      paintFestival(c,f,sheet,t,{cocoa:open,gifts:open},0);
+      paintFestival(c,f,sheet,t,{cocoa:open,gifts:open},0,false,undefined,{snowWide,snowCompact});
       return {
-        flight:region(toss,-.35,-2.16,.7,.76),
-        head:region(build,.82,-1.72,.63,.80),
+        // Measure the airborne ball and assembled head on the two Cycles strips,
+        // not at the former vector animation's higher trajectory.
+        flight:region(toss,-.52,-1.23,.84,.48),
+        head:region(build,.48,-1.67,.66,.82),
         path:region(herd,-5.3,-1.8,1.3,2.1),
         presents:region({x,y},-2,.35,1.2,.95),
       };
     }
-    return {start:sample(0),later:sample(.9),built:sample(8.7),gifts:sample(8.7,true)};
+    return {start:sample(0),later:sample(.9),built:sample(6.45),gifts:sample(6.45,true)};
   },{src:outputFiles[0].text,base});
   assert.ok(result.start.flight>15&&result.later.flight===0,'The snowball must cross the air and land');
   assert.ok(result.start.head===0&&result.built.head>70,'The rolling snowball must become a snowman');

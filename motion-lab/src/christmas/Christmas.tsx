@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, use
 import { Button } from '@astryxdesign/core/Button';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { useReducedMotion } from 'framer-motion';
+import { usePrefersReducedMotion } from '../demos/useClock';
 import { useAuth } from '../auth/AuthContext';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
@@ -154,7 +154,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const [overlay,setOverlay]=useState<Overlay>(null);
   const [toast,setToast]=useState('');
   const [hidden,setHidden]=useState(()=>document.hidden);
-  const systemReduced=Boolean(useReducedMotion());
+  const systemReduced=usePrefersReducedMotion();
   const current=useRef(progress), currentBook=useRef(book), toastTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
   const audio=useRef<ReturnType<typeof createChristmasAudio>>(undefined);
   if(!audio.current)audio.current=createChristmasAudio();

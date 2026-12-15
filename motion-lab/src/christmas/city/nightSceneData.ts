@@ -1,6 +1,6 @@
 // Calibrated against the approved Blender isometric camera; coordinates are Blender X/Y/Z.
-export const wide={"width":1640,"height":1025,"zero":[802.134719,543.442572],"dx":[31.342003,18.095352],"dy":[31.342003,-18.095321],"dz":[0.0,-36.190673],"file":"night-village-wide-clean.webp"} as const;
-export const tall={"width":750,"height":1060,"zero":[362.434074,551.764122],"dx":[22.045121,12.727765],"dy":[22.045076,-12.727734],"dz":[2.2e-05,-25.455468],"file":"night-village-tall-clean.webp"} as const;
+export const wide={"width":1640,"height":1025,"zero":[802.134719,543.442572],"dx":[31.342003,18.095352],"dy":[31.342003,-18.095321],"dz":[0.0,-36.190673],"file":"night-village-53-wide.webp"} as const;
+export const tall={"width":750,"height":1690,"zero":[365.539335,861.385849],"dx":[16.597353,9.582470],"dy":[16.597353,-9.582520],"dz":[0.0,-19.165040],"file":"night-village-53-tall.webp"} as const;
 export const initialPhase=0.12699775;
 export const rail:readonly (readonly [number,number,number])[]=[
 [19.13431,1.739483,0.119],[19.06212,1.482991,0.119],[18.981129,1.229238,0.119],[18.892185,0.978125,0.119],[18.79414,0.730363,0.119],[18.687395,0.486262,0.119],[18.575325,0.24457,0.119],[18.457462,0.005599,0.119],[18.332283,-0.229607,0.119],

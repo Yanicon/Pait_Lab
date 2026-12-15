@@ -1,15 +1,17 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { GameButton } from '../kit';
 import type { Destination } from './model';
 import { nightFrame, nightProject, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
+import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
+import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
+import { sceneGeometry } from './easterArt';
 import { festivalLayout, marketTarget, stalls, type Market } from './festivalLife';
 import './town-map.css';
 import './night-town.css';
 
 const Fallback=lazy(()=>import('./ValleyFallback'));
-const milestones=[1,12,30,60,90,120];
 const periods=['Рождественский вечер','Первые огни','Ярмарка открыта','Город собирается','Праздничные улицы','Центральная площадь','Золотой Новый год'];
 const destinationOrder=['santa','first','second','flight'] as const;
 const nightAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/night/'+file;
@@ -25,21 +27,28 @@ export default function TownMap(props:Props){
 
 function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null);
+  const visitorBounds=useRef<VisitorBounds[]>([]);
   const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
   const [festivalReady,setFestivalReady]=useState(false);
+  const [eggs,setEggs]=useState<Eggs>(initialEggs),[spots,setSpots]=useState<Spot[]>([]);
   const [notice,setNotice]=useState('');
+  const [compactControl,setCompactControl]=useState<{left:number;top:number}|null>(null);
   useEffect(()=>{
     if(!notice)return;
     const timeout=setTimeout(()=>setNotice(''),2450);
     return ()=>clearTimeout(timeout);
   },[notice]);
-  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,shops,paused:false});
+  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,shops,eggs,spots,paused:false});
   const [frame,setFrame]=useState(()=>typeof window==='undefined'?nightFrame(960,600):nightFrame(window.innerWidth,window.innerHeight));
   const [loaded,setLoaded]=useState(''),[paused,setPaused]=useState(false);
   const [prefersReduced,setPrefersReduced]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused,shops};
+  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused,shops,eggs,spots};
   const held=reducedMotion||prefersReduced||paused;
   const earned=Math.min(120,Math.max(0,Number.isFinite(stars)?Math.floor(stars):0)),stage=nightStage(earned),next=milestones[stage];
+  const [unavailablePlates,setUnavailablePlates]=useState<string[]>([]);
+  const preferred=nightPlate(frame,stage);
+  const plate=unavailablePlates.includes(preferred)?frame.plate.file:preferred;
+  const details=progressDetails(stage);
   const names={
     santa:['Дом Санты','Поздравление'],
     first:[gameNames?.first??'Color Sense','Найдите оттенок'],
@@ -59,7 +68,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     const held=()=>inputRef.current.paused||inputRef.current.reducedMotion;
     const queue=()=>{if(!raf&&c&&!closed&&inside&&!document.hidden)raf=requestAnimationFrame(tick);};
     const pauseAudio=()=>{if(audio?.state==='running')void audio.suspend().catch(()=>{});};
-    const paint=()=>{if(c)paintNight(c,f,assets,elapsed.current,inputRef.current.stars,held(),inputRef.current.lowGraphics,inputRef.current.shops);};
+    const paint=()=>{if(c)paintNight(c,f,assets,elapsed.current,inputRef.current.stars,held(),inputRef.current.lowGraphics,inputRef.current.shops,inputRef.current.spots,inputRef.current.eggs,visitorBounds.current);};
     function beep(){
       if(!inputRef.current.sound||!audio||audio.state!=='running')return;
       const bus=audio.createGain(),now=audio.currentTime;
@@ -110,10 +119,11 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
     vis.observe(view);document.addEventListener('visibilitychange',visibility);preference.addEventListener('change',onRed);
     view.addEventListener('pointerdown',gesture,{passive:true});view.addEventListener('keydown',gesture);
     if(c){
-      for(const key of ['train','festival','santa','reindeer','sleigh','elf','courier'] as const){
+      for(const key of ['train','festival','santa','reindeer','sleigh','elf','courier','hoofWide','hoofTall','stationWide','stationTall','snowWide','snowCompact'] as const){
         const art=new Image();assets[key]=art;
         art.onload=()=>{if(!closed){if(key==='train')view.dataset.trainArt='blender';if(key==='festival')setFestivalReady(true);paint();queue();}};
-        art.src=key==='train'?nightAsset('train-night.webp'):key==='festival'?nightAsset('festival-atlas.webp'):artAsset(key);
+        const tiles={hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',snowWide:'snow-play-wide.webp',snowCompact:'snow-play-compact.webp'} as const;
+        art.src=key==='train'?nightAsset('train-night.webp'):key==='festival'?nightAsset('festival-atlas.webp'):key in tiles?nightAsset(tiles[key as keyof typeof tiles]):artAsset(key);
       }
     }
     refresh.current=resync;size();
@@ -125,7 +135,36 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       refresh.current=()=>{};
     };
   },[]);
-  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops]);
+  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops,eggs,spots]);
+  useLayoutEffect(()=>{
+    const root=town.current;if(!root||!festivalReady)return;
+    const nodes=[...root.querySelectorAll('.town-pin,.town-progress-panel')];
+    const measure=()=>{
+      const area=root.getBoundingClientRect();
+      const obstacle=nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left-area.left,top:r.top-area.top,right:r.right-area.left,bottom:r.bottom-area.top};});
+      const projection=festivalLayout(frame);
+      // The hit rectangles for the two market stalls are known before
+      // transitions settle; don't sample stale DOM geometry during a resize.
+      for(const shop of stalls){
+        const {left,top,width,height}=marketTarget(projection[shop],projection.booth);
+        obstacle.push({left:left-width/2,top:top-height/2,right:left+width/2,bottom:top+height/2});
+      }
+      visitorBounds.current=obstacle;
+      refresh.current();
+      const next=eggLayout(frame,obstacle,projection.u);
+      setSpots(before=>JSON.stringify(before)===JSON.stringify(next)?before:next);
+      const control=next.length<easterSpots.length?compactEggTarget(frame,obstacle,next):null;
+      setCompactControl(before=>before?.left===control?.left&&before?.top===control?.top?before:control);
+    };
+    const layout=new ResizeObserver(measure);
+    layout.observe(root);nodes.forEach(n=>layout.observe(n));
+    measure();return ()=>layout.disconnect();
+  },[festivalReady,frame]);
+  function toggleEgg(id:EggId){
+    const target=easterSpots.find(p=>p.id===id);if(!target)return;
+    setEggs(before=>({...before,[id]:{on:!before[id].on,at:elapsed.current}}));
+    setNotice(eggs[id].on?target.off:target.on);
+  }
 
   function travel(id:Destination){
     const t=performance.now();if(t-lastTravel.current<325)return;
@@ -136,9 +175,14 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   return <section ref={town} className="winter-town winter-night" aria-label="Новогодний город"
     data-city-renderer="blender-plate" data-city-plaza="baked" data-city-landscape="night-village"
     data-city-stage={stage} data-city-roads="4" data-city-stars={earned} data-train-carriages="3"
-    data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===frame.plate.file?'yes':'no'}>
-    <img key={frame.plate.file} className="night-plate" alt="" aria-hidden="true" draggable={false} src={nightAsset(frame.plate.file)}
-      onLoad={()=>setLoaded(frame.plate.file)} onError={onError}
+    data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
+    data-city-visitors={details.extraPeople} data-city-gatherings={details.gatherings.join(' ')}>
+    <img key={plate} className="night-plate" alt="" aria-hidden="true" draggable={false} src={nightAsset(plate)}
+      onLoad={()=>setLoaded(plate)} onError={()=>{
+        // An unavailable festive image should never remove the playable map.
+        if(plate!==frame.plate.file)setUnavailablePlates(previous=>[...previous,plate]);
+        else onError();
+      }}
       style={{width:frame.plate.width*frame.s,height:frame.plate.height*frame.s,left:frame.left,top:frame.top}}/>
     <canvas ref={canvas} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
     <nav className="town-destinations" aria-label="Места зимнего города">
@@ -152,10 +196,33 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
         const maxUpper=Math.max(16,frame.h-150);
         const minUpper=festivalReady&&!fair.wide ? Math.min(72,maxUpper) : 8;
         const compactUpper=Math.max(minUpper,Math.min(upperTrack,maxUpper));
-        const y=compact
+        let y=compact
           ? onUpperRow?compactUpper:Math.max(compactUpper+39,Math.min(v,frame.h-107))
           : Math.min(Math.max(8,v),Math.max(18,frame.h-134));
-        const x=compact?(i%2===0?Math.min(frame.w*.29,u):Math.max(frame.w*.71,u)):u;
+        const portraitLane=frame.h>frame.w*1.04&&frame.h>=435;
+        const horizontalPair=frame.w>=680&&frame.h>=455;
+        const sign=i%2===0?-1:1;
+        let x=u;
+        // The tall phone camera exposes spare snow beyond the rails. Keep
+        // controls there, not over the children, tree or upper procession.
+        if(portraitLane){
+          const post=frame.top+sceneGeometry(frame).sites.postcard.at[1]*frame.s;
+          x=frame.w*(sign<0?.247:.753);
+          y=onUpperRow?Math.max(8,Math.min(50,frame.h*.06-12)):
+            Math.min(frame.h-155,Math.max(frame.h*.68,post+40));
+        }else if(horizontalPair&&frame.w>=1150&&frame.plate.width===1640){
+          if(!onUpperRow)y=Math.min(y,fair.y+5.393*fair.u-65);
+        }else if(horizontalPair){
+          const inwards=Math.max(106,Math.min(frame.w*.16,frame.w*.27-106));
+          x=frame.w*.5+sign*inwards;
+          if(!onUpperRow)y=Math.min(frame.h-170,fair.y+6.6*fair.u);
+        }else {
+          // A short landscape still has a protected central band between
+          // the deer at camera-left and the letterbox on the right.
+          const half=frame.h<=327?Math.min(68,frame.w*.1125):frame.h<430?Math.min(73,frame.w*.135):Math.min(75,frame.w*.20);
+          x=frame.w*.5+sign*(half+4);
+          if(frame.h>=305)y=onUpperRow?Math.min(v,fair.toss.y-64):Math.min(v,frame.h-140);
+        }
         return <button key={id} type="button" className="town-pin" onClick={()=>travel(id)} aria-label={label}
           data-destination={id} style={{'--town-x':x+'px','--town-y':y+'px'} as CSSProperties}>
           <span className="town-pin-dot" aria-hidden="true">{i+1}</span>
@@ -178,6 +245,23 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
       })}
       <span className="visually-hidden" role="status">{notice}</span>
     </div>}
+    {spots.length>0&&<div className="town-eggs" role="group" aria-label="Секреты зимнего города">
+      {spots.map(spot=>{
+        const item=easterSpots.find(p=>p.id===spot.id)!;
+        return <button key={spot.id} type="button" className="easter-stall" data-easter={spot.id}
+          aria-label={item.label} aria-pressed={eggs[spot.id].on} style={eggTarget(spot)}
+          onClick={()=>toggleEgg(spot.id)}/>;
+      })}
+    </div>}
+    {festivalReady&&compactControl&&spots.length!==easterSpots.length&&<details className="easter-compact"
+      data-side={compactControl.left<frame.w/2?'left':'right'} data-side-y={compactControl.top>frame.h*.45?'up':'down'} style={compactControl}>
+      <summary aria-label="Секреты зимнего города">✧</summary>
+      <div role="group" aria-label="Секреты за краем карты">
+        {easterSpots.filter(p=>!spots.some(s=>s.id===p.id)).map(p=>
+          <button key={p.id} type="button" data-easter={p.id} data-easter-compact aria-pressed={eggs[p.id].on}
+            onClick={()=>toggleEgg(p.id)}>{p.label}</button>)}
+      </div>
+    </details>}
     <div className="town-progress-panel">
       <div className="town-status-content">
         <span className="town-progress-name">{periods[stage]}</span>

@@ -73,7 +73,7 @@ try{
   assert.ok(!resources.some(x=>x.includes('/Plaza3D-')));
   await p.getByRole('link',{name:'Праздничная карта',exact:true}).click();
   const town=p.locator('.winter-town[data-city-ready=yes][data-train-art=blender]');await town.waitFor();
-  assert.ok(resources.some(x=>x.includes('/night/night-village-wide-clean.webp')));
+  assert.ok(resources.some(x=>x.includes('/night/night-village-53-wide.webp')));
   assert.ok(!resources.some(x=>x.includes('/Plaza3D-')));
   const canvas=town.locator('.town-actors');
   const unadorned=await canvas.screenshot();

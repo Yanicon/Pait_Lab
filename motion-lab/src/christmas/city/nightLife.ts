@@ -1,4 +1,9 @@
+import { nightStage, paintFirLights, paintProgressVisitors, type VisitorBounds } from './nightProgress';
+export { nightStage };
+import { paintEggs } from './easterArt';
+import { type Eggs, type Spot, initialEggs } from './easterLayout';
 import { paintFestival, type Market } from './festivalLife';
+import type { SnowPlayAtlases } from './snowPlay';
 import { initialPhase, rail } from './nightSceneData';
 import { type NightFrame, type XY, nightProject, worldPixel } from './nightProjection';
 
@@ -30,8 +35,12 @@ function glow(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,t
   const g=c.createRadialGradient(0,0,.03,0,0,1);g.addColorStop(0,tint);g.addColorStop(1,tint.slice(0,7)+'00');
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
 }
-export type NightSprites={
+export type NightSprites=SnowPlayAtlases & {
   train?:HTMLImageElement;
+  hoofWide?:HTMLImageElement;
+  hoofTall?:HTMLImageElement;
+  stationWide?:HTMLImageElement;
+  stationTall?:HTMLImageElement;
   festival?:HTMLImageElement;
   elf?:HTMLImageElement;
   courier?:HTMLImageElement;
@@ -83,7 +92,10 @@ function boxes(c:CanvasRenderingContext2D,p:(u:number,v:number,z:number)=>XY,dx:
 }
 function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,still:boolean,low:boolean){
   if(rail.length<2)return;
-  const phase=length*(initialPhase+t/NIGHT_LAP),unit=worldPixel(f),rows=[];
+  // An ordinary pause preserves the exact pose. A scene opened already
+  // reduced holds at a rail point away from the newly stamped snow.
+  const railTime=still && t===0 ? 6 : t;
+  const phase=length*(initialPhase+railTime/NIGHT_LAP),unit=worldPixel(f),rows=[];
   for(let i=0;i<4;i++){
     const p=nightRail(phase-i*1.91),places=wrapper(f,p.x,p.y,p.dx,p.dy);
     const [u,v]=places(0,0,.013);
@@ -116,8 +128,6 @@ function drawTrain(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:numb
   }
 }
 const lamps=[[-8.58,-1.47,1.12],[-6.72,-2.14,1.12],[-5.55,3.55,1.12],[-3.52,-4.04,1.12],[3.75,-3.42,1.12],[6.37,-2.62,1.12],[5.15,4.52,1.12],[-2.1,7.98,1.12],[1.05,-6.8,1.12]] as const;
-const stageStops=[1,12,30,60,90,120];
-export const nightStage=(stars:number)=>stageStops.filter(x=>stars>=x).length;
 function haloTree(c:CanvasRenderingContext2D,f:NightFrame,t:number,still:boolean,stage:number){
   const k=worldPixel(f);
   for(let row=0;row<5;row++){
@@ -180,9 +190,12 @@ function flyby(c:CanvasRenderingContext2D,f:NightFrame,a:NightSprites,t:number,s
     c.fillStyle='#ffebae';c.fillRect(sx-k*.018,sy-k*.078,k*.036,k*.13);
   }
 }
-export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market){
+export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightSprites,t:number,stars:number,still:boolean,low:boolean,shops:Market,spots:Spot[]=[],eggs:Eggs=initialEggs(),bounds?:readonly VisitorBounds[]){
   c.clearRect(0,0,f.w,f.h);
   const k=worldPixel(f),stage=nightStage(stars);
+  paintFirLights(c,f,t,stage);
+  // The southern arc of the railway is in front of the visitors.
+  if(artReady(assets.festival))paintProgressVisitors(c,f,assets.festival,t,stage,bounds);
   drawTrain(c,f,assets,t,still,low);
   for(const [i,v] of lamps.entries()){
     const [xx,yy]=nightProject(f,v[0],v[1],v[2]);
@@ -190,7 +203,10 @@ export function paintNight(c:CanvasRenderingContext2D,f:NightFrame,assets:NightS
   }
   haloTree(c,f,t,still,stage);
   villagers(c,f,assets,t,still);
-  if(artReady(assets.festival))paintFestival(c,f,assets.festival,t,shops,stage);
+  const compact=f.plate.width===750;
+  const relief=compact?assets.hoofTall:assets.hoofWide, stations=compact?assets.stationTall:assets.stationWide;
+  paintEggs(c,f,stations,eggs,t,still);
+  if(artReady(assets.festival))paintFestival(c,f,assets.festival,t,shops,stage,still,relief,assets);
   const [wx,wy]=nightProject(f,-8.3,-1.9,.85);
   glow(c,wx,wy,k*.9,k*.71,'#ffc177',still?.14:.18+.08*Math.sin(t*3));
   if(!still){

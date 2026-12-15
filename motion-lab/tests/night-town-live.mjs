@@ -40,7 +40,7 @@ try{
   }
   assert.equal(await page.getByLabel('0 из 120 звёзд').textContent(),counter,'entering the cabin does not alter progress');
   await page.setViewportSize({width:390,height:844});
-  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-tall-clean.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
+  await page.waitForFunction(()=>document.querySelector('.night-plate')?.currentSrc.includes('night-village-53-tall.webp')&&document.querySelector('.winter-night').dataset.cityReady==='yes');
   await page.getByRole('button',{name:'Дом Санты',exact:true}).press('Enter');
   const portrait=page.locator('.santa-room-poster');
   await portrait.evaluate(image=>image.decode());
