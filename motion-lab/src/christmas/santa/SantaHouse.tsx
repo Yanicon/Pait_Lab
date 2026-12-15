@@ -13,7 +13,7 @@ const SPEECH_PERIOD = 55;
 const ROOM = gameURL('santa');
 const POSTER = santaAsset('room-cycles.webp');
 const SPEECH = santaAsset('voice.m4a');
-const SCENE = santaAsset('room-motion.mp4');
+const SCENE = santaAsset('room-motion-hd.mp4');
 
 type VoiceAccess = 'idle' | 'allowed' | 'blocked' | 'error';
 type RoomIcon = 'play' | 'pause' | 'voice' | 'muted' | 'letter';

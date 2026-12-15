@@ -153,10 +153,10 @@ try {
   await enter(voice,'Проверка сцены');
   const video=voice.locator('.santa-room-video'), audio=voice.locator('.santa-room-film audio');
   await video.waitFor();
-  assert.match(await video.getAttribute('src'),/room-motion\.mp4$/);
+  assert.match(await video.getAttribute('src'),/room-motion-hd\.mp4$/);
   await voice.waitForFunction(()=>{const v=document.querySelector('.santa-room-video');return v && v.readyState>=2 && !v.paused;});
   assert.equal(await video.evaluate(v=>v.muted),true,'ambient video never leaks dialogue each loop');
-  assert.deepEqual(await video.evaluate(v=>[v.videoWidth,v.videoHeight]),[768,432]);
+  assert.deepEqual(await video.evaluate(v=>[v.videoWidth,v.videoHeight]),[1440,810]);
   assert.ok(Math.abs(await video.evaluate(v=>v.duration)-11)<.03,'retimed scene is 11 seconds');
   const before=await id(voice);
   for(const [width,height] of SIZES) await boxes(voice,width,height,before);
@@ -165,6 +165,14 @@ try {
     v.addEventListener('seeked',resolve,{once:true});
     v.currentTime=time;
   }),t);
+  if(out) {
+    await video.evaluate(v=>v.pause());
+    await seek(2.08);
+    await voice.screenshot({path:out+'/santa-live-mug-hd.png'});
+    await seek(4.50);
+    await voice.screenshot({path:out+'/santa-live-cookie-hd.png'});
+    await video.evaluate(v=>v.play());
+  }
   await seek(6);
   await voice.locator('.santa-room-caption').waitFor();
   if(out) await voice.screenshot({path:out+'/santa-live-motion-1440x900.png'});
@@ -196,7 +204,7 @@ try {
   assert.equal(await audio.evaluate(a=>a.paused),true,'scene mute survives reload');
   await voice.close();
   const fallback = await browser.newPage({viewport:{width:390,height:844}});
-  await fallback.route('**/room-motion.mp4', route=>route.abort());
+  await fallback.route('**/room-motion-hd.mp4', route=>route.abort());
   await enter(fallback,'Проверка сбоя видео');
   await fallback.locator('.santa-room-ambience').waitFor();
   assert.equal(await fallback.locator('.santa-room-video').count(),0);
