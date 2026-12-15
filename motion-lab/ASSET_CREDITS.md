@@ -74,9 +74,9 @@ python tools/christmas-art/validate.py public/christmas/art
 
 ## Ночная гостиная Санты и Figma Airlines
 
-Гостиная Санты отрендерена в Blender Cycles с OIDN. Анимированный кадр и исправленная ёлка сохранены в `public/christmas/santa/scene.mp4`; `poster.webp` — тот же первый кадр без движения. Текст двадцати открыток остаётся в HTML, авторские фарфоровые иллюстрации хранятся отдельно в `cards/`.
+Гостиная Санты отрендерена в Blender Cycles с OIDN. `room-cycles.webp` — неподвижный кадр; `welcome.mp4` — вступление, `milk-cookie-loop.mp4` — бесшовный цикл с молоком и печеньем. Оба видео без звуковой дорожки. Текст двадцати открыток остаётся в HTML, авторские фарфоровые иллюстрации хранятся отдельно в `cards/`.
 
-Реплика Санты синтезирована голосом Piper `ru_RU-dmitri-medium` (в карточке модели указана лицензия CC0 для [набора данных](https://github.com/NabuCasa/voice-datasets)). Звук реплики отделён от видео, чтобы он не проигрывался на каждом круге. Субтитры показываются в интерфейсе, а не вшиты в кадр.
+Голос приветствия (`welcome-voice.mp3`) синтезирован оригинальным голосом Alexandr из [Silero V5 CIS Base](https://github.com/snakers4/silero-models), [лицензия для набора CIS](https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS) (MIT). В начале — запись Jody Bruchon [Voices - male laughter - mild chuckles.wav](https://freesound.org/people/jodybruchon/sounds/459455/) (CC0). Звуковая дорожка отделена от видео для управления звуком и защиты от повтора в цикле. Субтитры показываются в интерфейсе, а не вшиты в кадр.
 
 Объекты `public/christmas/night-airlines/profile` отрендерены из той же сцены Blender Cycles строго сбоку, ортографической камерой без наклона. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.
 

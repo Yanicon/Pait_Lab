@@ -5,10 +5,10 @@ const muteKey = (profile: string) => 'santa-house/mute-v1/' + encodeURIComponent
 export const santaRoomMuted = (profile: string) => storage.getItem(muteKey(profile)) === '1';
 export const storeSantaRoomMute = (profile: string, muted: boolean) => storage.setItem(muteKey(profile), muted ? '1' : '0');
 
-const files = { fire:'fire-crackle.mp3', cat:'cat-purr.mp3', voice:'voice.m4a' } as const;
+const files = { fire:'fire-crackle.mp3', cat:'cat-purr.mp3', voice:'welcome-voice.mp3' } as const;
 const audioAsset=(name: string)=>import.meta.env.BASE_URL+'christmas/santa/'+name;
 type Stem = keyof typeof files;
-type State = { ready: boolean; ambience: boolean; speaking: boolean };
+type State = { ready: boolean; ambience: boolean; speaking: boolean; voice: 'pending'|'ready'|'missing' };
 const signalGain = { fire:.82, cat:.76 } as const;
 const stereo = { fire:.46, cat:-.49 } as const;
 
@@ -21,6 +21,7 @@ export function createSantaRoomAudio() {
   let playbackToken = 0, voiceLoading = false;
   let phrase: AudioBufferSourceNode | undefined;
   let ambientEpoch = 0;
+  let voice: State['voice']='pending';
   type Loop = {source: AudioBufferSourceNode; gain: GainNode; pan?: StereoPannerNode; start: number};
   const ambience = new Map<'fire'|'cat', Loop>();
   const storedOffset = new Map<'fire'|'cat', number>();
@@ -29,7 +30,7 @@ export function createSantaRoomAudio() {
   const open = () => context?.state === 'running';
   const permitted = () => running && open() && !disposed && !document.hidden;
   function report() {
-    listener?.({ready:open(),ambience:permitted()&&ambience.size>0,speaking:permitted()&&!!phrase});
+    listener?.({ready:open(),ambience:permitted()&&ambience.size>0,speaking:permitted()&&!!phrase,voice});
   }
   function prepare() {
     if (prepared || disposed) return;
@@ -41,7 +42,10 @@ export function createSantaRoomAudio() {
     prepare();
     const ctx=context;
     if (!ctx || !prepared || disposed) return Promise.resolve(null);
-    return buffers[key] ??= prepared[key].then(bytes => bytes && !disposed ? ctx.decodeAudioData(bytes.slice(0)).catch(()=>null) : null);
+    return buffers[key] ??= prepared[key].then(bytes => bytes && !disposed ? ctx.decodeAudioData(bytes.slice(0)).catch(()=>null) : null).then(buffer=>{
+      if (key==='voice' && !disposed) { voice=buffer?'ready':'missing';report(); }
+      return buffer;
+    });
   }
   function disconnect(source: AudioBufferSourceNode) {
     source.onended=null;

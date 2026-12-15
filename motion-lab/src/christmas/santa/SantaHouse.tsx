@@ -4,16 +4,21 @@ import { gameURL } from '../../games/winterRoutes';
 import { GameButton } from '../kit';
 import { beginSantaVisit, endSantaVisit, santaAsset, type SantaGreeting } from './greetings';
 import { releaseSantaRoomAudio, santaRoomMuted, storeSantaRoomMute, takeSantaRoomAudio } from './roomAudio';
+import timing from './welcome-timing.json';
 import './santa-house.css';
 
-const LINE = 'Хо-хо-хо! С Новым годом, дизайнеры!';
-const CUE_FROM = 5.72;
-const CUE_UNTIL = 10.22;
-const SCENE_SECONDS = 11;
-const GREETING_CYCLES = 5;
+const LINE = 'Ты был хорошим дизайнером в этом году, поэтому вот тебе открытка. С Новым годом!';
 const ROOM = gameURL('santa');
 const POSTER = santaAsset('room-cycles.webp');
-const SCENE = santaAsset('room-motion-hd.mp4');
+const WELCOME = santaAsset('welcome.mp4');
+const LOOP = santaAsset('milk-cookie-loop.mp4');
+const visitKey = (profile:string) => 'santa-welcome-complete-v1:'+encodeURIComponent(profile);
+function welcomeComplete(profile:string) {
+  try {return sessionStorage.getItem(visitKey(profile)) === '1';} catch {return false;}
+}
+function markWelcome(profile:string, complete:boolean) {
+  try {if(complete)sessionStorage.setItem(visitKey(profile),'1');else sessionStorage.removeItem(visitKey(profile));} catch {/* Private mode. */}
+}
 
 type RoomIcon = 'play' | 'pause' | 'voice' | 'muted' | 'letter';
 const ICON: Record<RoomIcon,string> = {
@@ -38,167 +43,172 @@ export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaH
   const [shortcuts, setShortcuts] = useState<HTMLElement|null>(null);
   const [postcard, setPostcard] = useState(true);
   const [stopped, setStopped] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [videoBlocked, setVideoBlocked] = useState(false);
-  const [videoVisible,setVideoVisible] = useState(false);
-  const [audioState, setAudioState] = useState({ready:false,ambience:false,speaking:false});
-  const [captions, setCaptions] = useState(false);
-  const [muted, setMuted] = useState(() => santaRoomMuted(profile));
-  const engine = useRef<ReturnType<typeof takeSantaRoomAudio> | null>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const clock = useRef({elapsed:0, spoken:-1, next:0, videoTime:0, videoCycle:0, resume:-1, reducedSpoken:false});
-  const moving = motion && !stopped;
-  const soundEnabled = sound && !muted;
+  const [phase,setPhase] = useState<'waiting'|'intro'|'loop'>(()=>welcomeComplete(profile)?'loop':'waiting');
+  const [introFailed,setIntroFailed] = useState(false);
+  const [loopFailed,setLoopFailed] = useState(false);
+  const [visibleFilm,setVisibleFilm] = useState<'intro'|'loop'>();
+  const [audioState,setAudioState] = useState({ready:false,ambience:false,speaking:false,voice:'pending' as 'pending'|'ready'|'missing'});
+  const [caption,setCaption] = useState('');
+  const [muted,setMuted] = useState(()=>santaRoomMuted(profile));
+  const [silent,setSilent] = useState(false);
+  const [showSilent,setShowSilent] = useState(false);
+  const [hidden,setHidden] = useState(()=>document.hidden);
+  const engine=useRef<ReturnType<typeof takeSantaRoomAudio>|null>(null);
+  const intro=useRef<HTMLVideoElement>(null);
+  const loop=useRef<HTMLVideoElement>(null);
+  const timeline=useRef({elapsed:0,voiceStarted:false,playedThrough:false,voiced:false});
+  const running=!paused&&!stopped&&!hidden;
+  const moving=motion&&running;
+  const soundEnabled=sound&&!muted;
+  const posterClock=!motion||introFailed;
 
-  useLayoutEffect(() => {
+  useLayoutEffect(()=>{
     setShortcuts(document.getElementById('santa-room-shortcuts'));
     setGreeting(beginSantaVisit(profile));
     const room=takeSantaRoomAudio(profile);
-    engine.current=room;
-    room.subscribe(setAudioState);
-    return () => {
+    engine.current=room; room.subscribe(setAudioState);
+    const visibility=()=>setHidden(document.hidden);
+    document.addEventListener('visibilitychange',visibility);
+    return ()=>{
+      document.removeEventListener('visibilitychange',visibility);
       releaseSantaRoomAudio(room);
       if(engine.current===room)engine.current=null;
-      // A hard reload retains the current card; navigating out draws anew when returning.
-      if(window.location.hash.replace(/\/+$/, '') !== ROOM)endSantaVisit(profile);
+      if(window.location.hash.replace(/\/+$/, '')!==ROOM) {markWelcome(profile,false);endSantaVisit(profile);}
     };
   },[profile]);
 
   useLayoutEffect(()=>{
     const room=engine.current;
-    if(!room)return;
-    const active=soundEnabled&&!paused&&!stopped;
-    const timeline=clock.current;
-    if(!active && paused && soundEnabled && motion && room.isVoiceBusy()) timeline.resume=timeline.spoken;
-    room.setActive(active);
-    // Sticky activation can also come from entering an existing profile or another route.
-    // The real pointer/key handlers below cover engines requiring a transient gesture.
-    if(active && navigator.userActivation?.hasBeenActive && !room.isOpen()) room.unlock();
-  },[profile,soundEnabled,paused,stopped,motion,videoFailed]);
-
-  useEffect(() => {
-    const player=video.current;
-    if (!player) return;
-    let active=true;
-    if (!moving || paused) player.pause();
-    else void player.play().catch((error: unknown) => {
-      if (!active) return;
-      if (error instanceof DOMException && error.name === 'NotAllowedError') setVideoBlocked(true);
-      else if (!(error instanceof DOMException && error.name === 'AbortError')) setVideoFailed(true);
-    });
-    return () => {active=false; player.pause();};
-  }, [moving, paused, videoFailed]);
-
-  const cueAt = useCallback((cycle:number,time:number,readTime:()=>number) => {
-    const timer=clock.current;
-    const within=time>=CUE_FROM && time<CUE_UNTIL;
-    const scheduled=timer.spoken===cycle || cycle>=timer.next;
-    setCaptions(within&&scheduled);
-    if(!within || time>CUE_UNTIL-.75 || !soundEnabled || paused || stopped) return;
-    if(timer.resume!==cycle && (timer.spoken===cycle || cycle<timer.next)) return;
-    // Do not debit a greeting until PCM starts, or browser autoplay would
-    // cause a missed cue to stay silent for five more loops.
-    engine.current?.playVoice(()=>{
-      const now=readTime();
-      return now>=CUE_FROM&&now<CUE_UNTIL-.55 ? now-CUE_FROM : null;
-    },()=>{
-      timer.spoken=cycle;timer.next=cycle+GREETING_CYCLES;timer.resume=-1;
-    });
-  },[soundEnabled,paused,stopped]);
-
-  const onVideoTime = () => {
-    const player=video.current;
-    if (!player || player.paused || paused || !moving) return;
-    const time=player.currentTime, timer=clock.current;
-    if (time+.5 < timer.videoTime) timer.videoCycle++;
-    timer.videoTime=time;
-    cueAt(timer.videoCycle,time,()=>player.currentTime);
-  };
-
-  useEffect(() => {
-    if (!moving || paused) {setCaptions(false); return;}
-    if (!videoFailed) return;
-    let previous = performance.now();
-    const tick = () => {
-      const now = performance.now();
-      if (document.visibilityState==='visible') clock.current.elapsed += Math.min(0.25, (now-previous)/1000);
-      previous = now;
-      const elapsed=clock.current.elapsed;
-      cueAt(Math.floor(elapsed/SCENE_SECONDS),elapsed%SCENE_SECONDS,()=>clock.current.elapsed%SCENE_SECONDS);
-    };
-    const timer=window.setInterval(tick,120);
-    return () => window.clearInterval(timer);
-  }, [moving,paused,videoFailed,cueAt]);
+    room?.setActive(running&&soundEnabled);
+    if(running&&soundEnabled&&navigator.userActivation?.hasBeenActive&&!room?.isOpen()) room?.unlock();
+  },[profile,running,soundEnabled]);
 
   useEffect(()=>{
-    // Reduced motion still has audio. There is no moving mouth to synchronize.
-    if(!motion && audioState.ready && soundEnabled && !paused && !clock.current.reducedSpoken)
-      engine.current?.playVoice(()=>0,()=>{clock.current.reducedSpoken=true;});
-  },[motion,audioState.ready,soundEnabled,paused]);
+    if(phase!=='waiting'||!running)return;
+    const maySpeak=soundEnabled&&!silent;
+    if(maySpeak&&(!audioState.ready||audioState.voice==='pending'))return;
+    timeline.current.voiced=maySpeak&&audioState.voice==='ready';
+    setPhase('intro');
+  },[phase,running,soundEnabled,silent,audioState.ready,audioState.voice]);
 
-  const retryBlockedVideo=useCallback(()=>{
-    if(!videoBlocked || stopped || paused) return;
-    void video.current?.play().catch((error: unknown)=>{
-      if(!(error instanceof DOMException && error.name==='AbortError')) setVideoFailed(true);
+  const finishIntro=useCallback(()=>{
+    if(timeline.current.playedThrough)return;
+    timeline.current.playedThrough=true;
+    markWelcome(profile,true);
+    setCaption('');setPhase('loop');
+  },[profile]);
+
+  const playFilm=useCallback((player:HTMLVideoElement|null,fail:()=>void,stillActive:()=>boolean=()=>true)=>{
+    if(!player)return;
+    void player.play().catch((error:unknown)=>{
+      if(stillActive()&&!(error instanceof DOMException&&['AbortError','NotAllowedError'].includes(error.name)))fail();
     });
-  },[videoBlocked,stopped,paused]);
+  },[]);
+  useEffect(()=>{
+    const player=phase==='intro'&&!posterClock?intro.current:phase==='loop'?loop.current:null;
+    if(!player||!moving)return;
+    let active=true;
+    playFilm(player,phase==='intro'?()=>setIntroFailed(true):()=>setLoopFailed(true),()=>active);
+    return ()=>{active=false;player.pause();};
+  },[moving,phase,posterClock,loopFailed,playFilm]);
 
-  useLayoutEffect(() => {
-    const onGesture = (event: Event) => {
+  useLayoutEffect(()=>{
+    if(phase!=='intro')return;
+    if(!soundEnabled){timeline.current.voiced=false;timeline.current.voiceStarted=false;engine.current?.stopVoice();}
+    else if(!running){timeline.current.voiceStarted=false;engine.current?.stopVoice();}
+  },[phase,running,soundEnabled]);
+
+  const readIntro=useCallback(()=>{
+    const player=intro.current;
+    return posterClock||!player?timeline.current.elapsed:player.currentTime;
+  },[posterClock]);
+  const tickIntro=useCallback((time:number)=>{
+    if(phase!=='intro'||!running)return;
+    const state=timeline.current;
+    state.elapsed=time;
+    const cue=timing.cues.find(({from,to})=>time>=from&&time<to);
+    setCaption(cue?.text??'');
+    if(state.voiced&&!state.voiceStarted&&soundEnabled&&time<timing.voiceSeconds-.09){
+      engine.current?.playVoice(()=>{
+        const now=readIntro();
+        return now<timing.voiceSeconds-.09?now:null;
+      },()=>{state.voiceStarted=true;});
+    }
+    if(time>=timing.introSeconds-.035)finishIntro();
+  },[phase,running,soundEnabled,readIntro,finishIntro]);
+  useEffect(()=>{
+    if(phase!=='intro'||!running){setCaption('');return;}
+    let last=performance.now(),lastMovement=last,lastTime=readIntro();
+    const timer=window.setInterval(()=>{
+      const now=performance.now(),dt=Math.min(.25,(now-last)/1000);
+      last=now;
+      if(posterClock){tickIntro(timeline.current.elapsed+dt);return;}
+      const player=intro.current;
+      if(!player)return;
+      const t=player.currentTime;
+      if(Math.abs(t-lastTime)>.008){lastTime=t;lastMovement=now;}
+      if(player.ended || (t>timing.introSeconds-.18&&now-lastMovement>650)){finishIntro();return;}
+      // Distinguish buffering/media stalls from a normal short final hold.
+      if(now-lastMovement>3500){setIntroFailed(true);return;}
+      if(!player.paused)tickIntro(t);
+    },50);
+    return ()=>window.clearInterval(timer);
+  },[phase,running,posterClock,readIntro,tickIntro,finishIntro]);
+
+  const retryFilm=useCallback(()=>{
+    if(!moving)return;
+    if(phase==='intro'&&!posterClock)playFilm(intro.current,()=>setIntroFailed(true));
+    if(phase==='loop'&&!loopFailed)playFilm(loop.current,()=>setLoopFailed(true));
+  },[moving,phase,posterClock,loopFailed,playFilm]);
+  useLayoutEffect(()=>{
+    const onGesture=(event:Event)=>{
       const target=event.target;
-      if (!(target instanceof Element) || target.closest('a,.santa-room-sound') ||
-        (event instanceof KeyboardEvent && !['Enter',' '].includes(event.key)) || !soundEnabled) return;
-      engine.current?.unlock();
-      retryBlockedVideo();
-      // The muted render keeps its natural chronology; touching the room or
-      // postcard never fast-forwards through the mug and biscuit animation.
+      if(!(target instanceof Element)||target.closest('a,.santa-room-sound')||
+        (event instanceof KeyboardEvent&&!['Enter',' '].includes(event.key)))return;
+      if(soundEnabled)engine.current?.unlock();
+      retryFilm();
     };
     gesture.current=onGesture;
-    return () => {if(gesture.current===onGesture) gesture.current=null;};
-  },[gesture,soundEnabled,retryBlockedVideo]);
+    return ()=>{if(gesture.current===onGesture)gesture.current=null;};
+  },[gesture,soundEnabled,retryFilm]);
 
-  const toggleVoice = () => {
-    if (!sound) return;
-    if (audioState.ready && !muted) {
-      storeSantaRoomMute(profile,true);
-      engine.current?.setActive(false);
-      setMuted(true);
+  const toggleVoice=()=>{
+    if(!sound)return;
+    if(audioState.ready&&!muted){
+      storeSantaRoomMute(profile,true);engine.current?.setActive(false);setMuted(true);return;
+    }
+    storeSantaRoomMute(profile,false);setMuted(false);engine.current?.unlock();retryFilm();
+  };
+  const toggleMotion=()=>{
+    if(phase==='waiting'){
+      if(soundEnabled)engine.current?.unlock();
+      setShowSilent(true);
       return;
     }
-    storeSantaRoomMute(profile,false);
-    setMuted(false);
-    clock.current.reducedSpoken=false;
-    engine.current?.unlock();
-    retryBlockedVideo();
-  };
-
-  const toggleMotion = () => {
-    if (moving) {
-      if(engine.current?.isVoiceBusy()) clock.current.resume=clock.current.spoken;
-      engine.current?.setActive(false);
-    } else {
-      if(soundEnabled) engine.current?.unlock();
-      if(video.current) void video.current.play().catch(()=>{});
+    if(stopped){
+      if(soundEnabled)engine.current?.unlock();
+      const player=phase==='intro'&&!posterClock?intro.current:phase==='loop'?loop.current:null;
+      playFilm(player,phase==='intro'?()=>setIntroFailed(true):()=>setLoopFailed(true));
+    }else{
+      engine.current?.setActive(false);intro.current?.pause();loop.current?.pause();
     }
-    setStopped(value => !value);
+    setStopped(value=>!value);
   };
-
-  const voiceLabel = !sound ? 'Звук выключен'
-    : muted ? 'Включить звук'
-    : !audioState.ready ? (!motion ? 'Послушать Санту' : 'Включить звук')
-    : audioState.speaking && !motion ? 'Остановить звук' : 'Выключить звук';
-  const motionLabel = stopped ? 'Продолжить' : 'Пауза';
+  const voiceLabel=!sound?'Звук выключен'
+    : muted||!audioState.ready?(phase==='waiting'&&!motion?'Послушать Санту':'Включить звук'):'Выключить звук';
+  const motionLabel=phase==='waiting'?'Начать приветствие':stopped?'Продолжить':'Пауза';
   const postcardLabel = postcard ? 'Скрыть открытку' : 'Показать открытку';
   const controls = <div className="santa-room-controls" role="group" aria-label="Управление сценой">
-    {motion && <GameButton iconOnly icon={<Icon kind={stopped?'play':'pause'}/>} aria-label={motionLabel} title={motionLabel} onClick={toggleMotion} disabled={paused}/>}
+    {(motion||phase==='waiting') && <GameButton iconOnly icon={<Icon kind={stopped||phase==='waiting'?'play':'pause'}/>} aria-label={motionLabel} title={motionLabel} onClick={toggleMotion} disabled={paused}/>}
     <GameButton className="santa-room-sound" iconOnly icon={<Icon kind={soundEnabled && audioState.ready ? 'voice':'muted'}/>} aria-label={voiceLabel} aria-pressed={soundEnabled&&audioState.ready} onClick={toggleVoice} disabled={!sound || paused}
       title={!sound ? 'Игровые звуки отключены в настройках' : voiceLabel}/>
+    {phase==='waiting'&&showSilent&&<GameButton onClick={()=>setSilent(true)} disabled={paused}>Без звука</GameButton>}
     <GameButton iconOnly icon={<Icon kind="letter"/>} aria-label={postcardLabel} aria-expanded={postcard} aria-controls="santa-room-card"
       title={postcardLabel} onClick={()=>setPostcard(value=>!value)} disabled={paused}/>
   </div>;
 
   return <section className="santa-house" aria-label="Гостиная Санты" data-room-motion={moving && !paused}
-    data-room-ambience={audioState.ambience} data-room-speaking={audioState.speaking}>
+    data-room-phase={phase} data-room-ambience={audioState.ambience} data-room-speaking={audioState.speaking}>
     {shortcuts ? createPortal(controls,shortcuts) : controls}
     <div className="santa-room-haze" style={{backgroundImage:`url("${POSTER}")`}} aria-hidden="true"/>
     <div className="santa-room-layout">
@@ -206,16 +216,19 @@ export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaH
         <div className="santa-room-screen" data-renderer="blender-cycles">
           <div className="santa-room-plate">
             <img className="santa-room-poster" src={POSTER} alt="Санта с кружкой и печеньем у камина. Рядом украшенная ёлка и чёрно-белый кот." fetchPriority="high"/>
-            {motion && !videoFailed && <video className="santa-room-video" ref={video} src={SCENE} muted loop playsInline
-              preload="metadata" aria-hidden="true" data-visible={videoVisible}
-              onPlaying={()=>{setVideoVisible(true);setVideoBlocked(false);}} onTimeUpdate={onVideoTime}
-              onError={()=>{setVideoFailed(true);setCaptions(false);}}/>}
-            {motion && videoFailed && <div className="santa-room-ambience" aria-hidden="true">
+            {motion&&!introFailed&&(phase!=='loop'||(visibleFilm==='intro'&&!loopFailed))&&
+              <video className="santa-room-video" ref={intro} src={WELCOME} muted playsInline
+                preload={phase==='waiting'?'metadata':'auto'} aria-hidden="true" data-santa-film="intro" data-visible={visibleFilm==='intro'}
+                onPlaying={()=>{setVisibleFilm('intro');tickIntro(intro.current?.currentTime??0);}} onEnded={finishIntro} onError={()=>setIntroFailed(true)}/>}
+            {motion&&!loopFailed&&<video className="santa-room-video" ref={loop} src={LOOP} muted loop playsInline
+              preload={phase==='waiting'?'metadata':'auto'} aria-hidden="true" data-santa-film="loop" data-visible={visibleFilm==='loop'}
+              onPlaying={()=>setVisibleFilm('loop')} onError={()=>setLoopFailed(true)}/>}
+            {motion&&((phase==='intro'&&introFailed)||(phase==='loop'&&loopFailed))&&<div className="santa-room-ambience" aria-hidden="true">
               <div className="santa-room-cat"><img src={POSTER} alt="" draggable={false}/></div>
               <i className="santa-room-firelight"/><i className="santa-room-twinkle"/>
             </div>}
           </div>
-          {(audioState.speaking || (moving && !paused && captions)) && <p className="santa-room-caption" aria-hidden="true">{LINE}</p>}
+          {caption&&running&&<p className="santa-room-caption" aria-hidden="true">{caption}</p>}
         </div>
         <figcaption className="x-sr" id="santa-room-scene-title">У камина. Реплика Санты: {LINE}</figcaption>
       </figure>

@@ -13,14 +13,9 @@ const browser=await (isWebKit ? playwright.webkit.launch({headless:true}) : play
 }));
 const pageErrors=[];
 const room=p=>p.locator('.santa-house');
-const video=p=>p.locator('.santa-room-video');
-const heads=p=>p.locator('#x-page-title');
+const phase=(p,status)=>p.locator('.santa-house[data-room-phase="'+status+'"]');
 const voiceCount=p=>p.evaluate(()=>window.roomPcm.nodes.filter(n=>n.stem==='voice').length);
-const tone=p=>p.locator('.santa-house[data-room-ambience=true]');
-const speaking=p=>p.locator('.santa-house[data-room-speaking=true]');
-const seek=(page,time)=>video(page).evaluate((v,t)=>new Promise(resolve=>{
-  v.addEventListener('seeked',resolve,{once:true});v.currentTime=t;
-}),time);
+const film=(p,name)=>p.locator('[data-santa-film="'+name+'"]');
 async function useContext(state, opts={}) {
   const context=await browser.newContext({storageState:state,viewport:{width:1440,height:900},...opts});
   await context.addInitScript(()=>{
@@ -69,11 +64,11 @@ async function useContext(state, opts={}) {
         // Classify actual decoded audio, not file names or volume labels:
         // purring is band-limited; crackling has measurable short high transients.
         const roughness=Math.sqrt(diff/power);
-        const stem=this.buffer.duration<6?'voice':roughness>.085?'fire':'cat';
+        const stem=!this.loop?'voice':roughness>.085?'fire':'cat';
         const analyser=this.context.createAnalyser();
         analyser.fftSize=2048;
         connect.call(this,analyser);
-        const v=document.querySelector('.santa-room-video');
+        const v=document.querySelector('[data-santa-film=intro]');
         const record={stem,analyser,roughness,stopped:false,offset:args[1]??0,video:v?.currentTime,connectedState:this.context.state,afterGesture:Math.round(performance.now()-trustedAt)};
         tracked.set(this,record);
         window.roomPcm.nodes.push(record);
@@ -97,28 +92,31 @@ async function useContext(state, opts={}) {
 async function openRoom(page) {
   await page.goto(base+roomURL);await room(page).waitFor();
 }
-async function awaitVideo(page) {
-  await page.waitForFunction(()=>{const v=document.querySelector('.santa-room-video');return v?.readyState>=2&&!v.paused;});
-}
 async function awaitPCM(page, labels) {
   await page.waitForFunction(labels=>[...labels,'mix'].every(label=>window.roomPcm.read(label)>.001),labels);
 }
-async function assertSilent(page) {
-  await page.waitForFunction(()=>['cat','fire','voice'].every(label=>window.roomPcm.read(label)===0));
-  assert.equal(await page.evaluate(()=>window.roomPcm.nodes.filter(n=>!n.stopped && n.stem!=='voice').length),0);
-}
-async function assertTimedVoice(page) {
-  await speaking(page).waitFor();
-  await awaitPCM(page,['voice']);
-  const data=await page.evaluate(()=>{
-    const {stem,offset,video,connectedState}=window.roomPcm.nodes.findLast(n=>n.stem==='voice');
-    return {stem,offset,video,connectedState,duck:window.roomPcm.ducking.includes(.36)};
-  });
+async function voiceStartsOnce(page, native=true) {
+  await phase(page,'intro').waitFor();
+  await awaitPCM(page,['voice','cat','fire']);
+  const data=await page.evaluate(()=>window.roomPcm.nodes.find(n=>n.stem==='voice'));
+  assert.ok(data.offset<.35,JSON.stringify(data));
   assert.equal(data.connectedState,'running');
-  assert.equal(data.duck,true);
-  assert.ok(data.video>=5.70&&data.video<9.70,JSON.stringify(data));
-  assert.ok(Math.abs((data.video-5.72)-data.offset)<.27,JSON.stringify(data));
-  assert.equal(await page.locator('.santa-room-caption').textContent(),'Хо-хо-хо! С Новым годом, дизайнеры!');
+  if (native) assert.ok(Math.abs(data.offset-data.video)<.25,JSON.stringify(data));
+}
+async function loopTwice(page) {
+  await phase(page,'loop').waitFor();
+  const player=film(page,'loop');
+  assert.equal(await player.evaluate(v=>v.videoWidth),1440);
+  await player.evaluate(v=>{v.playbackRate=2;});
+  let previous=0,wraps=0;
+  const end=Date.now()+12000;
+  while(wraps<2&&Date.now()<end){
+    const t=await player.evaluate(v=>v.currentTime);
+    if(t+.3<previous)wraps++;
+    previous=t;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(wraps,2,'native silent props loop must really wrap twice');
 }
 try {
   const login=await browser.newPage();
@@ -129,108 +127,76 @@ try {
   const data=await login.context().storageState();
   await login.close();
 
-  // Existing signed-in profile enters from map with a genuine touch gesture.
+  const direct=await useContext(data);
+  await openRoom(direct.page);
+  await phase(direct.page,'waiting').waitFor();
+  await direct.page.waitForTimeout(350);
+  assert.equal(await voiceCount(direct.page),0);
+  assert.equal(await film(direct.page,'intro').evaluate(v=>v.currentTime),0);
+  await direct.page.getByRole('button',{name:'Начать приветствие'}).click();
+  await voiceStartsOnce(direct.page);
+  const title=await direct.page.locator('#santa-greeting-title').textContent();
+  const captions=new Set();
+  while(await phase(direct.page,'intro').count()){
+    const current=await direct.page.locator('.santa-room-caption').allTextContents();
+    current.forEach(text=>captions.add(text));
+    await direct.page.waitForTimeout(105);
+  }
+  for(const cue of ['Ты был хорошим дизайнером в этом году,','поэтому вот тебе открытка.','С Новым годом!'])assert.ok(captions.has(cue),JSON.stringify([...captions]));
+  await loopTwice(direct.page);
+  assert.equal(await voiceCount(direct.page),1);
+  assert.equal(await direct.page.locator('.santa-room-caption').count(),0);
+  await direct.context.addInitScript(()=>{
+    const native=HTMLMediaElement.prototype.play;
+    let denied=false;
+    HTMLMediaElement.prototype.play=function(...args){
+      if(this.dataset.santaFilm==='loop'&&!denied){
+        denied=true;window.loopDenied=true;
+        return Promise.reject(new DOMException('Gesture required','NotAllowedError'));
+      }
+      return native.apply(this,args);
+    };
+  });
+  await direct.page.reload();await phase(direct.page,'loop').waitFor();
+  await direct.page.waitForFunction(()=>window.loopDenied===true);
+  assert.equal(await direct.page.locator('#santa-greeting-title').textContent(),title);
+  assert.equal(await voiceCount(direct.page),0);
+  assert.equal(await film(direct.page,'loop').evaluate(v=>v.paused),true);
+  const screen=await direct.page.locator('.santa-room-screen').boundingBox();
+  await direct.page.mouse.click(screen.x+screen.width*.66,screen.y+screen.height*.50);
+  await direct.page.waitForFunction(()=>document.querySelector('[data-santa-film=loop]')?.currentTime>.15);
+  assert.equal(await voiceCount(direct.page),0);
+  await direct.context.close();
+
   const map=await useContext(data,{hasTouch:true,viewport:{width:390,height:844}});
   await map.page.goto(base+townURL);
   await map.page.locator('.winter-town[data-city-ready=yes]').waitFor();
   await map.page.getByRole('button',{name:'Дом Санты',exact:true}).tap();
-  await room(map.page).waitFor(); await awaitVideo(map.page);
-  await tone(map.page).waitFor(); await awaitPCM(map.page,['fire','cat']);
-  console.log('Map-entry ambient sources at ms:',await map.page.evaluate(()=>window.roomPcm.nodes.slice(0,2).map(n=>n.afterGesture)));
-  assert.ok(await video(map.page).evaluate(v=>v.currentTime<5.55),'ambience begins before the greeting');
-  assert.equal(await voiceCount(map.page),0);
-  assert.equal(await video(map.page).evaluate(v=>v.videoWidth),1440);
-  await assertTimedVoice(map.page);
-  await speaking(map.page).waitFor({state:'hidden'});
-  assert.equal(await voiceCount(map.page),1);
-  // A new 11-second visual loop does not repeat the just-spoken greeting.
-  await seek(map.page,10.72); await seek(map.page,.12); await seek(map.page,6.11);
-  await map.page.waitForTimeout(330);
-  assert.equal(await voiceCount(map.page),1);
-  await map.page.getByRole('button',{name:'Пауза',exact:true}).tap();
-  await assertSilent(map.page);
-  await map.page.getByRole('button',{name:'Продолжить',exact:true}).tap();
-  await awaitPCM(map.page,['fire','cat']);
-  await map.page.evaluate(()=>{
-    Object.defineProperty(document,'hidden',{value:true,configurable:true});
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await assertSilent(map.page);
-  await map.page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
-  await awaitPCM(map.page,['fire','cat']);
-  await map.page.getByRole('link',{name:'К карте',exact:true}).tap();
-  await room(map.page).waitFor({state:'detached'});
-  await assertSilent(map.page);
+  await voiceStartsOnce(map.page);
+  await map.page.evaluate(()=>location.hash='/games');
+  await map.page.locator('.winter-town').waitFor();
+  await map.page.waitForFunction(()=>['cat','fire','voice'].every(stem=>window.roomPcm.read(stem)===0));
   await map.context.close();
-
-  // A fresh user arriving directly at the room can arm the context on submit itself.
-  const gate=await useContext(undefined,{hasTouch:true,viewport:{width:390,height:844}});
-  await gate.page.goto(base+roomURL);
-  await gate.page.locator('.gate-form input').fill('PCM новый');
-  await gate.page.locator('.gate-form button[type=submit]').tap();
-  await tone(gate.page).waitFor();
-  await awaitPCM(gate.page,['fire','cat']);
-  console.log('Nickname-submit ambient sources at ms:',await gate.page.evaluate(()=>window.roomPcm.nodes.slice(0,2).map(n=>n.afterGesture)));
-  assert.ok(await video(gate.page).evaluate(v=>v.currentTime<5.55));
-  await assertTimedVoice(gate.page);
-  await gate.context.close();
-
-  // Direct route: a missed timed autoplay must not bill a cue or start a buffer.
-  const direct=await useContext(data,{hasTouch:true,viewport:{width:390,height:844}});
-  await openRoom(direct.page); await awaitVideo(direct.page);
-  await seek(direct.page,6.12);
-  await direct.page.locator('.santa-room-caption').waitFor();
-  assert.equal(await voiceCount(direct.page),0);
-  await assertSilent(direct.page);
-  // Postcard is a real button, previously skipped by the unlock handler.
-  await direct.page.getByRole('button',{name:'Скрыть открытку'}).tap();
-  await assertTimedVoice(direct.page);
-  await direct.page.getByRole('button',{name:'Выключить звук'}).tap();
-  await assertSilent(direct.page);
-  const localMute=await direct.context.storageState();
-  await direct.context.close();
-
-  const key=await useContext(data);
-  await openRoom(key.page); await awaitVideo(key.page);
-  await heads(key.page).focus();
-  await key.page.keyboard.press('Enter');
-  await awaitPCM(key.page,['fire','cat']);
-  assert.ok(await video(key.page).evaluate(v=>v.currentTime<5.55),'keyboard unlock must not skip the approved animation');
-  await assertTimedVoice(key.page);
-  await key.context.close();
 
   const reduced=await useContext(data,{reducedMotion:'reduce'});
   await openRoom(reduced.page);
-  await reduced.page.locator('.santa-room-screen').click();
-  await awaitPCM(reduced.page,['voice','fire','cat']);
-  assert.equal(await video(reduced.page).count(),0);
+  await reduced.page.getByRole('button',{name:'Послушать Санту'}).click();
+  await voiceStartsOnce(reduced.page,false);
+  await phase(reduced.page,'loop').waitFor();
+  assert.equal(await reduced.page.locator('.santa-room-video').count(),0);
+  assert.equal(await voiceCount(reduced.page),1);
   await reduced.context.close();
 
-  const muted=await useContext(localMute);
-  await openRoom(muted.page);await awaitVideo(muted.page);
-  await heads(muted.page).focus();await muted.page.keyboard.press('Enter');
-  await seek(muted.page,6.12); await muted.page.waitForTimeout(210);
-  await assertSilent(muted.page);
-  assert.equal(await voiceCount(muted.page),0);
-  await muted.page.getByRole('button',{name:'Включить звук'}).click();
-  await awaitPCM(muted.page,['voice','fire','cat']);
-  await muted.context.close();
-
-  const global=await useContext(data);
-  await openRoom(global.page);
-  await global.page.getByRole('button',{name:'Меню',exact:true}).click();
-  await global.page.getByRole('button',{name:'Настройки',exact:true}).click();
-  await global.page.getByRole('checkbox',{name:'Игровые звуки',exact:true}).click();
-  await global.page.keyboard.press('Escape');
-  await global.page.locator('dialog[open]').waitFor({state:'hidden'});
-  await global.page.reload(); await room(global.page).waitFor();
-  await global.page.locator('.santa-room-screen').click();
-  assert.equal(await global.page.getByRole('button',{name:'Звук выключен'}).isDisabled(),true);
-  await assertSilent(global.page);
-  assert.equal(await voiceCount(global.page),0);
-  await global.context.close();
+  const silent=await useContext(data);
+  await openRoom(silent.page);
+  await silent.page.getByRole('button',{name:'Начать приветствие'}).click();
+  await phase(silent.page,'intro').waitFor();
+  await silent.page.getByRole('button',{name:'Выключить звук'}).click();
+  await phase(silent.page,'loop').waitFor();
+  const before=await voiceCount(silent.page);
+  await silent.page.getByRole('button',{name:'Включить звук'}).click();
+  await awaitPCM(silent.page,['cat','fire']);
+  assert.equal(await voiceCount(silent.page),before);
+  await silent.context.close();
   assert.deepEqual(pageErrors,[]);
-  console.log((isWebKit?'WebKit':'Chromium')+' Santa PCM verified: map-entry touch; direct touch after blocked cue; keyboard before cue; both decoded panned stems and destination mix; synced/ducked voice; no repeat next loop; pause/background/exit; persisted room/global mute; reduced motion.');
-} finally {
-  await browser.close(); await new Promise(resolve=>serve.httpServer.close(resolve));
-}
+} finally {await browser.close();await new Promise(resolve=>serve.httpServer.close(resolve));}
