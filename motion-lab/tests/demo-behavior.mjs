@@ -29,6 +29,9 @@ async function verify(width,reduce){
   const mode=async name=>control.getByRole('radio',{name,exact:true}).click();
   const idle=()=>page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
   const rect=async el=>el.boundingBox();
+  // Wait for the lesson's own entry transition before testing local hover geometry.
+  const settleDemo=()=>page.waitForFunction(()=>getComputedStyle(document.querySelector('.editorial-demonstration')).transform==='none');
+
   const choose=async name=>scene.getByRole('button',{name,exact:true}).click();
   async function mark(ms){
     await card.getByRole('button',{name:'Остановить на отметке '+ms+' мс',exact:true}).click();
@@ -92,11 +95,14 @@ async function verify(width,reduce){
       } else if(n===11) {
         await jump(0,'End');
         await button.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+        await settleDemo();
         const b=await rect(button);
+        const stageBefore=await rect(scene);
         await page.mouse.move(b.x+b.width/2,b.y+b.height-1);
         await page.waitForTimeout(200);
         const after=await rect(button);
-        assert.ok(Math.abs(b.y-after.y)<.5,'hover moved hit area');
+        const stageAfter=await rect(scene);
+        assert.ok(Math.abs((b.y-stageBefore.y)-(after.y-stageAfter.y))<.5,'hover moved hit area within stage');
         await page.mouse.down();
         assert.match(await text(status),/96%/);
         await page.mouse.up();
@@ -149,6 +155,8 @@ async function verify(width,reduce){
         assert.equal(await icons.count(),3);
         assert.equal(await control.locator('.demo-action').count(),0);
         const first=scene.getByRole('button',{name:'Меню',exact:true});
+        await settleDemo();
+        await page.mouse.move(0,0);
         await first.hover();
         await page.waitForFunction(()=>document.querySelector('.system-icon-target')?.dataset.preview==='active');
         if(!reduce) {
