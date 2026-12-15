@@ -11,9 +11,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset, PlayIcon } from './ui';
-import { clamp01, easeInOut, easeOut, easeOutBack, itemProgress, type EasingFn } from './motion';
+import { clamp01, easeInOut, easeOut, itemProgress, type EasingFn } from './motion';
 
 /* ---------- 4.1 Morph — menu → close ---------- */
+
+type MotionExample = 'good' | 'bad';
+const MOTION_EXAMPLES: { value: MotionExample; label: string }[] = [
+  { value: 'good', label: 'Хороший пример' },
+  { value: 'bad', label: 'Плохой пример' },
+];
 
 type MorphEasing = 'ease' | 'ease-out' | 'spring';
 
@@ -32,7 +38,8 @@ const MORPH_LINES = [
 
 export const DemoT4Morph: FC = () => {
   const [open, setOpen] = useState(false);
-  const [detached, setDetached] = useState(false);
+  const [example, setExample] = useState<MotionExample>('good');
+  const abrupt = example === 'bad';
   const [duration, setDuration] = useState(260);
   const [easing, setEasing] = useState<MorphEasing>('ease-out');
   const reduced = usePrefersReducedMotion();
@@ -45,7 +52,7 @@ export const DemoT4Morph: FC = () => {
     []
   );
 
-  const transition = reduced
+  const transition = reduced || abrupt
     ? 'none'
     : `transform ${duration}ms ${MORPH_EASINGS[easing]}, opacity ${duration}ms ${MORPH_EASINGS[easing]}`;
 
@@ -65,9 +72,9 @@ export const DemoT4Morph: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Из меню в крестик"
-        hint="Попробуйте закрыть меню, не перемещая курсор или палец."
+        hint="В обоих примерах крестик остаётся на месте меню. Проследите, видно ли превращение линий."
         label="Демонстрация морфинга иконки меню в крестик"
-        status={`${open ? 'Крестик' : 'Меню'} · ${reduced ? '0 мс' : `${duration} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
+        status={`${open ? 'Крестик' : 'Меню'} · ${reduced || abrupt ? '0 мс' : `${duration} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
@@ -76,9 +83,6 @@ export const DemoT4Morph: FC = () => {
             aria-expanded={open}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             style={{
-              // In the counterexample the close target itself jumps, not the surrounding layout.
-              position: 'relative',
-              left: detached && open ? 'calc(50% - 34px - var(--sp-4))' : 0,
               width: 68,
               height: 68,
               borderRadius: 'var(--ui-control)',
@@ -116,14 +120,13 @@ export const DemoT4Morph: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <StageChip on={detached} onClick={() => { reset(); setDetached(v => !v); }} title="Крестик появляется у правого края">
-          Плохой пример
-        </StageChip>
+        <Segmented ariaLabel="Характер смены иконки" options={MOTION_EXAMPLES} value={example} onChange={(next) => { reset(); setExample(next); }} />
         <Button className="demo-action" onClick={play} aria-label="Проиграть переход автоматически">
           <span className="demo-button-label"><PlayIcon size={13} /> Проиграть</span>
         </Button>
         <Param
           label="Длительность"
+          disabled={abrupt}
           value={duration}
           min={150}
           max={1200}
@@ -153,7 +156,7 @@ type StrokeDir = 'start' | 'end';
 
 export const DemoT4Stroke: FC = () => {
   const [duration, setDuration] = useState(1200);
-  const [loseCheck, setLoseCheck] = useState(false);
+  const [example, setExample] = useState<MotionExample>('good');
   const [dirFocus, setDirFocus] = useState<StrokeDir>('start');
   const [lengths, setLengths] = useState<{ circle: number; check: number } | null>(null);
   const circleRef = useRef<SVGCircleElement | null>(null);
@@ -174,9 +177,9 @@ export const DemoT4Stroke: FC = () => {
   const segStart = duration * 0.62;
   const pCircle = easeInOut(clamp01(clock.t / Math.max(1, segStart)));
   const checkProgress = clamp01((clock.t - segStart) / Math.max(1, duration - segStart));
-  // A deliberately short-lived result: draw, briefly hold, then erase within the last 38%.
-  const pCheck = loseCheck
-    ? easeInOut(clamp01(checkProgress / 0.6)) * (1 - easeInOut(clamp01(checkProgress * 5 - 4)))
+  // Same final mark, but in the bad animation almost all of the second phase is dead time.
+  const pCheck = example === 'bad'
+    ? clamp01(checkProgress * 20 - 19)
     : easeInOut(checkProgress);
   const lenC = lengths?.circle ?? 0;
   const lenK = lengths?.check ?? 0;
@@ -267,9 +270,7 @@ export const DemoT4Stroke: FC = () => {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} checkpoints={[segStart]} />
-        <StageChip on={loseCheck} onClick={() => setLoseCheck(v => !v)} title="Галочка исчезает в конце">
-          Плохой пример
-        </StageChip>
+        <Segmented ariaLabel="Ритм прорисовки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Param
           label="Длительность"
           value={duration}
@@ -304,7 +305,7 @@ const SPARK_COUNT = 8;
 type HeartVariant = 'heart' | 'bookmark';
 
 export const DemoT4Heart: FC = () => {
-  const [hideFill, setHideFill] = useState(false);
+  const [example, setExample] = useState<MotionExample>('good');
   const [variant, setVariant] = useState<HeartVariant>('heart');
   const [liked, setLiked] = useState(false);
   const [count, setCount] = useState(127);
@@ -321,8 +322,12 @@ export const DemoT4Heart: FC = () => {
   const variantColor = variant === 'heart' ? '#ff5c7a' : '#ffc757';
 
   // Два равных участка (по 310 мс при исходных настройках).
-  const shape = (p: number): number => (p < 0.5 ? easeOut(p * 2) : 1 - easeInOut(clamp01(p * 2 - 1)));
-  const scale = liked && !reduced ? 1 + (pulse - 1) * shape(burst.progress) : 1;
+  const shape = (p: number): number => {
+    // The oversized mark lingers and then snaps back, without changing its center or final state.
+    if (example === 'bad') return p >= 1 ? 0 : easeOut(clamp01(p * 8));
+    return p < 0.5 ? easeOut(p * 2) : 1 - easeInOut(clamp01(p * 2 - 1));
+  };
+  const scale = liked && !reduced ? 1 + ((example === 'bad' ? 1.65 : pulse) - 1) * shape(burst.progress) : 1;
 
   const handleLike = () => {
     const next = !liked;
@@ -414,7 +419,7 @@ export const DemoT4Heart: FC = () => {
                 <path
                   d={variant === 'heart' ? HEART_D : BOOKMARK_D}
                   fill="currentColor"
-                  fillOpacity={liked && !hideFill ? 1 : 0}
+                  fillOpacity={liked ? 1 : 0}
                   stroke="currentColor"
                   strokeWidth={2}
                   strokeLinecap="round"
@@ -426,7 +431,7 @@ export const DemoT4Heart: FC = () => {
           </div>
           <div className="stage-readout icon-readout">
             <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
-            <span>{reduced ? 'Без пульса' : `Пульс ×${pulse.toFixed(2)}`}</span><span>{reduced ? 0 : burstMs} мс</span>
+            <span>{reduced ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.65 : pulse).toFixed(2)}`}</span><span>{reduced ? 0 : burstMs} мс</span>
           </div>
         </div>
       </DemoStage>
@@ -440,11 +445,10 @@ export const DemoT4Heart: FC = () => {
           value={variant}
           onChange={setVariant}
         />
-        <StageChip on={hideFill} onClick={() => setHideFill(v => !v)} title="Счётчик меняется, но значок остаётся пустым">
-          Плохой пример
-        </StageChip>
+        <Segmented ariaLabel="Характер акцента иконки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Param
           label="Сила пульса"
+          disabled={example === 'bad'}
           value={pulse}
           min={1.15}
           max={1.6}
@@ -584,7 +588,7 @@ export const DemoT4OutlineFilled: FC = () => {
 interface ChaosConfig {
   dur: number;
   ease: EasingFn;
-  kind: 'spin' | 'jump' | 'blink';
+  kind: 'spin' | 'pulse' | 'blink';
 }
 
 const SYSTEM_ICONS = [
@@ -595,7 +599,7 @@ const SYSTEM_ICONS = [
 
 const KIND_LABELS: Record<ChaosConfig['kind'], string> = {
   spin: 'вращение',
-  jump: 'прыжок',
+  pulse: 'пульс',
   blink: 'яркость',
 };
 
@@ -609,7 +613,7 @@ export const DemoT4System: FC = () => {
   const clock = useClock(900, { autoplay: false, loop: false });
   const chaos: readonly ChaosConfig[] = [
     { dur: 700, kind: 'spin', ease: easeInOut },
-    { dur: 450, kind: 'jump', ease: easeOutBack(2) },
+    { dur: 450, kind: 'pulse', ease: easeInOut },
     { dur: 250, kind: 'blink', ease: easeOut },
   ];
 
@@ -639,10 +643,10 @@ export const DemoT4System: FC = () => {
         transform: `rotate(${((1 - p) * -135).toFixed(2)}deg) scale(${(0.88 + 0.12 * pp).toFixed(3)})`,
       };
     }
-    if (c.kind === 'jump') {
+    if (c.kind === 'pulse') {
       return {
         opacity: 0.4 + 0.6 * pp,
-        transform: `translateY(${((1 - p) * 20).toFixed(2)}px) scale(${(0.88 + 0.12 * pp).toFixed(3)})`,
+        transform: `scale(${(1 + 0.65 * Math.sin(Math.PI * pp)).toFixed(3)})`,
       };
     }
     // One luminance swell rather than repeated, potentially rapid flashes.

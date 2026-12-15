@@ -10,6 +10,12 @@ import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, Ball, PlayIcon } from './ui';
 import { clamp01, itemProgress, easeInOut, easeOut } from './motion';
 
+type ExampleMode = 'good' | 'bad';
+const EXAMPLE_MODES: { value: ExampleMode; label: string }[] = [
+  { value: 'good', label: 'Хороший пример' },
+  { value: 'bad', label: 'Плохой пример' },
+];
+
 /* ---------- 1.1 Motion — это изменение во времени ---------- */
 
 export function DemoT1Motion() {
@@ -22,13 +28,17 @@ export function DemoT1Motion() {
   const raw = clock.progress;
   const p = raw < 0.5 ? raw * 2 : 2 - raw * 2;
   const e = easeInOut(p);
+  const isBusy = example === 'busy';
+  // Same form and position; bad timing leaves it dim, then jumps in brightness.
+  const abrupt = clamp01((p - 0.65) / 0.35);
+  const formOpacity = isBusy ? (p < 0.65 ? p * 0.24 : 0.8 + abrupt * 0.2) : e;
 
   return (
     <DemoCard>
       <DemoStage
         caption="Положение, размер, прозрачность и цвет"
         tall
-        hint="Сравните форму входа: в хорошем примере она проявляется на месте, в плохом ещё и едет, растёт и меняет цвет."
+        hint="Оба варианта оставляют форму на месте. В плохом примере она долго тусклая, затем резко светлеет и меняет цвет."
         status={`${Math.round(clock.t)} мс · прогресс ${(e * 100).toFixed(0)}%`}
       >
         <div className="stage-track">
@@ -48,13 +58,11 @@ export function DemoT1Motion() {
           ) : (
             <div className="stage-box" style={{
               position: 'absolute', top: '50%', left: '50%',
-              transform: example === 'busy'
-                ? `translate(calc(-50% - ${(1 - e) * 8}cqi), -50%) scale(${0.6 + e * 0.55})`
-                : 'translate(-50%, -50%)',
-              opacity: example === 'busy' ? 0.25 + 0.75 * e : e,
+              transform: 'translate(-50%, -50%)',
+              opacity: formOpacity,
               width: 'min(200px, 85%)', display: 'grid', gap: 'var(--sp-2)',
               padding: 'var(--sp-3)', borderRadius: 'var(--ui-card)',
-              background: example === 'busy' ? mixColor(e) : mixColor(1), color: 'var(--stage-bg)',
+              background: isBusy ? mixColor(abrupt) : mixColor(1), color: 'var(--stage-bg)',
             }}>
               <b>Вход</b>
               <span style={{ padding: 'var(--sp-2)', borderRadius: 'var(--ui-tag)', background: 'var(--ui-surface)' }}>Почта</span>
@@ -75,15 +83,13 @@ export function DemoT1Motion() {
           value={example}
           onChange={value => {
             setExample(value);
-            if (!clock.playing) clock.seek(duration / 2);
+            if (!clock.playing && (e === 0 || e === 1)) clock.seek(duration / 2);
           }}
         />
-        {example === 'square' && <>
-          <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
-          <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
-          <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
-          <StageChip on={propsOn.color} onClick={() => setPropsOn((s) => ({ ...s, color: !s.color }))}>Цвет</StageChip>
-        </>}
+        <StageChip disabled={example !== 'square'} on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
+        <StageChip disabled={example !== 'square'} on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
+        <StageChip disabled={example !== 'square'} on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
+        <StageChip disabled={example !== 'square'} on={propsOn.color} onClick={() => setPropsOn((s) => ({ ...s, color: !s.color }))}>Цвет</StageChip>
         <Param label="Длительность" value={duration} min={150} max={2500} step={50} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -105,13 +111,15 @@ export function DemoT1Keyframes() {
   const duration = 1200;
   const clock = useClock(duration, { autoplay: true, loop: true });
 
-  const [bad, setBad] = useState(false);
+  const [example, setExample] = useState<ExampleMode>('good');
+  const bad = example === 'bad';
   const t = clock.progress;
   // B still marks 600 ms. The poor example adds a pointless hold from 400 to 800 ms.
   const keyframe = useMemo(() => (time: number) => {
     const first = time < 0.5;
     const span = bad ? 1 / 3 : 1 / 2;
-    const progress = easeInOut(clamp01((first ? time : time - (1 - span)) / span));
+    const fraction = clamp01((first ? time : time - (1 - span)) / span);
+    const progress = bad ? fraction : easeInOut(fraction);
     return {
       x: first ? 6 + (bPos - 6) * progress : bPos + (88 - bPos) * progress,
       scale: bad ? 1 : first ? 1 - 0.22 * progress : 0.78 + 0.22 * progress,
@@ -174,10 +182,15 @@ export function DemoT1Keyframes() {
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} checkpoints={[duration / 2]} />
         <Param label="Позиция точки B" value={bPos} min={20} max={80} step={1} onChange={setBPos} format={(v) => `${Math.round(v)}%`} />
-        <StageChip on={bad} onClick={() => {
-          setBad(!bad);
-          if (!clock.playing) clock.seek(duration / 2);
-        }}>Плохой пример</StageChip>
+        <Segmented
+          ariaLabel="Вариант анимации"
+          options={EXAMPLE_MODES}
+          value={example}
+          onChange={next => {
+            setExample(next);
+            if (!clock.playing && (t === 0 || t === 1)) clock.seek(duration / 2);
+          }}
+        />
         <StageChip on={trail} onClick={() => setTrail((v) => !v)}>Показать траекторию</StageChip>
       </div>
     </DemoCard>
@@ -188,7 +201,8 @@ export function DemoT1Keyframes() {
 
 export function DemoT1Duration() {
   const [delay, setDelay] = useState(0);
-  const [bad, setBad] = useState(false);
+  const [example, setExample] = useState<ExampleMode>('good');
+  const bad = example === 'bad';
   const duration = delay + (bad ? 1450 : 900) + 700;
   const clock = useClock(duration, { autoplay: true, loop: true });
 
@@ -230,11 +244,16 @@ export function DemoT1Duration() {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} checkpoints={[delay + 400]} />
-        <StageChip on={bad} onClick={() => {
-          setBad(!bad);
-          if (clock.playing) clock.replay();
-          else clock.seek(delay + 400);
-        }}>Плохой пример</StageChip>
+        <Segmented
+          ariaLabel="Вариант анимации"
+          options={EXAMPLE_MODES}
+          value={example}
+          onChange={next => {
+            setExample(next);
+            if (clock.playing) clock.replay();
+            else clock.seek(delay + 400);
+          }}
+        />
         <Param label="Задержка (delay)" value={delay} min={0} max={1200} step={20} onChange={setDelay} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
@@ -247,19 +266,21 @@ export function DemoT1Distance() {
   const reduced = usePrefersReducedMotion();
   const [distance, setDistance] = useState(120);
   const [duration, setDuration] = useState(360);
-  const isLongFlight = distance >= 120 && duration <= 360;
+  const [example, setExample] = useState<ExampleMode>('good');
   const clock = useClock(duration, { autoplay: false, loop: false, poster: 1 });
 
   const t = clock.t;
-  const p = easeOut(clamp01(t / duration));
+  const raw = clamp01(t / duration);
+  const p = easeOut(raw);
+  const abrupt = easeOut(clamp01((raw - 0.65) / 0.35));
 
   return (
     <DemoCard>
-      <DemoStage caption="Две дистанции за одно время" tall hint="При исходных настройках справа плохой пример для заметки: пока карточка выезжает из-за края, её сложнее прочесть.">
+      <DemoStage caption="Две дистанции за одно время" tall hint="Дистанция справа одинакова в обоих режимах. В плохом примере сначала нет движения, затем карточка проходит весь путь за оставшееся время.">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)' }}>
           {[
-            { label: '12 px', dist: 12 },
-            { label: `${Math.round(distance)} px`, dist: distance },
+            { label: '12 px', dist: 12, progress: p },
+            { label: `${Math.round(distance)} px`, dist: distance, progress: example === 'bad' ? abrupt : p },
           ].map((c, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
               <div style={{ position: 'relative', width: '100%', height: 150, overflow: 'hidden' }}>
@@ -271,8 +292,8 @@ export function DemoT1Distance() {
                     left: '50%',
                     width: 'min(170px, 96%)',
                     bottom: 20,
-                    transform: `translate(-50%, ${(1 - p) * c.dist}px)`,
-                    opacity: 0.15 + p * 0.85,
+                    transform: `translate(-50%, ${(1 - c.progress) * c.dist}px)`,
+                    opacity: 0.15 + c.progress * 0.85,
                   }}
                 >
                   <div className="stage-card" style={{
@@ -285,7 +306,7 @@ export function DemoT1Distance() {
                   </div>
                 </div>
               </div>
-              <span className="stage-readout" style={{display: 'block', minHeight: '2lh'}}>{i === 0 ? 'Короткий путь' : isLongFlight ? 'Плохой пример' : 'Ваш вариант'}</span>
+              <span className="stage-readout" style={{ display: 'block' }}>{i === 0 ? 'Короткий путь' : 'Ваш вариант'}</span>
               <span className="stage-readout">{c.label}</span>
             </div>
           ))}
@@ -296,6 +317,16 @@ export function DemoT1Distance() {
           <IconButton className="play-btn" label="Повторить появление" icon={<PlayIcon />} variant="primary" onClick={clock.replay} />
           <span className="playback-time">{Math.round(t)} мс</span>
         </div>
+        <Segmented
+          ariaLabel="Вариант анимации"
+          options={EXAMPLE_MODES}
+          value={example}
+          onChange={next => {
+            setExample(next);
+            if (reduced) clock.seek(duration * 0.7);
+            else clock.replay();
+          }}
+        />
         <Param label="Дистанция правой карточки" value={distance} min={40} max={240} step={4} onChange={(v) => { setDistance(v); if (!reduced) clock.replay(); }} format={(v) => `${Math.round(v)} px`} />
         <Param label="Длительность" value={duration} min={150} max={1500} step={10} onChange={(v) => { setDuration(v); if (!reduced) clock.replay(); }} format={(v) => `${Math.round(v)} мс`} />
       </div>
@@ -316,7 +347,7 @@ export function DemoT1Combine() {
   const e = easeOut(ping);
   const isOver = mode === 'overdone';
 
-  const dist = propsOn.pos ? (isOver ? 90 : 16) * (1 - e) : 0;
+  const dist = propsOn.pos ? 16 * (1 - e) : 0;
   const scale = propsOn.scale ? (isOver ? 0.7 : 0.96) + (isOver ? 0.3 : 0.04) * e : 1;
   const opacity = propsOn.opacity ? e : 1;
   const rotate = isOver ? (1 - e) * 14 : 0;
@@ -326,7 +357,7 @@ export function DemoT1Combine() {
       <DemoStage
         caption="Понятная и перегруженная анимация"
         tall
-        hint="«Перегруженная» — плохой пример для настроек: из-за длинного пути, увеличения и поворота заголовок труднее прочитать."
+        hint="Путь одинаковый. В режиме «Перегруженная» увеличение и поворот мешают читать заголовок."
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' }}>
           <div

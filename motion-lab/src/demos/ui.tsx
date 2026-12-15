@@ -210,8 +210,8 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
 
 /* ---------- Чип-переключатель сцены ---------- */
 
-export function StageChip({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: string; title?: string }) {
-  return <ToggleButton className="stage-chip" isPressed={on} label={children} onPressedChange={onClick} tooltip={title} />;
+export function StageChip({ on, onClick, children, title, disabled }: { on: boolean; onClick: () => void; children: string; title?: string; disabled?: boolean }) {
+  return <ToggleButton className="stage-chip" isPressed={on} label={children} onPressedChange={onClick} tooltip={title} isDisabled={disabled} />;
 }
 
 export function StageReset({ onClick, label = 'Сбросить' }: { onClick: () => void; label?: string }) {

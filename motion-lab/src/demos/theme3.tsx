@@ -25,6 +25,12 @@ import { usePrefersReducedMotion } from './useClock';
 const STANDARD_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 const SPRING_EASE = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
+type MotionExample = 'good' | 'bad';
+const MOTION_EXAMPLES: { value: MotionExample; label: string }[] = [
+  { value: 'good', label: 'Хороший пример' },
+  { value: 'bad', label: 'Плохой пример' },
+];
+
 /** setTimeout-таймеры с автоматической очисткой при размонтировании */
 function useTimers() {
   const idsRef = useRef<number[]>([]);
@@ -76,20 +82,17 @@ export const DemoT3HoverPress: FC = () => {
   const [focused, setFocused] = useState(false);
   const focusTarget = useRef<HTMLButtonElement>(null);
 
-  const [hidePress, setHidePress] = useState(false);
-  // Only the visual response is omitted. Never suppress real focus or keyboard operation.
-  const showPress = pressed && !hidePress;
+  const [example, setExample] = useState<MotionExample>('good');
+  const abrupt = example === 'bad';
+  const faceLift = hovered && !pressed ? lift : 0;
+  const motionDuration = reduced || abrupt ? 0 : dur;
   const idle = !hovered && !pressed && !focused;
-  const shadow = showPress
+  const shadow = pressed
     ? '0 3px 10px rgba(94, 92, 230, 0.4)'
     : hovered
       ? '0 16px 34px rgba(94, 92, 230, 0.5)'
       : '0 8px 20px rgba(94, 92, 230, 0.28)';
-  const transform = showPress
-    ? `translateY(0) scale(${compress.toFixed(2)})`
-    : hovered
-      ? `translateY(-${lift}px) scale(1)`
-      : 'translateY(0) scale(1)';
+  const transform = `translateY(${-faceLift}px) scale(${pressed ? compress.toFixed(2) : 1})`;
 
   const rows = [
     { key: 'idle', on: idle },
@@ -109,11 +112,11 @@ export const DemoT3HoverPress: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Состояния кнопки в реальном времени"
-        hint="Сравните индикатор active с самой кнопкой: заметно ли по ней начало нажатия?"
+        hint="Сравните, как начинается сжатие: плавно или сразу. Рамка фокуса видна в обоих примерах."
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
         status={
           <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
-            {`Сдвиг ${hovered && !showPress ? -lift : 0} px · масштаб ${showPress ? Math.round(compress * 100) : 100}% · ${reduced ? 0 : dur} мс`}
+            {`Сдвиг ${-faceLift} px · масштаб ${pressed ? Math.round(compress * 100) : 100}% · ${motionDuration} мс`}
           </ReadoutSlot>
         }
       >
@@ -138,7 +141,7 @@ export const DemoT3HoverPress: FC = () => {
             <span className="demo-btn" style={{
               transform,
               boxShadow: shadow,
-              transition: reduced ? undefined : `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
+              transition: motionDuration === 0 ? 'none' : `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
             }}>
               Живая кнопка
             </span>
@@ -166,12 +169,10 @@ export const DemoT3HoverPress: FC = () => {
         <Button type="button" variant="secondary" onClick={() => focusTarget.current?.focus()}>
           Показать фокус
         </Button>
-        <StageChip on={hidePress} onClick={() => setHidePress(v => !v)} title="Нажатие не меняет вид кнопки">
-          Плохой пример
-        </StageChip>
+        <Segmented ariaLabel="Характер отклика кнопки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Сжатие при нажатии" disabled={hidePress} value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
-        <Param label="Длительность отклика" value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
+        <Param label="Длительность отклика" disabled={abrupt} value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
   );
@@ -275,6 +276,9 @@ type LockMode = 'on' | 'off';
 
 export const DemoT3Loading: FC = () => {
   const [lock, setLock] = useState<LockMode>('on');
+  const [example, setExample] = useState<MotionExample>('good');
+  const [waitingForSpinner, setWaitingForSpinner] = useState(false);
+  const spinnerLate = example === 'bad';
   const [dur, setDur] = useState(200);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(0);
@@ -287,6 +291,8 @@ export const DemoT3Loading: FC = () => {
   const beginSend = () => {
     startRef.current = performance.now();
     setLoading(true);
+    setWaitingForSpinner(true);
+    setTimer(() => setWaitingForSpinner(false), 900);
     setSent((s) => s + 1);
     setTimer(() => {
       setLoading(false);
@@ -308,7 +314,7 @@ export const DemoT3Loading: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Блокировка на время отправки"
-        hint="Нажмите кнопку, затем во время отправки попробуйте нажать снова"
+        hint="Сравните, когда появляется спиннер. Отдельно отключите блокировку и проверьте повторное нажатие."
         label="Демонстрация состояния загрузки кнопки со спиннером и блокировкой повторных нажатий"
       >
         <button
@@ -326,7 +332,7 @@ export const DemoT3Loading: FC = () => {
         >
           {loading ? (
             <>
-              <span className="demo-spin" aria-hidden="true" />
+              <span className="demo-spin" aria-hidden="true" style={spinnerLate && waitingForSpinner ? { visibility: 'hidden', animationPlayState: 'paused' } : undefined} />
               Отправляем…
             </>
           ) : (
@@ -347,6 +353,7 @@ export const DemoT3Loading: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <Segmented ariaLabel="Появление спиннера" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Segmented
           ariaLabel="Блокировать кнопку на время загрузки"
           options={[
@@ -390,6 +397,8 @@ const CrossIcon = () => (
 
 export const DemoT3SuccessError: FC = () => {
   const [mode, setMode] = useState<ResultMode>('full');
+  const [example, setExample] = useState<MotionExample>('good');
+  const abrupt = example === 'bad';
   const [dur, setDur] = useState(240);
   const [op, setOp] = useState<OpState>('idle');
   const [runs, setRuns] = useState(0);
@@ -438,7 +447,7 @@ export const DemoT3SuccessError: FC = () => {
                   ? '0 10px 26px rgba(52, 199, 89, 0.45)'
                   : '0 10px 26px rgba(255, 59, 48, 0.45)'
                 : '0 8px 20px rgba(94, 92, 230, 0.28)',
-              transition: `background ${dur}ms ${STANDARD_EASE}, transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}, opacity 160ms`,
+              transition: abrupt ? 'none' : `background ${dur}ms ${STANDARD_EASE}, transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}, opacity 160ms`,
             }}
           >
             {op === 'loading' && (
@@ -489,6 +498,7 @@ export const DemoT3SuccessError: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <Segmented ariaLabel="Характер перехода к результату" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Segmented
           ariaLabel="Каналы показа результата"
           options={[
@@ -498,7 +508,7 @@ export const DemoT3SuccessError: FC = () => {
           value={mode}
           onChange={setMode}
         />
-        <Param label="Длительность смены состояния" value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность смены состояния" disabled={abrupt} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
       </div>
     </DemoCard>
   );
@@ -526,10 +536,9 @@ export const DemoT3Micro: FC = () => {
   const reduced = usePrefersReducedMotion();
   const [sparksOn, setSparksOn] = useState(true);
   const [liked, setLiked] = useState(false);
-  const [hideResult, setHideResult] = useState(false);
-  // Keep the real toggle state available to assistive technology even in the counterexample.
-  const showLike = liked && !hideResult;
-  const likes = showLike ? 129 : 128;
+  const [example, setExample] = useState<MotionExample>('good');
+  const excessive = example === 'bad';
+  const likes = liked ? 129 : 128;
   const [scale, setScale] = useState(1);
   const [scaleTransition, setScaleTransition] = useState(`transform 160ms ${SPRING_EASE}`);
   const [pop, setPop] = useState(false);
@@ -552,7 +561,7 @@ export const DemoT3Micro: FC = () => {
   );
 
   /** Same three transitions as Like in the Figma assignment: 70 + 160 + 160 ms by default. */
-  const runPulse = useCallback((duration: number) => {
+  const runPulse = useCallback((duration: number, excessivePulse = false) => {
     if (pulseRafRef.current !== null) cancelAnimationFrame(pulseRafRef.current);
     const t0 = performance.now();
     const pressMs = 70;
@@ -565,7 +574,10 @@ export const DemoT3Micro: FC = () => {
         return;
       }
       const p = clamp01((elapsed - pressMs) / duration);
-      const s = p < 0.5 ? lerp(0.9, 1.15, easeOut(p * 2)) : lerp(1.15, 1, easeOut(p * 2 - 1));
+      const phase = (p * 3) % 1;
+      const s = excessivePulse
+        ? 1 + (0.66 - 0.2 * p) * Math.sin(Math.PI * phase)
+        : p < 0.5 ? lerp(0.9, 1.15, easeOut(p * 2)) : lerp(1.15, 1, easeOut(p * 2 - 1));
       setScale(s);
       if (p < 1) {
         pulseRafRef.current = requestAnimationFrame(step);
@@ -633,6 +645,14 @@ export const DemoT3Micro: FC = () => {
     }
     setSparks([]);
     setBurst(false);
+    if (excessive) {
+      setLiked(value => !value);
+      setPlus(false);
+      setPop(false);
+      runPulse(840, true);
+      if (sparksOn) spawnSparks();
+      return;
+    }
     if (!liked) {
       setLiked(true);
       runPulse(pulseDur);
@@ -659,9 +679,9 @@ export const DemoT3Micro: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Нажатие → отклик → результат"
-        hint="Нажмите сердце и дождитесь конца эффекта. По чему можно узнать, что лайк остался?"
+        hint="Поставьте и снимите лайк. Сравните, не отвлекает ли эффект от заливки сердца и счётчика."
         label="Демонстрация микроинтеракции лайка: сжатие, заливка сердца, короткий пульс, счётчик и искры"
-        status={reduced ? 'Без движения · сравните итог' : `Пульс ${pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
+        status={reduced ? 'Без движения · сравните итог' : `Пульс ${excessive ? 840 : pulseDur} мс · искры ${sparksOn ? 'вкл' : 'выкл'}`}
       >
         <div className="t3-like">
           <div className="t3-like-button">
@@ -697,9 +717,9 @@ export const DemoT3Micro: FC = () => {
                   style={{
                     display: 'block',
                     fill: '#ff5c7a',
-                    fillOpacity: showLike ? 1 : 0,
+                    fillOpacity: liked ? 1 : 0,
                     stroke: '#ff5c7a',
-                    strokeWidth: showLike ? 1.5 : 2,
+                    strokeWidth: liked ? 1.5 : 2,
                     strokeLinejoin: 'round',
                     transition: `fill-opacity 220ms ${STANDARD_EASE}, stroke-width 220ms ${STANDARD_EASE}`,
                   }}
@@ -736,7 +756,7 @@ export const DemoT3Micro: FC = () => {
                 left: '50%',
                 top: -14,
                 transform: plus ? 'translate(-50%, -16px)' : 'translate(-50%, 0)',
-                opacity: plus && !hideResult ? 1 : 0,
+                opacity: plus ? 1 : 0,
                 transition: `transform 300ms cubic-bezier(0, 0, 0.58, 1), opacity 300ms`,
                 fontWeight: 700,
                 fontSize: 13,
@@ -752,7 +772,7 @@ export const DemoT3Micro: FC = () => {
               style={{
                 display: 'inline-block',
                 transformOrigin: 'left center',
-                transform: pop && !hideResult ? 'scale(1.35)' : 'scale(1)',
+                transform: pop ? 'scale(1.35)' : 'scale(1)',
                 transition: `transform 170ms ${SPRING_EASE}`,
                 fontWeight: 700,
                 fontSize: 26,
@@ -762,15 +782,13 @@ export const DemoT3Micro: FC = () => {
             >
               {likes}
             </span>
-            <ReadoutSlot options={LIKE_CAPTIONS}>{LIKE_CAPTIONS[showLike ? 1 : 0]}</ReadoutSlot>
+            <ReadoutSlot options={LIKE_CAPTIONS}>{LIKE_CAPTIONS[liked ? 1 : 0]}</ReadoutSlot>
           </div>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <StageChip on={hideResult} onClick={() => setHideResult(v => !v)} title="Есть всплеск, но не меняются ни сердце, ни число">
-          Плохой пример
-        </StageChip>
-        <Param label="Длительность пульса" value={pulseDur} min={150} max={1200} step={10} onChange={setPulseDur} format={(v) => `${Math.round(v)} мс`} />
+        <Segmented ariaLabel="Характер отклика лайка" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
+        <Param label="Длительность пульса" disabled={excessive} value={pulseDur} min={150} max={1200} step={10} onChange={setPulseDur} format={(v) => `${Math.round(v)} мс`} />
         <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлетаются ли искры при лайке">
           Разлёт искр
         </StageChip>

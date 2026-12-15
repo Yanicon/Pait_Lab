@@ -6,17 +6,41 @@ const code = (await build({entryPoints:['src/data/course.ts'],bundle:true,format
 const { ALL_LESSONS } = await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 
 async function selectMode(demo, label) {
-  const mode = demo.getByRole('radio',{name:label,exact:true});
-  if (await mode.count()) {
-    assert.equal(await mode.getAttribute('aria-checked'),'false',label+' is not the default');
-    await mode.click();
-    assert.equal(await mode.getAttribute('aria-checked'),'true',label);
-    return;
+  const mode = demo.locator('.seg').getByRole('radio',{name:label,exact:true});
+  await mode.waitFor();
+  assert.equal(await demo.getByRole('button',{name:'Плохой пример',exact:true}).count(),0,'no standalone toggle');
+  assert.equal(await mode.getAttribute('aria-checked'),'false',label+' is not the default');
+  const group = mode.locator('xpath=ancestor::*[@role="radiogroup"][1]');
+  const original = group.locator('[role="radio"][aria-checked="true"]');
+  assert.equal(await original.count(),1,label+' has a selected alternative');
+  const name = (await original.innerText()).trim();
+  assert.ok(name && name!==label);
+  await mode.focus();
+  await mode.press('Space');
+  assert.equal(await mode.getAttribute('aria-checked'),'true',label);
+  return group.getByRole('radio',{name,exact:true});
+}
+
+async function sceneGeometry(demo) {
+  return demo.locator('.demo-card').evaluate(async panel=>{
+    await document.fonts.ready;
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const origin=panel.getBoundingClientRect();
+    const out={};
+    for (const selector of ['.demo-stage','.demo-scene','.demo-controls']) {
+      const node=panel.querySelector(selector);
+      const rect=node.getBoundingClientRect();
+      out[selector]=[rect.x-origin.x,rect.y-origin.y,rect.width,rect.height];
+    }
+    return out;
+  });
+}
+
+function sameGeometry(before,after,context) {
+  for (const selector of Object.keys(before)) {
+    assert.ok(before[selector].every((num,i)=>Math.abs(num-after[selector][i])<1.1),
+      context+' '+selector+' '+JSON.stringify([before[selector],after[selector]]));
   }
-  const toggle = demo.getByRole('button',{name:label,exact:true});
-  assert.equal(await toggle.getAttribute('aria-pressed'),'false',label+' is not the default');
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'),'true',label);
 }
 
 const host = await preview({configFile:false,base:'/Pait_Lab/',preview:{host:'127.0.0.1',port:0}});
@@ -25,10 +49,10 @@ const browser = await chromium.launch({executablePath:process.env.PAIT_CHROMIUM|
 const badMode = {
   'basics-1':'Плохой пример','basics-2':'Плохой пример','basics-3':'Плохой пример','basics-4':'Плохой пример','basics-5':'Перегруженная',
   'curves-1':'Плохой пример','curves-2':'Плохой пример','curves-3':'Плохой пример','curves-4':'Плохой пример','curves-5':'Плохой пример',
-  'buttons-1':'Плохой пример','buttons-2':'Без отклика','buttons-3':'Блокировка: выкл','buttons-4':'Только цвет','buttons-5':'Плохой пример',
+  'buttons-1':'Плохой пример','buttons-2':'Без отклика','buttons-3':'Плохой пример','buttons-4':'Плохой пример','buttons-5':'Плохой пример',
   'icons-1':'Плохой пример','icons-2':'Плохой пример','icons-3':'Плохой пример','icons-4':'Рассинхрон','icons-5':'Хаос',
-  'blocks-1':'Вылет','blocks-2':'Плохой пример','blocks-3':'Главное первым','blocks-4':'Плохой пример','blocks-5':'Плохой пример',
-  'transitions-1':'Резкая смена','transitions-2':'Плохой пример','transitions-3':'Плохой пример','transitions-4':'Назад влево','transitions-5':'Плохой пример',
+  'blocks-1':'Рывок','blocks-2':'Плохой пример','blocks-3':'Кнопка раньше товара','blocks-4':'Плохой пример','blocks-5':'Плохой пример',
+  'transitions-1':'Резкая смена','transitions-2':'Плохой пример','transitions-3':'Плохой пример','transitions-4':'Резкий возврат','transitions-5':'Плохой пример',
 };
 assert.equal(Object.keys(badMode).length,ALL_LESSONS.length);
 try {
@@ -51,15 +75,12 @@ try {
       const guide=await demo.locator('.demo-instructions').innerText();
       assert.ok(guide.includes(mode),lesson.id+' missing visible guidance to '+mode);
       assert.match(await page.locator('.comparison-reason').innerText(),/Почему не стоит так делать\./,lesson.id);
-      if (lesson.id==='basics-4') {
-        await panel.getByText('Плохой пример',{exact:true}).waitFor();
-        const distance=panel.getByRole('slider',{name:/дистанц/i});
-        const before=await distance.inputValue();
-        await distance.press('Home');
-        assert.notEqual(await distance.inputValue(),before);
-      } else {
-        await selectMode(demo,mode);
-      }
+      const before=await sceneGeometry(demo);
+      const original=await selectMode(demo,mode);
+      sameGeometry(before,await sceneGeometry(demo),width+' '+lesson.id+' after selecting the poor variant');
+      await original.click();
+      assert.equal(await original.getAttribute('aria-checked'),'true');
+      sameGeometry(before,await sceneGeometry(demo),width+' '+lesson.id+' after returning');
       const overflow=await panel.evaluate(e=>e.scrollWidth-e.clientWidth);
       assert.ok(overflow<=1,width+' '+lesson.id+' overflow '+overflow);
       console.log(width+': '+lesson.id+' → '+mode);

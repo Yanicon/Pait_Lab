@@ -164,11 +164,16 @@ async function verify(width,reduce){
         }
         assert.deepEqual(await icons.evaluateAll(nodes=>nodes.map(el=>el.querySelector('svg').style.opacity)),['1','1','1']);
       } else if(n===21) {
-        await mode('Вылет');
+        await seek(160);
+        const smoothOpacity=await scene.locator('.stage-box').evaluate(e=>Number(e.style.opacity));
+        assert.ok(smoothOpacity>0.6);
+        await mode('Рывок');
         await seek(0);
-        assert.match(await text(status),/140 px/);
+        assert.match(await text(status),/16 px/);
+        await seek(160);
+        assert.ok(await scene.locator('.stage-box').evaluate(e=>Number(e.style.opacity))<0.05);
         await seek(320);
-        assert.match(await text(status),/100%/);
+        assert.match(await text(status),/0 px.*100%/);
       } else if(n===22) {
         await mark(240);
         let rows=await scene.locator('.stage-card').evaluateAll(nodes=>nodes.map(e=>Number(e.style.opacity)));
@@ -179,7 +184,7 @@ async function verify(width,reduce){
         assert.equal(new Set(rows).size,1);
       } else if(n===23) {
         assert.match(await text(scene),/Кнопка \+240/);
-        await mode('Главное первым');
+        await mode('Кнопка раньше товара');
         assert.match(await text(scene),/Кнопка \+0/);
       } else if(n===24) {
         const labels=scene.locator('button[aria-expanded]');

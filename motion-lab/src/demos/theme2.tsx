@@ -5,7 +5,7 @@
 
 import { useMemo, useState } from 'react';
 import { useClock } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, StageChip } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param, Segmented } from './ui';
 import { type CurvePreset, type EasingFn, getPreset, backPreset } from './motion';
 
 /* ---------- Геометрия графика ---------- */
@@ -18,6 +18,11 @@ const INNER_H = GRAPH_H - PAD.top - PAD.bottom;
 
 /* Коэффициент «чрезмерного» bounce относительно умеренного overshoot */
 const EXCESSIVE_FACTOR = 2.6;
+type ExampleMode = 'good' | 'bad';
+const EXAMPLE_MODES: { value: ExampleMode; label: string }[] = [
+  { value: 'good', label: 'Хороший пример' },
+  { value: 'bad', label: 'Плохой пример' },
+];
 
 /* ---------- Помощники ---------- */
 
@@ -152,9 +157,8 @@ function CurveGraph({ preset, time, ghost }: CurveGraphProps) {
   );
 }
 
-// A practical readout for the plotted value. Ease In (lesson 7) is the same
-// curve in both modes: the mistake is applying it to entry instead of exit.
-function CurveExample({ lesson, bad, progress }: { lesson: string; bad: boolean; progress: number }) {
+// The application keeps its own anchors. Only the plotted progress changes.
+function CurveExample({ lesson, progress }: { lesson: string; progress: number }) {
   const origin = 8;
   const travel = 154;
   return (
@@ -183,11 +187,14 @@ function CurveExample({ lesson, bad, progress }: { lesson: string; bad: boolean;
         </>
       ) : lesson === 'spring' ? (
         <>
-          <rect x="48" y="2" width="130" height="36" rx="18" fill="var(--stage-border)" />
-          <circle cx={66 + 84 * progress} cy="20" r="13" />
+          <g transform={`translate(120 20) scale(${0.5 + 0.5 * progress})`}>
+            <circle r="15" />
+            <path d="M-6 0l4 4 8-8" fill="none" stroke="var(--stage-bg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+          <circle cx="120" cy="20" r="17" fill="none" stroke="var(--stage-accent)" />
         </>
       ) : (
-        <g transform={`translate(${(lesson === 'ease-in' && !bad ? progress : 1 - progress) * 150} 0)`}>
+        <g transform={`translate(${(lesson === 'ease-in' ? progress : 1 - progress) * 150} 0)`}>
           <rect x="90" y="3" width="142" height="34" rx="8" />
           <text x="161" y="24" fill="var(--stage-bg)" textAnchor="middle" fontSize="13" fontWeight="600">
             {lesson === 'ease-in' ? 'Скопировано' : 'Меню'}
@@ -219,7 +226,8 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
   const [duration, setDuration] = useState(defaultDuration);
   const [overshoot, setOvershoot] = useState(1.7);
   const clock = useClock(duration, { autoplay: true, loop: true });
-  const [bad, setBad] = useState(false);
+  const [example, setExample] = useState<ExampleMode>('good');
+  const bad = example === 'bad';
   const regular = useMemo(
     () => springCompare ? backPreset(overshoot) : getPreset(defaultPresetId),
     [springCompare, overshoot, defaultPresetId]
@@ -227,7 +235,7 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
   const unsuitable = useMemo(() => {
     if (springCompare) return backPreset(overshoot * EXCESSIVE_FACTOR);
     // Compare opposing timing for a timer, menu or in-place transfer.
-    return getPreset(defaultPresetId === 'ease-out' || defaultPresetId === 'ease-in' ? 'ease-in' : 'ease-out');
+    return getPreset(defaultPresetId === 'ease-out' ? 'ease-in' : 'ease-out');
   }, [defaultPresetId, overshoot, springCompare]);
   const preset = bad ? unsuitable : regular;
   const eased = preset.fn(clock.progress);
@@ -249,19 +257,23 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
       >
         <div style={{ width: 'min(100%, 620px)', display: 'grid', justifyItems: 'center', gap: 'var(--sp-2)' }}>
           <CurveGraph preset={preset} time={clock.progress} ghost={ghost} />
-          <CurveExample lesson={defaultPresetId} bad={bad} progress={eased} />
+          <CurveExample lesson={defaultPresetId} progress={eased} />
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры лаборатории кривых">
         <PlaybackBar clock={clock} checkpoints={fractions.map(position => position * duration)} />
-        <StageChip on={bad} onClick={() => {
-          setBad(!bad);
-          // Keep the same checkpoint for direct A/B comparison. If paused at
-          // an endpoint (including reduced motion), show a meaningful still.
-          if (!clock.playing && (clock.progress === 0 || clock.progress === 1)) {
-            clock.seek(duration * (springCompare ? 4 / 7 : defaultPresetId === 'ease-in' ? 0.25 : 0.5));
-          }
-        }}>Плохой пример</StageChip>
+        <Segmented
+          ariaLabel="Вариант анимации"
+          options={EXAMPLE_MODES}
+          value={example}
+          onChange={next => {
+            setExample(next);
+            // Keep the same checkpoint, or show an informative still when paused at an endpoint.
+            if (!clock.playing && (clock.progress === 0 || clock.progress === 1)) {
+              clock.seek(duration * (springCompare ? 4 / 7 : defaultPresetId === 'ease-in' ? 0.25 : 0.5));
+            }
+          }}
+        />
         <Param
           label="Длительность"
           value={duration}
@@ -314,7 +326,7 @@ export function DemoT2EaseIn() {
       defaultPresetId="ease-in"
       defaultDuration={800}
       caption="Разгон · Ease In"
-      hint="Уведомление уходит с разгоном. В плохом примере оно въезжает с тем же Ease In: появляется с запозданием и резко останавливается."
+      hint="С Ease In уведомление уходит с разгоном. С Ease Out оно слишком резко срывается с места и потом замедляется у края."
       stageLabel="График ease-in: разгон движения"
     />
   );
@@ -356,7 +368,7 @@ export function DemoT2Spring() {
       defaultPresetId="spring"
       defaultDuration={700}
       caption="Перелёт и возврат · Ease Out Back"
-      hint="Сплошная линия управляет кружком, пунктир показывает другой вариант. В плохом примере коэффициент в 2,6 раза больше: кружок вылетает за край."
+      hint="Сплошная линия управляет размером галочки. В плохом примере коэффициент в 2,6 раза больше: значок перерастает рамку, не меняя положения."
       stageLabel="График Ease Out Back: упругий перелёт цели и возврат"
       springCompare
     />
