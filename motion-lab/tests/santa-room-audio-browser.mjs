@@ -128,7 +128,13 @@ try {
   await login.close();
 
   const direct=await useContext(data);
+  await direct.context.addInitScript(()=>{
+    const profile=JSON.parse(localStorage.getItem('motionlab.session.v1')||'null');
+    if(profile) sessionStorage.setItem('santa-welcome-complete-v1:'+encodeURIComponent(profile.id),'1');
+  });
+  const welcomeVoice=direct.page.waitForResponse(response=>response.url().endsWith('/welcome-voice-user.mp3')&&response.ok());
   await openRoom(direct.page);
+  await welcomeVoice;
   await phase(direct.page,'waiting').waitFor();
   await direct.page.waitForTimeout(350);
   assert.equal(await voiceCount(direct.page),0);
@@ -142,7 +148,7 @@ try {
     current.forEach(text=>captions.add(text));
     await direct.page.waitForTimeout(105);
   }
-  for(const cue of ['Ты был хорошим дизайнером в этом году,','поэтому вот тебе открытка.','С Новым годом!'])assert.ok(captions.has(cue),JSON.stringify([...captions]));
+  for(const cue of ['Хо-хо-хо!','Здравствуй, дорогой друг!','Ты был отличным дизайнером в этом году,','поэтому вот тебе открытка.','С Новым годом!'])assert.ok(captions.has(cue),JSON.stringify([...captions]));
   await loopTwice(direct.page);
   assert.equal(await voiceCount(direct.page),1);
   assert.equal(await direct.page.locator('.santa-room-caption').count(),0);
@@ -167,6 +173,7 @@ try {
   await direct.page.waitForFunction(()=>document.querySelector('[data-santa-film=loop]')?.currentTime>.15);
   assert.equal(await voiceCount(direct.page),0);
   await direct.context.close();
+  console.log('Direct lock, approved media, five cues, one voice, two native prop wraps and completed-reload retry passed.');
 
   const map=await useContext(data,{hasTouch:true,viewport:{width:390,height:844}});
   await map.page.goto(base+townURL);
@@ -177,6 +184,7 @@ try {
   await map.page.locator('.winter-town').waitFor();
   await map.page.waitForFunction(()=>['cat','fire','voice'].every(stem=>window.roomPcm.read(stem)===0));
   await map.context.close();
+  console.log('Map touch entry and no room PCM after exit passed.');
 
   const reduced=await useContext(data,{reducedMotion:'reduce'});
   await openRoom(reduced.page);
@@ -190,7 +198,17 @@ try {
   const silent=await useContext(data);
   await openRoom(silent.page);
   await silent.page.getByRole('button',{name:'Начать приветствие'}).click();
-  await phase(silent.page,'intro').waitFor();
+  await voiceStartsOnce(silent.page);
+  await silent.page.waitForFunction(()=>document.querySelector('[data-santa-film=intro]')?.currentTime>.65);
+  await silent.page.getByRole('button',{name:'Пауза',exact:true}).click();
+  const frozen=await film(silent.page,'intro').evaluate(v=>v.currentTime);
+  await silent.page.waitForFunction(()=>['cat','fire','voice'].every(stem=>window.roomPcm.read(stem)===0));
+  await silent.page.waitForTimeout(180);
+  assert.equal(await film(silent.page,'intro').evaluate(v=>v.currentTime),frozen);
+  await silent.page.getByRole('button',{name:'Продолжить',exact:true}).click();
+  await awaitPCM(silent.page,['voice','cat','fire']);
+  const resumed=await silent.page.evaluate(()=>window.roomPcm.nodes.findLast(n=>n.stem==='voice').offset);
+  assert.ok(Math.abs(resumed-frozen)<.30,JSON.stringify({resumed,frozen}));
   await silent.page.getByRole('button',{name:'Выключить звук'}).click();
   await phase(silent.page,'loop').waitFor();
   const before=await voiceCount(silent.page);
@@ -198,5 +216,6 @@ try {
   await awaitPCM(silent.page,['cat','fire']);
   assert.equal(await voiceCount(silent.page),before);
   await silent.context.close();
+  console.log('Reduced-motion greeting, synced pause/resume and muted dialogue passed.');
   assert.deepEqual(pageErrors,[]);
 } finally {await browser.close();await new Promise(resolve=>serve.httpServer.close(resolve));}

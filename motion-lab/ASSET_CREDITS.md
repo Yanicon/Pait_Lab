@@ -74,9 +74,9 @@ python tools/christmas-art/validate.py public/christmas/art
 
 ## Ночная гостиная Санты и Figma Airlines
 
-Гостиная Санты отрендерена в Blender Cycles с OIDN. `room-cycles.webp` — неподвижный кадр; `welcome.mp4` — вступление, `milk-cookie-loop.mp4` — бесшовный цикл с молоком и печеньем. Оба видео без звуковой дорожки. Текст двадцати открыток остаётся в HTML, авторские фарфоровые иллюстрации хранятся отдельно в `cards/`.
+Гостиная Санты отрендерена в Blender Cycles с OIDN. `room-cycles.webp` — неподвижный кадр; `welcome-user.mp4` — вступление, `milk-cookie-loop.mp4` — бесшовный цикл с молоком и печеньем. Оба видео без звуковой дорожки. Текст двадцати открыток остаётся в HTML, авторские фарфоровые иллюстрации хранятся отдельно в `cards/`.
 
-Голос приветствия (`welcome-voice.mp3`) синтезирован оригинальным голосом Alexandr из [Silero V5 CIS Base](https://github.com/snakers4/silero-models), [лицензия для набора CIS](https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS) (MIT). В начале — запись Jody Bruchon [Voices - male laughter - mild chuckles.wav](https://freesound.org/people/jodybruchon/sounds/459455/) (CC0). Звуковая дорожка отделена от видео для управления звуком и защиты от повтора в цикле. Субтитры показываются в интерфейсе, а не вшиты в кадр.
+В приветствии (`welcome-voice-user.mp3`) используется предоставленная владельцем PAIT Lab запись реплики. Предыдущий дубль (`welcome-voice.mp3`, сейчас не используется) был синтезирован голосом Alexandr из [Silero V5 CIS Base](https://github.com/snakers4/silero-models), [лицензия для набора CIS](https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS) (MIT). В начале — запись Jody Bruchon [Voices - male laughter - mild chuckles.wav](https://freesound.org/people/jodybruchon/sounds/459455/) (CC0). Звуковая дорожка отделена от видео для управления звуком и защиты от повтора в цикле. Субтитры показываются в интерфейсе, а не вшиты в кадр.
 
 Объекты `public/christmas/night-airlines/profile` отрендерены из той же сцены Blender Cycles строго сбоку, ортографической камерой без наклона. В Figma Airlines они отрисовываются отдельно в игровом пространстве, а самолёт остаётся интерактивной моделью. Источники и команда рендера перечислены в README набора.
 

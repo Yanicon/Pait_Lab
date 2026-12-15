@@ -7,12 +7,12 @@ import { releaseSantaRoomAudio, santaRoomMuted, storeSantaRoomMute, takeSantaRoo
 import timing from './welcome-timing.json';
 import './santa-house.css';
 
-const LINE = 'Ты был хорошим дизайнером в этом году, поэтому вот тебе открытка. С Новым годом!';
+const LINE = 'Здравствуй, дорогой друг! Ты был отличным дизайнером в этом году, поэтому вот тебе открытка. С Новым годом!';
 const ROOM = gameURL('santa');
 const POSTER = santaAsset('room-cycles.webp');
-const WELCOME = santaAsset('welcome.mp4');
+const WELCOME = santaAsset('welcome-user.mp4');
 const LOOP = santaAsset('milk-cookie-loop.mp4');
-const visitKey = (profile:string) => 'santa-welcome-complete-v1:'+encodeURIComponent(profile);
+const visitKey = (profile:string) => 'santa-welcome-complete-v2:'+encodeURIComponent(profile);
 function welcomeComplete(profile:string) {
   try {return sessionStorage.getItem(visitKey(profile)) === '1';} catch {return false;}
 }

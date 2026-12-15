@@ -141,7 +141,7 @@ try {
   await enter(voice,'Проверка сцены');
   const intro=voice.locator('[data-santa-film="intro"]');
   await intro.waitFor();
-  assert.match(await intro.getAttribute('src'),/welcome\.mp4$/);
+  assert.match(await intro.getAttribute('src'),/welcome-user\.mp4$/);
   await voice.waitForFunction(()=>{const v=document.querySelector('[data-santa-film=intro]');return v && v.readyState>=2 && !v.paused;});
   assert.equal(await intro.evaluate(v=>v.muted),true);
   assert.deepEqual(await intro.evaluate(v=>[v.videoWidth,v.videoHeight]),[1440,810]);
@@ -176,7 +176,7 @@ try {
   assert.equal(await id(voice),before);
   await voice.close();
   const fallback = await browser.newPage({viewport:{width:390,height:844}});
-  await fallback.route('**/welcome.mp4', route=>route.abort());
+  await fallback.route('**/welcome-user.mp4', route=>route.abort());
   await enter(fallback,'Проверка сбоя видео');
   await fallback.locator('.santa-room-ambience').waitFor();
   assert.equal(await fallback.locator('[data-santa-film=intro]').count(),0);
