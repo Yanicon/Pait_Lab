@@ -16,6 +16,13 @@
   outline: 2px solid var(--stage-text);
   outline-offset: 3px;
 }
+/* The preview moves real focus. Use :focus here so the ring is also visible
+   when a learner tries the demo with a mouse or a touch screen. */
+.demo-stage .t3-focus-target:is(:focus, :focus-visible) { outline: none; }
+.t3-focus-target:focus > .demo-btn {
+  outline: 2px solid var(--stage-text);
+  outline-offset: 3px;
+}
 .t3-hit-area > .demo-btn { width: 100%; }
 .demo-scene > .t3-hit-area { width: min(220px, 100%); }
 

@@ -14,6 +14,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
+import { Button } from '../components/ui/Kit';
 import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeOut, lerp } from './motion';
 import './theme3.css';
@@ -73,6 +74,7 @@ export const DemoT3HoverPress: FC = () => {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const focusTarget = useRef<HTMLButtonElement>(null);
 
   const idle = !hovered && !pressed && !focused;
   const shadow = pressed
@@ -80,7 +82,6 @@ export const DemoT3HoverPress: FC = () => {
     : hovered
       ? '0 16px 34px rgba(94, 92, 230, 0.5)'
       : '0 8px 20px rgba(94, 92, 230, 0.28)';
-  const ring = focused ? ', 0 0 0 4px rgba(255, 59, 0, 0.35)' : '';
   const transform = pressed
     ? `translateY(0) scale(${compress.toFixed(2)})`
     : hovered
@@ -105,7 +106,7 @@ export const DemoT3HoverPress: FC = () => {
     <DemoCard>
       <DemoStage
         caption="Состояния кнопки в реальном времени"
-        hint="Наведите курсор и нажмите кнопку · клавиша Tab переводит фокус"
+        hint="В таблице справа или под кнопкой подсвечиваются все активные состояния."
         label="Демонстрация состояний кнопки: idle, hover, active, focus"
         status={
           <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
@@ -116,7 +117,8 @@ export const DemoT3HoverPress: FC = () => {
         <div className="button-inspector">
           <button
             type="button"
-            className="t3-hit-area"
+            className="t3-hit-area t3-focus-target"
+            ref={focusTarget}
             onPointerEnter={event => setHovered(event.pointerType !== 'touch')}
             onPointerLeave={() => {
               setHovered(false);
@@ -132,8 +134,8 @@ export const DemoT3HoverPress: FC = () => {
           >
             <span className="demo-btn" style={{
               transform,
-              boxShadow: shadow + ring,
-              transition: `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
+              boxShadow: shadow,
+              transition: reduced ? undefined : `transform ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
             }}>
               Живая кнопка
             </span>
@@ -158,6 +160,9 @@ export const DemoT3HoverPress: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
+        <Button type="button" variant="secondary" onClick={() => focusTarget.current?.focus()}>
+          Показать фокус
+        </Button>
         <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
         <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         <Param label="Длительность отклика" value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
