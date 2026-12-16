@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 const greetings=JSON.parse(await readFile(new URL('../src/christmas/santa/greetings.json',import.meta.url),'utf8'));
-const SIZES=[[320,568],[390,844],[768,980],[1440,900],[1366,768],[568,320],[700,300]];
+const SIZES=[[320,480],[320,568],[320,650],[390,844],[451,600],[520,740],[640,571],[768,980],[980,660],[1024,768],[1440,900],[1366,768],[530,266],[568,320],[700,300]];
 const ROOM='#/games/santa-house', MAP='#/games';
 const out=process.env.PAIT_SANTA_SHOTS;
 if(out) await mkdir(out,{recursive:true});
@@ -62,6 +62,7 @@ async function boxes(page, width, height, card) {
       artFit:getComputedStyle(q('.santa-card-art img')).objectFit,
       filmFit:getComputedStyle(q('.santa-room-poster')).objectFit,
       buttons:[...document.querySelectorAll('.santa-room-controls button')].map(btn=>[rect(btn),btn.getAttribute('aria-label')]),
+      caption:q('.santa-room-caption') && rect(q('.santa-room-caption')),
       header:rect(document.querySelector('.x-imm-top')),
       headerColor:getComputedStyle(document.querySelector('.x-imm-route h1')).color,
       doc:[document.documentElement.scrollWidth,window.scrollY,getComputedStyle(document.documentElement).overflowY],
@@ -73,10 +74,13 @@ async function boxes(page, width, height, card) {
   assert.ok(within(data.copy,data.card) && within(data.art,data.card),tag+' fits card');
   if(width>=980 && height>=660) {
     assert.equal(data.headerColor,'rgb(255, 243, 221)',tag+' contrast-safe room title');
-    assert.ok(data.card[0]>width*.58,tag+' card clear of Santa and the cat');
-    assert.ok(Math.abs((width-data.card[2])-width*.062)<2,tag+' card margin');
-    if(width===1440) assert.ok(Math.abs(data.card[2]-data.card[0]-422)<2,tag+' enlarged card size');
+    const originalWidth=Math.max(310,Math.min(width*.293,422));
+    assert.ok(Math.abs(data.card[2]-data.card[0]-Math.min(originalWidth*1.5,width*.455))<1,tag+' enlarged card size');
+    assert.ok(data.card[0]>=width*.52-1 && data.card[2]<=width-24,tag+' clear of Santa and viewport edge');
+    assert.ok(data.card[1]>=data.header[3] && (!data.caption || data.card[0]>=data.caption[2]+8),tag+' clear of controls and caption');
+    if(width===1440) assert.ok(data.art[3]-data.art[1]>=420,tag+' larger porcelain figure');
   } else assert.ok(data.card[0]>=data.film[2]-1 || data.card[1]>=data.film[3]-1,tag+' overlaps '+JSON.stringify(data));
+  if(width===390) assert.ok(data.art[3]-data.art[1]>=200,tag+' larger mobile artwork');
   assert.ok(data.scroll<=data.h+1,tag+' entire letter fits');
   assert.deepEqual([data.artFit,data.filmFit],['contain','contain'],tag+' frame not cropped');
   assert.ok(data.doc[0]<=width+1 && data.doc[1]===0 && data.doc[2]==='hidden',tag+' no document scroll '+JSON.stringify(data));
@@ -188,7 +192,7 @@ try {
   await fallback.locator('.santa-house[data-room-phase=loop]').waitFor();
   await fallback.close();
   assert.deepEqual(errors,[]);
-  console.log('20 greetings/art pairings, 140 fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, captions, pause, disclosure and failed-media fallback verified (PCM and mute covered in Santa room audio suite).');
+  console.log('20 greetings/art pairings, '+greetings.length*SIZES.length+' fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, captions, pause, disclosure and failed-media fallback verified (PCM and mute covered in Santa room audio suite).');
 } finally {
   await browser.close(); await new Promise(done=>host.httpServer.close(done));
 }
