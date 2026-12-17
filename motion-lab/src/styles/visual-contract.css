@@ -190,6 +190,16 @@ html[data-astryx-theme] .astryx-dropdown-menu.user-menu {
   --_dropdown-menu-padding: var(--user-menu-inset);
   padding: var(--user-menu-inset);
 }
+/* Scope the measured viewport placement to the profile popover only. */
+[data-profile-layer][popover] {
+  position: fixed !important;
+  position-anchor: none !important;
+  position-try-fallbacks: none !important;
+  inset: var(--profile-layer-y, 0px) auto auto var(--profile-layer-x, 0px) !important;
+  align-self: auto !important;
+  justify-self: auto !important;
+  margin: 0 !important;
+}
 .user-menu .user-menu-group {
   display: grid;
   gap: var(--sp-1);

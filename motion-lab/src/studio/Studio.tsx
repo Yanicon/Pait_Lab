@@ -53,6 +53,7 @@ export function Studio() {
   const inResources = hash === RESOURCES_URL || hash === RESOURCES_URL + '/';
   const courseHref = (id: string) => '#/lesson/' + id;
   const [renameOpen, setRenameOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false); // мобильная шторка с программой
   const [nickname, setNickname] = useState('');
   const [nicknameError, setNicknameError] = useState<string | null>(null);
@@ -72,6 +73,7 @@ export function Studio() {
       clear();
       setDrawerOpen(false);
       setRenameOpen(false);
+      setProfileMenuOpen(false);
     } else if (wasInGames.current) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       gamesLinkRef.current?.focus({ preventScroll: true });
@@ -112,6 +114,46 @@ export function Studio() {
     observer.observe(topbar);
     return () => observer.disconnect();
   }, [inGames]);
+  useLayoutEffect(() => {
+    const header = topbarRef.current;
+    const trigger = header?.querySelector<HTMLButtonElement>('.user-chip');
+    const menuId = trigger?.getAttribute('aria-controls');
+    const layer = menuId ? document.getElementById(menuId)?.closest<HTMLElement>('[popover]') : null;
+    if (!profileMenuOpen || !header || !trigger || !layer) return;
+
+    // Astryx positions its popover with CSS anchor(); engines that cannot
+    // resolve it honor only the opposite insets and put it in a corner.
+    const place = () => {
+      const button = trigger.getBoundingClientRect();
+      const viewport = document.documentElement;
+      const gutter = 8;
+      const gap = 4;
+      const width = Math.min(layer.offsetWidth, viewport.clientWidth - gutter * 2);
+      const height = layer.offsetHeight;
+      const x = Math.max(gutter, Math.min(button.right - width, viewport.clientWidth - width - gutter));
+      const below = button.bottom + gap;
+      const above = button.top - gap - height;
+      const y = below + height <= viewport.clientHeight - gutter || above < gutter ? below : above;
+      layer.style.setProperty('--profile-layer-x', x + 'px');
+      layer.style.setProperty('--profile-layer-y', y + 'px');
+    };
+    layer.setAttribute('data-profile-layer', '');
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(header);
+    observer.observe(layer);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place);
+      layer.removeAttribute('data-profile-layer');
+      layer.style.removeProperty('--profile-layer-x');
+      layer.style.removeProperty('--profile-layer-y');
+    };
+  }, [profileMenuOpen, inGames]);
+
   useLayoutEffect(() => {
     if (!inGames) {
       setDrawerOpen(false);
@@ -230,6 +272,7 @@ export function Studio() {
             </AstryxButton>
             <DropdownMenu
               className="user-menu"
+              onOpenChange={setProfileMenuOpen}
               alignment="end"
               menuWidth={232}
               renderTrigger={trigger => (
