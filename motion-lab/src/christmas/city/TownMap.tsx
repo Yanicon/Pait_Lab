@@ -259,7 +259,8 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       view.addEventListener(type,unlockWhistle,{passive:true,signal:loadWhistle.signal});
     const tiles={flybyTeam:'santa-flyby-team.webp',flybyGifts:'santa-flyby-gifts.webp',
       hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',
-      snowWide:'snow-play-wide.webp?v=rolls-3',snowCompact:'snow-play-compact.webp?v=rolls-3'} as const;
+      snowWide:'snow-play-wide.webp?v=rolls-3',snowCompact:'snow-play-compact.webp?v=rolls-3',
+      familyWide:'snow-family-wide.webp',familyCompact:'snow-family-compact.webp'} as const;
     type ImageKey=keyof typeof tiles|'train'|'festival'|'elf'|'courier';
     const artByKey:Partial<Record<ImageKey,HTMLImageElement>>={};
     const loadArt=(key:ImageKey)=>{
@@ -319,7 +320,9 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         // both the exact image and first real train are available.
         loadArt('elf');loadArt('courier');
         loadArt(phone?'hoofTall':'hoofWide');
-        loadArt(festivalLayout(f).openLawns?'snowWide':'snowCompact');
+        const lawn=festivalLayout(f).openLawns||f.h>=260;
+        loadArt(lawn?'snowWide':'snowCompact');
+        loadArt(lawn?'familyWide':'familyCompact');
         if(!inputRef.current.reducedMotion){loadArt('flybyTeam');loadArt('flybyGifts');}
       }
       const requested=trainDepthKey(plateName);

@@ -1,6 +1,7 @@
 import { nightProject, worldPixel, type NightFrame, type XYZ } from './nightProjection';
 import { paintHoofLogo, sceneGeometry } from './easterArt';
 import { paintSnowPlay, type SnowPlayAtlases } from './snowPlay';
+import { snowFamilyLayout, type SnowFamily } from './snowFamily';
 import { intersects, noActorBoxes, projectPath, roadWalkBoxes, sweep, type ActorBox } from './actorSpace';
 import { animalLanes, marketLots } from './actorClearings';
 import { flybyDrops, giftSweep } from './nightFlyby';
@@ -172,7 +173,7 @@ export function shoe(c: Pen, x: number, y: number, u: number) {
   halo(c,x-u*.1,y,u*.51,u*.217);
 }
 type AnimalRun={a:readonly [number,number];b:readonly [number,number];box:ActorBox;hare:boolean};
-const spaces=new WeakMap<NightFrame,{bounds:readonly ActorBox[];occupied:ActorBox[];fixed:ActorBox[];delivery:ActorBox[];runs:AnimalRun[]}>();
+const spaces=new WeakMap<NightFrame,{bounds:readonly ActorBox[];occupied:ActorBox[];fixed:ActorBox[];delivery:ActorBox[];runs:AnimalRun[];family:SnowFamily}>();
 export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBoxes) {
   const prior=spaces.get(f);if(prior?.bounds===bounds)return prior;
   const l=festivalLayout(f,bounds), {u}=l,toXY=(a:Point)=>[a.x,a.y] as const;
@@ -183,7 +184,6 @@ export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBox
     ...roadWalkBoxes(f),boxAt(l.cocoa,l.cocoaNearSanta?2.50:1.35,2.1,l.cocoaNearSanta?1.35:2.50,.77,l.cocoaUnit),
     boxAt(l.gifts,2.50,2.1,1.35,.77,l.booth),
     boxAt(l.toss,2.83,1.35,2.25,.95,Math.max(10,u)),
-    boxAt(l.build,l.openLawns?1.77:2.33,1.68,l.openLawns?1.78:2.45,.95,Math.max(10,u)),
     boxAt({x:l.x,y:l.y},2.07,-.12,2.07,1.43),
   ];
   const {points,radius}=sceneGeometry(f).hoof;
@@ -200,6 +200,8 @@ export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBox
     return [stop[0]+(home[0]-stop[0])*t,stop[1]+(home[1]-stop[1])*t-5.42*rx*Math.sin(Math.PI*t)] as const;
   })];
   for(let i=1;i<loop.length;i++)occupied.push(sweep([loop[i-1],loop[i]],.78*u,1.43*u,.78*u,.25*u));
+  const family=snowFamilyLayout(f,l.build,Math.max(10,u),l.openLawns,[...bounds,...occupied]);
+  occupied.push(...family.boxes);
   const fixed=occupied.slice();
   const delivery=flybyDrops(f,6,fixed).flatMap(d=>giftSweep(f,d));
   const runs:AnimalRun[]=[];
@@ -219,7 +221,7 @@ export function festivalSpace(f:NightFrame,bounds:readonly ActorBox[]=noActorBox
     if(!best)continue;
     runs.push(best);occupied.push(best.box);
   }
-  const plan={bounds,occupied,fixed,delivery,runs};
+  const plan={bounds,occupied,fixed,delivery,runs,family};
   spaces.set(f,plan);return plan;
 }
 function intersectionArea(a:ActorBox,b:ActorBox){
@@ -282,7 +284,7 @@ export function paintFestival(c: Pen, f: NightFrame, sheet: HTMLImageElement, ti
   const {x,y,u}=layout;
   for(const name of stalls)market(c,sheet,layout[name],marketUnit(layout,name),time+(name==='cocoa'?3.45:4.08),name==='cocoa',shops[name],name==='cocoa'&&layout.cocoaNearSanta);
   const playUnit = Math.max(10,u);
-  paintSnowPlay(c,f,snow,layout.build,layout.toss,playUnit,time,still,layout.openLawns);
+  paintSnowPlay(c,f,snow,layout.build,layout.toss,playUnit,time,still,layout.openLawns,festivalSpace(f,bounds).family);
   animals(c,sheet,f,time,bounds);
   paintHoofLogo(c,f,relief,time,still&&time<=.0001,(x,y,face,step)=>{
     shoe(c,x,y,u*.71);
