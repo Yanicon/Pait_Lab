@@ -5,12 +5,14 @@ const muteKey = (profile: string) => 'santa-house/mute-v1/' + encodeURIComponent
 export const santaRoomMuted = (profile: string) => storage.getItem(muteKey(profile)) === '1';
 export const storeSantaRoomMute = (profile: string, muted: boolean) => storage.setItem(muteKey(profile), muted ? '1' : '0');
 
-const files = { fire:'fire-crackle.mp3', cat:'cat-purr.mp3', voice:'welcome-voice-user.mp3' } as const;
+const files = { fire:'fire-crackle.mp3', cat:'cat-purr.mp3?v=2', voice:'welcome-voice-user.mp3' } as const;
 const audioAsset=(name: string)=>import.meta.env.BASE_URL+'christmas/santa/'+name;
 type Stem = keyof typeof files;
 type State = { ready: boolean; ambience: boolean; speaking: boolean; voice: 'pending'|'ready'|'missing' };
-const signalGain = { fire:.82, cat:.76 } as const;
-const stereo = { fire:.46, cat:-.49 } as const;
+// Keep the low purr audible through sharp fireplace transients, even on a
+// mono laptop or phone. The existing dialogue still ducks this ambience bus.
+const signalGain = { fire:.48, cat:1.04 } as const;
+const stereo = { fire:.36, cat:-.31 } as const;
 
 export function createSantaRoomAudio() {
   let context: AudioContext | undefined;

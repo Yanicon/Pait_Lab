@@ -53,6 +53,13 @@ async function useContext(state, opts={}) {
       analyser.getFloatTimeDomainData(probe);
       return Math.sqrt(probe.reduce((s,n)=>s+n*n,0)/probe.length);
     }};
+    const loopGains=new WeakMap();
+    const instrumentedConnect=AudioNode.prototype.connect;
+    AudioNode.prototype.connect=function(destination,...args){
+      if(this instanceof AudioBufferSourceNode && this.loop && destination instanceof GainNode)
+        loopGains.set(this,destination);
+      return instrumentedConnect.call(this,destination,...args);
+    };
     const tracked=new WeakMap();
     AudioBufferSourceNode.prototype.start=function(...args) {
       if(location.hash.endsWith('/santa-house') && this.buffer) {
@@ -69,7 +76,16 @@ async function useContext(state, opts={}) {
         analyser.fftSize=2048;
         connect.call(this,analyser);
         const v=document.querySelector('[data-santa-film=intro]');
-        const record={stem,analyser,roughness,stopped:false,offset:args[1]??0,video:v?.currentTime,connectedState:this.context.state,afterGesture:Math.round(performance.now()-trustedAt)};
+        const gain=loopGains.get(this);
+        let speakerBand;
+        if(gain){
+          const speakerModel=this.context.createBiquadFilter();
+          speakerModel.type='highpass';speakerModel.frequency.value=250;
+          speakerBand=this.context.createAnalyser();
+          speakerBand.fftSize=2048;
+          connect.call(gain,speakerModel);connect.call(speakerModel,speakerBand);
+        }
+        const record={stem,analyser,speakerBand,roughness,stopped:false,offset:args[1]??0,video:v?.currentTime,connectedState:this.context.state,afterGesture:Math.round(performance.now()-trustedAt)};
         tracked.set(this,record);
         window.roomPcm.nodes.push(record);
       }
@@ -150,6 +166,22 @@ try {
   }
   for(const cue of ['Хо-хо-хо!','Здравствуй, дорогой друг!','Ты был отличным дизайнером в этом году,','поэтому вот тебе открытка.','С Новым годом!'])assert.ok(captions.has(cue),JSON.stringify([...captions]));
   await loopTwice(direct.page);
+  const speaker=await direct.page.evaluate(async()=>{
+    const energy={cat:0,fire:0};
+    for(let i=0;i<30;i++){
+      await new Promise(resolve=>setTimeout(resolve,110));
+      for(const stem of ['cat','fire']){
+        const node=window.roomPcm.nodes.findLast(n=>n.stem===stem&&!n.stopped);
+        const pcm=new Float32Array(node.speakerBand.fftSize);
+        node.speakerBand.getFloatTimeDomainData(pcm);
+        energy[stem]+=pcm.reduce((sum,value)=>sum+value*value,0)/pcm.length;
+      }
+    }
+    return Object.fromEntries(Object.entries(energy).map(([stem,value])=>[stem,Math.sqrt(value/30)]));
+  });
+  assert.ok(speaker.cat>.002 && speaker.cat>speaker.fire*.52, 'Purr must remain present on a 250 Hz high-pass speaker model: '+JSON.stringify(speaker));
+  console.log('Post-gain room PCM above 250 Hz:',speaker);
+
   assert.equal(await voiceCount(direct.page),1);
   assert.equal(await direct.page.locator('.santa-room-caption').count(),0);
   await direct.context.addInitScript(()=>{

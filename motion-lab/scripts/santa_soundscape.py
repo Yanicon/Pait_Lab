@@ -64,21 +64,24 @@ def fireplace():
 
 def cat_purr():
     rng = np.random.default_rng(2026121502)
-    # Soft glottal pulses, modulated by a roughly three-second in/out breath.
-    breath = .5 + .5 * np.sin(2 * np.pi * T / 2.91 - .21)
+    # Alternating inhalation/exhalation pulses. Preserve the low body but
+    # carry the rumble rhythm in upper resonances for smaller speakers.
+    breath_phase = (T / 2.91 - .034) % 1
+    breath = .5 + .5 * np.sin(2 * np.pi * breath_phase)
     f = 24.7 + breath * 3.7 + .28 * np.sin(2 * np.pi * T / .88)
     phase = np.cumsum(f / RATE) % 1
     pulse = np.exp(-((phase - .23) / .084) ** 2) - .59 * np.exp(-((phase - .42) / .15) ** 2)
     resonances = []
-    for lo, hi in [(48, 119), (110, 228), (243, 430)]:
+    for lo, hi in [(48, 119), (110, 228), (243, 430), (365, 640)]:
         sec = signal.butter(2, [lo, hi], btype="bandpass", fs=RATE, output="sos")
         z = signal.sosfilt(sec, pulse)
         resonances.append(z / max(.002, np.std(z)))
-    friction = band(rng, N, 86, 290) * (.13 + .12 * breath) * (pulse + .6)
-    mix = (resonances[0] * .46 + resonances[1] * .52 + resonances[2] * .19 + friction)
+    friction = band(rng, N, 165, 645) * (.17 + .13 * breath) * (pulse + .6)
+    mix = (resonances[0] * .33 + resonances[1] * .49 +
+           resonances[2] * .72 + resonances[3] * .25 + friction)
     mix *= .21 + .79 * np.power(breath, .72)
     mix += band(rng, N, 103, 210) * .065 * (.50 - .33 * breath)
-    return level(taper_loop(mix), -33.3, .11)
+    return level(taper_loop(mix), -25.8, .21)
 
 def write(name, track, output):
     with tempfile.TemporaryDirectory() as d:
