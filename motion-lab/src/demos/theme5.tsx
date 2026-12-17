@@ -257,7 +257,7 @@ export function DemoT5Hierarchy() {
           <b className="stage-readout" style={anim(delays.title, false)}>4 990 ₽</b>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ position: 'relative', ...anim(delays.cta, true) }}>
-              <div className="demo-btn" style={{ padding: '11px 26px', fontSize: '0.85rem', transition: 'none' }}>Купить</div>
+              <div className="demo-btn" style={{ padding: '11px 26px', transition: 'none' }}>Купить</div>
             </div>
             <div style={{ position: 'relative', ...anim(delays.link, false) }}>
               <span style={{ fontSize: '0.85rem', color: 'var(--stage-text)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Подробнее</span>

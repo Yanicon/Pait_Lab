@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-map-loader-delay="1200">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -11,7 +11,7 @@
   </head>
   <body>
     <div id="root">
-      <div id="pait-boot" class="pait-page-loading" data-page-loading="home">
+      <div id="pait-boot" class="pait-page-loading" data-page-loading="home" hidden>
         <div class="pait-loading-content" id="pait-boot-pending" role="status">
           <p class="pait-loading-title"><span id="pait-boot-start">Проверяем</span>
             <span class="pait-loading-emphasis"><strong id="pait-boot-emphasis">дизайнерское чутьё</strong><span class="loading-ui-text-dots" aria-hidden="true"><span class="loading-ui-text-dots-mark">.</span><span class="loading-ui-text-dots-mark">.</span><span class="loading-ui-text-dots-mark">.</span></span></span>
@@ -25,7 +25,7 @@
           <button class="pait-loading-retry" id="pait-boot-retry" type="button">Повторить загрузку</button>
         </div>
         <noscript>
-          <style>#pait-boot-pending{display:none}</style>
+          <style>#pait-boot[hidden]{display:grid}#pait-boot-pending{display:none}</style>
           <p class="pait-loading-subtitle">Для работы PAIT Lab включите JavaScript в браузере.</p>
         </noscript>
       </div>
@@ -46,6 +46,12 @@
         if (copy) ['start', 'emphasis', 'subtitle'].forEach((part, i) => {
           document.getElementById('pait-boot-' + part).textContent = copy[i];
         });
+        if (scene === 'map') {
+          const delay = Number(document.documentElement.dataset.mapLoaderDelay);
+          setTimeout(() => {
+            if (boot.isConnected && !boot.hasAttribute('data-page-load-error')) boot.hidden = false;
+          }, Math.max(0, delay - performance.now()));
+        } else boot.hidden = false;
         function onBootError(event) {
           if (!boot.isConnected || !(event.target === window ||
             (event.target instanceof HTMLScriptElement && event.target.type === 'module'))) return;
@@ -53,6 +59,7 @@
           boot.dataset.pageLoadError = '';
           document.getElementById('pait-boot-pending').hidden = true;
           document.getElementById('pait-boot-error').hidden = false;
+          boot.hidden = false;
         }
         document.getElementById('pait-boot-retry').addEventListener('click', () => location.reload());
         window.addEventListener('error', onBootError, true);

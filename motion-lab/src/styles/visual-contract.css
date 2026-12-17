@@ -22,6 +22,8 @@ html[data-astryx-theme], #root > [data-astryx-theme] {
   --text-label-weight: 400;
   --text-large-weight: 400;
   --radius-container: var(--ui-card);
+  --radius-element: var(--ui-min-radius);
+  --radius-inner: var(--ui-min-radius);
 }
 
 h1 { font-size: var(--fs-h1); }
@@ -56,23 +58,38 @@ h2 { font-size: var(--fs-h2); }
 
 #root .pait-button,
 #root .studio-nav a.studio-nav-link,
-#root :is(.lesson-row, .resource-link, .drawer-fab, .demo-extra-settings > summary, .agent-details > summary),
+#root :is(.lesson-row, .resource-link, .drawer-fab, .demo-extra-settings > summary, .agent-details > summary, .lesson-technical > summary),
 #root .demo-controls :is(.seg button, .stage-chip, .stage-reset, .demo-action) {
   font-family: var(--font);
   font-size: var(--fs-body);
   font-weight: 400;
 }
 #root :is(.pait-button, .lesson-row, .resource-link, .drawer-fab) :is(.astryx-text, .lesson-row-title, .resource-link-name, .user-chip-name):not(.lesson-row-num, .resource-link-note),
-#root .demo-controls .seg button > span {
+#root .demo-controls :is(.seg button > span, .stage-chip span) {
   font-weight: 400;
   font-size: inherit;
 }
-#root .studio-nav a.studio-nav-link[aria-current] {
-  text-decoration: underline;
-  text-underline-offset: .24em;
+#root .topbar :is(a.studio-nav-link, a.topbar-logo) {
+  text-decoration: none;
+}
+#root .demo-controls .seg {
+  --segment-padding: 4px;
+  --segment-radius: var(--lesson-inner-radius, var(--ui-min-radius));
+  padding: var(--segment-padding);
+  border-radius: var(--segment-radius);
+  gap: var(--sp-1);
+}
+#root .demo-controls .seg button[role=radio] {
+  border-radius: max(var(--ui-min-radius), calc(var(--segment-radius) - var(--segment-padding)));
+  color: var(--ui-ink);
 }
 #root .demo-controls .seg button[aria-checked=true] {
-  box-shadow: inset 0 0 0 1px var(--ui-edge);
+  border: 0;
+  box-shadow: none;
+  border-color: transparent;
+}
+@media (forced-colors: active) {
+  #root .demo-controls .seg button[aria-checked=true] { color: HighlightText; }
 }
 #root .demo-controls .seg button[aria-checked] > span {
   overflow-wrap: normal;
@@ -91,5 +108,78 @@ h2 { font-size: var(--fs-h2); }
 :is(.gate-panel, .hero, .topic, .lesson-demo-panel, .lesson-flow .demo-card, .explain-block-wrap,
   .task-sheet, .lesson-variant-card, .spec-chip, .agent-card, .agent-request-card, .resource-group,
   .pait-dialog) { border-radius: var(--ui-card); }
-.lesson-flow .demo-stage { border-radius: var(--ui-card); }
-.lesson-flow .demo-stage :is(.demo-btn, .mini-screen button, .accordion-demo button) { font-weight: 400; }
+/* Shared control labels and numeric values, including actual scene controls.
+   A demo keeps its illustration colors and animated geometry. */
+#root :is(.pait-button, .pait-button .astryx-text, .user-chip, .user-chip-name,
+  .astryx-toggle-button, .astryx-toggle-button .astryx-text, .select,
+  .pait-field input, .astryx-segmented-control-item) {
+  font: 400 var(--fs-body)/1.35 var(--font);
+}
+#root .pait-badge,
+#root .pait-badge > span,
+#root .demo-controls :is(.param-head b, .playback-time, .demo-extra-count),
+#root .studio :is(.topbar-progress, .lesson-row-num, .outline-num, .outline-count, .outline-acc-index, .outline-acc-count, .task-num, .task-step-num, .explain-num) {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+#root .lesson-flow .spec-chip b {
+  font-size: var(--fs-body);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink);
+}
+html[data-astryx-theme] :is(.user-menu-item, .user-menu-item .astryx-text) {
+  color: var(--ui-ink);
+  font: 400 var(--fs-body)/1.35 var(--font);
+}
+.user-menu-name { font-weight: 400; font-size: var(--fs-small); color: var(--ui-muted); }
+#root .lesson-flow .demo-stage :is(.demo-btn, .mini-screen button, .accordion-demo-question, .t3-state-example input) {
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+#root .lesson-flow .demo-stage :is(.stage-readout, .button-readout, .accordion-demo-answer,
+  .mini-screen-header, .system-icon-readout) {
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+#root .lesson-flow .demo-stage .shared-article-description b { font-weight: 400; }
+.lesson-flow .mini-dialog-action { border: 1px solid var(--stage-border); }
+.lesson-flow .mini-item[aria-pressed=true] {
+  border-color: var(--stage-accent);
+  background: rgb(255 59 0 / 14%);
+}
+
+/* Concentric corners: the radius belongs to the nearest painted container,
+   not an intervening transparent flex/grid wrapper. */
+:is(.gate-panel, .hero) {
+  --panel-inset: calc(var(--ui-panel-pad) - 1px);
+  --panel-child-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--panel-inset)));
+}
+:is(.gate-panel, .hero) :is(.editorial-art, .pait-button, .pait-field-control, .pait-badge) {
+  border-radius: var(--panel-child-radius);
+}
+.topic {
+  --topic-inset: var(--sp-4);
+  --topic-child-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--topic-inset)));
+}
+.topic :is(.topic-visual, .lesson-row, .pait-badge) { border-radius: var(--topic-child-radius); }
+.resources-view a.resource-link {
+  border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--sp-2)));
+}
+html[data-astryx-theme] .astryx-dropdown-menu { border-radius: var(--ui-card); }
+html[data-astryx-theme] .user-menu-item {
+  border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--sp-2)));
+}
+
+@media (hover: hover) {
+  #root :is(.pait-button, .btn, .field-input, .select, .topic.card-hover, .mini-item,
+    .lesson-flow .demo-btn, .lesson-flow .mini-dialog-action, .t3-state-input, .pait-field-control, .topbar .winter-button.pait-button):not(:disabled, [aria-disabled=true]):hover,
+  #root .demo-extra-settings:has(> summary:hover) {
+    border-color: transparent;
+  }
+}
+@media (hover: hover) and (forced-colors: none) {
+  .lesson-flow .demo-stage .mini-item:hover:not(:focus-visible) { outline-color: transparent; }
+}

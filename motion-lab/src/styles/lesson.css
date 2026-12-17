@@ -581,7 +581,7 @@
 }
 @container demo (max-width: 328px) {
   .demo-controls :is(.seg-2, .seg-4, .seg-5, .seg-6, .seg-7) { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
-  .demo-controls .seg-compact-comparison button { padding-inline: var(--sp-1); font-size: .8125rem; }
+  .demo-controls .seg-compact-comparison button { padding-inline: var(--sp-1); }
   .demo-controls .seg-compact-comparison button > span { overflow-wrap: normal; }
   .param-head { flex-wrap: wrap; }
   .param-head b { margin-inline-start: auto; }

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { preload } from 'react-dom';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { GameButton } from '../kit';
 import type { Destination } from './model';
@@ -19,23 +20,34 @@ const periods=['Рождественский вечер','Первые огни'
 const destinationOrder=['santa','first','second','flight'] as const;
 const nightAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/night/'+file;
 const artAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/art/'+file+'.webp';
+const trainAtlas='train-night-64.webp', fairAtlas='festival-atlas.webp', vehicleDepth='train-vehicle-depth.bin.gz';
+const PLATE_FAILURE_MS=12000;
+const STARTUP_GRACE_MS=6500;
+type StartupFrame={file:string;status:'ready'|'partial'};
+function constrainedPhone(isPhone:boolean) {
+  const link=(navigator as Navigator&{connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;
+  return isPhone&&!!link&&(link.saveData||link.effectiveType==='slow-2g'||link.effectiveType==='2g'||
+    link.effectiveType==='3g'||!!link.downlink&&link.downlink<2);
+}
 type Props={ stars:number;onTravel:(destination:Destination)=>void;onReady?:()=>void;reducedMotion?:boolean;sound?:boolean;lowGraphics?:boolean;gameNames?:{first:string;second:string} };
 
 function FallbackTown({onReady,...props}:Props){
-  // This effect commits only when the fallback scene's own lazy import resolves.
-  useLayoutEffect(()=>onReady?.(),[onReady]);
+  // The lazy fallback has mounted; let its first local canvas paint run first.
+  useEffect(()=>onReady?.(),[onReady]);
   return <Fallback {...props}/>;
 }
 
 export default function TownMap(props:Props){
   const [unavailable,fail]=useState(false);
+  const flagUnavailable=useCallback(()=>fail(true),[]);
   return unavailable
     ? <Suspense fallback={null}><FallbackTown {...props}/></Suspense>
-    : <NightTown {...props} onError={()=>fail(true)}/>;
+    : <NightTown {...props} onError={flagUnavailable}/>;
 }
 
 function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
+  const plateImage=useRef<HTMLImageElement>(null);
   const visitorBounds=useRef<readonly VisitorBounds[]>([]);
   const [navigationBounds,setNavigationBounds]=useState<readonly VisitorBounds[]>([]);
   const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
@@ -51,6 +63,8 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
   const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,shops,eggs,spots,paused:false});
   const [frame,setFrame]=useState(()=>typeof window==='undefined'?nightFrame(960,600):nightFrame(window.innerWidth,window.innerHeight));
   const [loaded,setLoaded]=useState(''),[paused,setPaused]=useState(false);
+  const [canvasAvailable,setCanvasAvailable]=useState<boolean|null>(null);
+  const [startup,setStartup]=useState<StartupFrame>();
   const [prefersReduced,setPrefersReduced]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused,shops,eggs,spots};
   const held=reducedMotion||prefersReduced||paused;
@@ -58,7 +72,37 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
   const [unavailablePlates,setUnavailablePlates]=useState<string[]>([]);
   const preferred=nightPlate(frame,stage);
   const plate=unavailablePlates.includes(preferred)?frame.plate.file:preferred;
-  useLayoutEffect(()=>{if(loaded&&loaded===plate)onReady?.();},[loaded,plate,onReady]);
+  const activePlate=useRef(plate);
+  activePlate.current=plate;
+  // React can discover this scene before it commits its effects. Request the
+  // above-the-fold art in that first render rather than serially after it.
+  // On a slow phone retain the plate/audio-first network priority.
+  if(!startup&&!constrainedPhone(frame.plate.width===750)){
+    preload(nightAsset(trainAtlas),{as:'image',fetchPriority:'high'});
+    preload(nightAsset(fairAtlas),{as:'image'});
+  }
+  const failPlate=useCallback(()=>{
+    // An unavailable festive image should never remove the playable map.
+    if(plate!==frame.plate.file)setUnavailablePlates(old=>old.includes(plate)?old:[...old,plate]);
+    else onError();
+  },[plate,frame.plate.file,onError]);
+  useEffect(()=>{
+    if(loaded===plate)return;
+    const timer=window.setTimeout(failPlate,PLATE_FAILURE_MS);
+    return ()=>window.clearTimeout(timer);
+  },[loaded,plate,failPlate]);
+  useEffect(()=>{
+    if(loaded!==plate||startup?.file===plate)return;
+    const releasePartial=()=>setStartup(old=>old?.file===plate?old:{file:plate,status:'partial'});
+    if(canvasAvailable===false){releasePartial();return;}
+    // Only a genuinely hung optional artwork request can reach this limit.
+    // The plate and navigation remain usable, and late layers still arrive.
+    const timer=window.setTimeout(releasePartial,STARTUP_GRACE_MS);
+    return ()=>window.clearTimeout(timer);
+  },[loaded,plate,startup,canvasAvailable]);
+  useLayoutEffect(()=>{
+    if(loaded===plate&&startup?.file===plate)onReady?.();
+  },[loaded,plate,startup,onReady]);
   const selectedDepth=useRef(trainDepthKey(plate));
   selectedDepth.current=trainDepthKey(plate);
   const details=progressDetails(stage);
@@ -75,6 +119,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     const mapView=view;
     const c=surface.getContext('2d');
     const snowContext=snow.getContext('2d');
+    setCanvasAvailable(Boolean(c));
     const preference=matchMedia('(prefers-reduced-motion: reduce)');
     let f=nightFrame(view.clientWidth||1,view.clientHeight||1),drawn=0,cachedW=0,cachedH=0,stamp=0,lastPaint=-Infinity,raf=0,inside=true,closed=false;
     let audio:AudioContext|undefined,whistle:GainNode|undefined,sample:AudioBuffer|undefined,whistlePending=false;
@@ -92,7 +137,8 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     const trainOffset=inputRef.current.reducedMotion?6:0;
     const assets:NightSprites={trainReady:false};
     type DepthStatus='loading'|'native'|'fallback';
-    let trainSettled=false,trainHasArt=false,vehicleStatus:DepthStatus='loading',sceneryStatus:DepthStatus='loading';
+    let trainSettled=false,trainHasArt=false,festivalSettled=false,vehicleStatus:DepthStatus='loading',sceneryStatus:DepthStatus='loading';
+    let composedPlate='';
     let depthController:AbortController|undefined,vehicleController:AbortController|undefined;
     let depthWanted:ReturnType<typeof trainDepthKey>;
     function syncTrainVisibility(){
@@ -119,6 +165,13 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       const {stars,lowGraphics,shops,spots,eggs,reducedMotion}=inputRef.current;
       if(c)paintNight(c,f,assets,elapsed.current,stars,held(),lowGraphics,shops,spots,eggs,visitorBounds.current,trainOffset);
       if(snowContext)paintNightSnow(snowContext,f.w,f.h,elapsed.current,lowGraphics,reducedMotion);
+      const active=activePlate.current, image=plateImage.current;
+      if(c&&composedPlate!==active&&assets.trainReady&&festivalSettled&&image?.complete&&image.naturalWidth&&
+        image.currentSrc.endsWith('/'+active)){
+        composedPlate=active;
+        const status=mapView.dataset.trainOcclusion==='native'&&assets.festival?.naturalWidth?'ready':'partial';
+        setStartup({file:active,status});
+      }
     };
     function toot(){
       if(!inputRef.current.sound||!audio||audio.state!=='running')return false;
@@ -225,6 +278,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         art.onerror=()=>{trainSettled=true;syncArt();redraw();};
         if(!closed)art.src=nightAsset('train-night.webp');
       };
+      if(key==='festival')art.onerror=()=>{festivalSettled=true;redraw();};
       art.onload=()=>{
         if(closed)return;
         if(key==='train'){
@@ -232,10 +286,10 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
           view.dataset.trainHeadings=art.naturalWidth===2560&&art.naturalHeight===1920?'64':'16';
           trainSettled=true;trainHasArt=true;syncArt();
         }
-        if(key==='festival')setFestivalReady(true);
+        if(key==='festival'){festivalSettled=true;setFestivalReady(true);}
         redraw();
       };
-      art.src=key==='train'?nightAsset('train-night-64.webp'):key==='festival'?nightAsset('festival-atlas.webp'):
+      art.src=key==='train'?nightAsset(trainAtlas):key==='festival'?nightAsset(fairAtlas):
         key==='elf'||key==='courier'?artAsset(key):nightAsset(tiles[key]);
       if(key==='train')startVehicleDepth();
     };
@@ -251,7 +305,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     function startVehicleDepth(){
       if(vehicleController)return;
       const controller=vehicleController=new AbortController();
-      void depthRequest(controller,signal=>fetchVehicleDepth(nightAsset('train-vehicle-depth.bin.gz'),signal)).then(field=>{
+      void depthRequest(controller,signal=>fetchVehicleDepth(nightAsset(vehicleDepth),signal)).then(field=>{
         if(closed||vehicleController!==controller)return;
         assets.vehicleDepth=field;vehicleStatus=field?'native':'fallback';
         if(field)mapView.dataset.trainVehicleDepth='native';
@@ -260,17 +314,16 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     }
     const syncArt=()=>{
       if(!c||closed)return;
-      const plateElement=view.querySelector<HTMLImageElement>('.night-plate');
+      const plateElement=plateImage.current;
       const plateName=plateElement?.complete&&plateElement.naturalWidth?plateElement.currentSrc.split('/').pop()??'':'';
       const phone=f.plate.width===750;
-      const link=(navigator as Navigator&{connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;
-      const constrained=phone&&!!link&&(link.saveData||link.effectiveType==='slow-2g'||link.effectiveType==='2g'||
-        link.effectiveType==='3g'||!!link.downlink&&link.downlink<2);
+      const constrained=constrainedPhone(phone);
       if(plateName||!constrained)loadArt('train');
+      if(plateName)loadArt('festival');
       if(plateName&&trainSettled){
         // No unused portrait/landscape set. Optional decoration waits until
         // both the exact image and first real train are available.
-        loadArt('festival');loadArt('elf');loadArt('courier');
+        loadArt('elf');loadArt('courier');
         loadArt(phone?'hoofTall':'hoofWide');
         loadArt(phone?'stationTall':'stationWide');
         loadArt(festivalLayout(f).openLawns?'snowWide':'snowCompact');
@@ -371,17 +424,14 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     data-city-renderer="blender-plate" data-city-plaza="baked" data-city-landscape="night-village"
     data-city-stage={stage} data-city-roads="4" data-city-stars={earned} data-train-carriages="3"
     data-compact-rail-hud={railHud?'yes':undefined} data-city-motion={held?'reduced':'animated'} data-quality={lowGraphics?'low':'full'} data-city-ready={loaded===plate?'yes':'no'}
+    data-city-startup={startup?.file===plate?startup.status:'loading'}
     data-market-layout={fair.worldMarket?'world':'compact-fallback'}
     data-cocoa-layout={fair.cocoaNearSanta?'santa-forecourt':'fallback'}
     data-city-visitors={details.extraPeople} data-city-gatherings={details.gatherings.join(' ')}>
     {loaded!==plate&&nightPlatePreviews[plate]&&<img className="night-plate-preview" alt="" aria-hidden="true" draggable={false}
       src={nightPlatePreviews[plate]} style={plateStyle}/>}
-    <img key={plate} className="night-plate" alt="" aria-hidden="true" draggable={false} fetchPriority="high" src={nightAsset(plate)}
-      onLoad={()=>setLoaded(plate)} onError={()=>{
-        // An unavailable festive image should never remove the playable map.
-        if(plate!==frame.plate.file)setUnavailablePlates(previous=>[...previous,plate]);
-        else onError();
-      }}
+    <img key={plate} ref={plateImage} className="night-plate" alt="" aria-hidden="true" draggable={false} fetchPriority="high" src={nightAsset(plate)}
+      onLoad={()=>setLoaded(plate)} onError={failPlate}
       style={plateStyle}/>
     <canvas ref={canvas} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
     <canvas ref={snowCanvas} className="town-snowfall" aria-hidden="true"/>

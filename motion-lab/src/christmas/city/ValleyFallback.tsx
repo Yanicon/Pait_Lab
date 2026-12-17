@@ -143,6 +143,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
   }
   const raster=rasterFrame(viewport);
   return <section ref={panel} className="winter-town" aria-label="Новогодний город" data-city-renderer={canvas?'canvas-iso':'raster'} data-city-stage={stage}
+    data-city-startup="partial"
     data-city-landscape="valley" data-city-plaza={usePlaza?'three':'fallback'} data-city-actors={actorCount(stage)} data-city-stars={earned} data-city-roads="4" data-train-carriages={lowGraphics?2:3}
     data-quality={lowGraphics?'low':'full'} data-city-motion={reducedMotion||paused?'reduced':'animated'}
     style={{'--town-fallback':scenery('valley-'+raster.name),'--town-raster-size':raster.width+'px '+raster.height+'px',

@@ -67,7 +67,7 @@
   max-width: max-content;
   margin: 0 auto;
   padding: .3em .65em;
-  border-radius: var(--ui-tag);
+  border-radius: max(var(--ui-min-radius, 16px), calc(var(--ui-card) - var(--sp-2)));
   background: #101520ef;
   color: var(--ui-ink-inverse, #fff);
   text-align: center;
@@ -248,9 +248,9 @@
 .x-immersive[data-game=santa] .x-imm-route h1 { font-size:var(--fs-h2); }
 .x-immersive[data-game=santa] .x-imm-top .x-button {
   background:#1a1616e8; color:var(--ui-ink-inverse, #fff); border:1px solid #fff2d546;
-  border-radius:12px; min-height:44px;
+  border-radius:var(--x-control-radius); min-height:44px;
 }
-.x-immersive[data-game=santa] .x-imm-top .x-button:hover { background:#392b26; }
+.x-immersive[data-game=santa] .x-imm-top .x-button:hover { background:#392b26; border-color:transparent; }
 .x-immersive[data-game=santa] .x-imm-top .x-button:focus-visible { outline:2px solid #fff3dd; outline-offset:2px; }
 .x-immersive[data-game=santa] .x-imm-top .x-imm-top-actions { gap:8px; }
 .santa-room-controls { display:flex; flex-wrap:nowrap; gap:8px; }

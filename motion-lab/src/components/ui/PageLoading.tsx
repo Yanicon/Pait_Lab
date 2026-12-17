@@ -1,7 +1,8 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GamesRoute } from '../../games/winterRoutes';
 import { TextDots, WanderingEyes } from './loading/LoadingPrimitives';
+import { mapLoaderRemaining } from './loading/mapLoadTiming';
 
 const COPY = {
   home: ['Проверяем', 'дизайнерское чутьё', 'Если заметили кривой отступ, вы уже прошли проверку.'],
@@ -15,6 +16,20 @@ export const loadingScene = (route: GamesRoute | null): LoadingScene =>
   !route ? 'home' : route.screen === 'catalog' ? 'map' : route.game === 'santa' ? 'santa' : 'game';
 
 export function PageLoading({ scene }: { scene: LoadingScene }) {
+  return scene === 'map' ? <PendingMapLoading/> : <LoadingOverlay scene={scene}/>;
+}
+
+function PendingMapLoading() {
+  const [visible, setVisible] = useState(() => mapLoaderRemaining() === 0);
+  useEffect(() => {
+    if (visible) return;
+    const timer = window.setTimeout(() => setVisible(true), mapLoaderRemaining());
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+  return visible ? <LoadingOverlay scene="map"/> : null;
+}
+
+function LoadingOverlay({ scene }: { scene: LoadingScene }) {
   const [start, emphasis, subtitle] = COPY[scene];
   // Keep the viewport, not a transformed route container, as the containing
   // block. React events can still reach the game's trusted-gesture handlers.

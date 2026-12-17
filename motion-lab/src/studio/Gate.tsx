@@ -14,6 +14,7 @@ import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
 import { CourseArt, CourseFacts, useCourseCoverReady } from './CourseArt';
 import { PageLoading } from '../components/ui/PageLoading';
+import { restartMapLoadingClock } from '../components/ui/loading/mapLoadTiming';
 import { parseGamesRoute, useAppHash } from '../games/winterRoutes';
 import { mapMusicForProfile } from '../christmas/mapMusicIntro';
 import { cancelMapSoundtrack, startMapSoundtrack } from '../christmas/mapMusic';
@@ -40,6 +41,7 @@ export function Gate() {
       return;
     }
     setError(null);
+    if (destination?.screen === 'catalog') restartMapLoadingClock();
     if (e.nativeEvent.isTrusted && destination?.screen === 'catalog' && mapMusicForProfile(profileIdForNickname(nickname))) startMapSoundtrack();
     if(e.nativeEvent.isTrusted && destination?.screen==='game' && destination.game==='santa')
       armSantaRoomAudio(profileIdForNickname(nickname));

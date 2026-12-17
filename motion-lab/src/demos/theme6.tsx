@@ -523,11 +523,10 @@ const t6MiniBtn: CSSProperties = {
   flex: 1,
   padding: '8px 10px',
   borderRadius: 'var(--ui-control)',
-  border: '1px solid var(--stage-border)',
   background: 'var(--stage-surface)',
   color: 'var(--stage-text)',
-  fontSize: '0.72rem',
-  fontWeight: 600,
+  fontSize: 'var(--fs-body)',
+  fontWeight: 400,
   cursor: 'pointer',
   textAlign: 'center',
 };
@@ -667,7 +666,7 @@ export function DemoT6Modal() {
                 onClick={openLayer}
                 aria-haspopup="dialog"
                 disabled={phase !== 'closed'}
-                style={{ background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)', fontWeight: 700, textAlign: 'center' }}
+                style={{ background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)', textAlign: 'center' }}
               >
                 Открыть слой
               </button>
@@ -697,15 +696,15 @@ export function DemoT6Modal() {
                     animation: dialogAnimation,
                   }}
                 >
-                  <div id={dialogTitle} style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
-                  <div style={{ fontSize: '0.7rem', lineHeight: 1.5, color: 'var(--stage-muted)', marginBottom: 14 }}>
+                  <div id={dialogTitle} style={{ fontWeight: 600, fontSize: 'var(--fs-h3)', marginBottom: 6 }}>Подтверждение</div>
+                  <div style={{ fontSize: 'var(--fs-small)', lineHeight: 1.5, color: 'var(--stage-muted)', marginBottom: 14 }}>
                     Изменения применятся ко всем экранам приложения.
                   </div>
                   <div className="modal-actions">
-                    <button ref={closeBtnRef} type="button" onClick={closeLayer} style={t6MiniBtn}>
+                    <button ref={closeBtnRef} type="button" className="mini-dialog-action" onClick={closeLayer} style={t6MiniBtn}>
                       Закрыть
                     </button>
-                    <button type="button" onClick={closeLayer} style={{ ...t6MiniBtn, background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)' }}>
+                    <button type="button" className="mini-dialog-action" onClick={closeLayer} style={{ ...t6MiniBtn, background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)' }}>
                       Применить
                     </button>
                   </div>
@@ -1151,7 +1150,7 @@ export function DemoT6ReducedMotion() {
                       key={it.title}
                       type="button"
                       className="mini-item"
-                      style={i === selected ? { borderColor: 'var(--stage-accent)', background: 'rgba(255, 59, 0, 0.14)' } : undefined}
+                      aria-pressed={i === selected}
                       onClick={() => setSelected(i)}
                     >
                       {it.title}
@@ -1161,7 +1160,7 @@ export function DemoT6ReducedMotion() {
                     type="button"
                     className="mini-item"
                     onClick={e => { focus.enter(e.currentTarget); openDetail(); }}
-                    style={{ background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)', fontWeight: 700, textAlign: 'center' }}
+                    style={{ background: 'var(--stage-text)', borderColor: 'transparent', color: 'var(--stage-bg)', textAlign: 'center' }}
                   >
                     Открыть детали
                   </button>

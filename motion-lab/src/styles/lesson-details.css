@@ -1,4 +1,38 @@
-/* Editorial sections use the same inset and surface as the demonstration. */
+/* Editorial text panels share an actual 20px minimum on every edge.
+   Native control padding and the animated demo artwork stay unchanged. */
+.lesson-flow {
+  --lesson-panel-padding: max(20px, calc(var(--ui-panel-pad) - 1px));
+  --lesson-inner-radius: max(var(--ui-min-radius, 16px), calc(var(--ui-card) - var(--lesson-panel-padding)));
+}
+.lesson-flow :is(
+  .lesson-demo-panel, .explain-block-wrap, .spec-chip, .lesson-variant-card,
+  .lesson-technical, .task-sheet, .task-interface-note, .note-card,
+  .agent-card, .agent-request-card, .task-share-note, .complete-card, .lesson-nav-card, .demo-load
+) {
+  padding: var(--lesson-panel-padding);
+}
+
+.lesson-flow .task-sheet :is(.task-interface-note, .note-card, .agent-card, .agent-request-card, .task-share-note),
+.lesson-flow .lesson-demo-panel :is(.demo-stage, .demo-load, .card.card-pad, .demo-extra-settings, .param) {
+  border-radius: var(--lesson-inner-radius);
+}
+
+@media (min-width: 1025px) {
+  @container lesson (min-width: 800px) {
+    .lesson-flow .demo-card :is(.demo-preview-panel, .demo-settings-panel) {
+      padding: var(--lesson-panel-padding);
+      border-radius: var(--lesson-inner-radius);
+    }
+  }
+}
+
+@media (hover: hover) {
+  .lesson-flow :is(.lesson-nav-card:hover, .lesson-technical:has(> summary:hover),
+    .demo-extra-settings:has(> summary:hover)) {
+    border-color: transparent;
+  }
+}
+
 .lesson-flow > .lesson-variants {
   display: block;
   margin: 0;
@@ -11,7 +45,6 @@
 }
 .lesson-flow :is(.lesson-variant-card, .spec-chip, .agent-request-card) {
   min-width: 0;
-  padding: calc(var(--ui-panel-pad) - 1px);
   background: var(--ui-surface);
 }
 

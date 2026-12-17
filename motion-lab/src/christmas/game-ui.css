@@ -3,11 +3,12 @@
  * aliases. Canvas materials, color samples and feedback symbols are gameplay.
  */
 .play-surface {
+  --x-surface-radius: var(--ui-card);
   min-width: 0;
   color: var(--ui-ink);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
-  border-radius: var(--ui-card);
+  border-radius: var(--x-surface-radius);
   box-shadow: var(--ui-overlay-shadow);
   font-family: var(--font);
 }
@@ -20,7 +21,9 @@
   align-self: end;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--ui-panel-pad);
+  --x-dock-inset: var(--ui-panel-pad);
+  --x-control-radius: max(var(--ui-min-radius, 16px), calc(var(--x-surface-radius) - var(--x-dock-inset)));
+  padding: var(--x-dock-inset);
   font-size: var(--fs-body);
   line-height: 1.45;
 }
@@ -52,7 +55,7 @@
   align-content: start;
   min-width: 0;
   padding: var(--sp-3);
-  border-radius: var(--ui-tag);
+  border-radius: var(--x-control-radius);
   background: var(--ui-paper);
 }
 .play-stats dt {
@@ -61,7 +64,7 @@
 }
 .play-stats dd {
   margin: 0;
-  font: 650 var(--fs-h3)/1.3 var(--font);
+  font: 400 var(--fs-small)/1.3 var(--font);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 520px) {
@@ -70,14 +73,12 @@
   .play-stats { gap: var(--sp-1); }
   .play-stats > div { padding: var(--sp-2); }
   .play-stats dt { font-size: var(--fs-small); }
-  .play-stats dd { font-size: var(--fs-body); }
 }
 @media (max-height: 550px) {
-  .play-dock { gap: var(--sp-2); padding: var(--sp-3); line-height: 1.35; }
+  .play-dock { --x-dock-inset: var(--sp-3); gap: var(--sp-2); line-height: 1.35; }
   .play-dock h2 { font-size: var(--fs-h2); }
   .play-stats > div { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1); }
   .play-stats dt, .play-dock .play-footnote { font-size: var(--fs-small); }
-  .play-stats dd { font-size: var(--fs-body); }
 }
 @media (max-height: 415px) {
   .play-dock { align-self: center; gap: var(--sp-2); }
@@ -86,5 +87,5 @@
   .play-dock .x-button { min-height: 36px; font-size: var(--fs-body); padding: var(--sp-1) var(--sp-2); }
 }
 @media (max-height: 330px) {
-  .play-dock { font-size: var(--fs-body); padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
+  .play-dock { --x-dock-inset: var(--sp-2); font-size: var(--fs-body); padding-inline: var(--sp-3); gap: var(--sp-1); }
 }

@@ -31,9 +31,10 @@
   --ui-stage: #18181e;
   --ui-stage-grid: #59596d40;
   --ui-card: 32px;
-  --ui-tile: 12px;
-  --ui-control: var(--radius-element, 10px);
-  --ui-tag: var(--radius-inner, 6px);
+  --ui-min-radius: 16px;
+  --ui-tile: var(--ui-min-radius);
+  --ui-control: var(--ui-min-radius);
+  --ui-tag: var(--ui-min-radius);
   --ui-control-min: 44px;
   --ui-panel-pad: clamp(16px, 2.1vw, 28px);
   --ui-gutter: clamp(16px, 3.2vw, 52px);

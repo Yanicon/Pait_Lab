@@ -40,7 +40,7 @@
 .btn-primary { background: var(--ui-ink); color: var(--ui-paper); border-color: var(--ui-ink); }
 .btn-primary:not(:disabled):hover { background: var(--ui-accent); color: var(--ui-ink); }
 .btn-secondary { background: var(--ui-surface); color: var(--ui-ink); }
-.btn-secondary:not(:disabled):hover { background: var(--ui-well); border-color: var(--ui-ink); }
+.btn-secondary:not(:disabled):hover { background: var(--ui-well); }
 .btn-ghost { background: transparent; color: var(--ui-ink); border-color: transparent; padding-inline: var(--sp-2); }
 .btn-ghost:not(:disabled):hover { background: var(--ui-well); }
 .btn-danger { background: var(--ui-error-bg); color: var(--ui-error); border-color: var(--ui-error-edge); }
@@ -128,8 +128,8 @@
   transition: border-color var(--t-base) var(--ease-standard);
 }
 
-.card-hover:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .card-hover:hover { border-color: transparent; }
 }
 
 .card-pad { padding: var(--sp-5); }
@@ -222,8 +222,8 @@
   background: var(--surface);
   padding: var(--sp-2) 38px var(--sp-2) var(--sp-3);
   min-height: var(--ui-control-min);
-  font-size: var(--fs-small);
-  font-weight: 500;
+  font-size: var(--fs-body);
+  font-weight: 400;
   font-family: var(--font);
   color: var(--text);
   cursor: pointer;

@@ -5,7 +5,7 @@
   row-gap: var(--sp-2);
   margin: 0;
   padding: var(--sp-3);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
   background: var(--ui-well);
 }
 .game-quick-rules dt { color: var(--ui-muted); font-size: var(--fs-small); font-weight: 400; }
@@ -27,7 +27,7 @@
   .game-rule-note .game-rule-record { margin-inline-start: 0; }
 }
 @media (max-width: 365px) {
-  .play-dock:has(.game-quick-rules) { padding: var(--sp-3); gap: var(--sp-2); }
+  .play-dock:has(.game-quick-rules) { --x-dock-inset: var(--sp-3); padding-inline: var(--x-dock-inset); gap: var(--sp-2); }
   .play-dock .game-quick-rules { font-size: var(--fs-body); line-height: 1.35; row-gap: var(--sp-1); }
 }
 @media (max-height: 415px) {

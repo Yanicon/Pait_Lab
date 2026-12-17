@@ -856,8 +856,8 @@ export const DemoT3Micro: FC = () => {
                 transform: plus ? 'translate(-50%, -16px)' : 'translate(-50%, 0)',
                 opacity: plus ? 1 : 0,
                 transition: instant ? 'none' : `transform 300ms cubic-bezier(0, 0, 0.58, 1), opacity 300ms`,
-                fontWeight: 700,
-                fontSize: 13,
+                fontWeight: 400,
+                fontSize: 'var(--fs-small)',
                 color: '#ff5c7a',
                 pointerEvents: 'none',
               }}
@@ -872,8 +872,8 @@ export const DemoT3Micro: FC = () => {
                 transformOrigin: 'left center',
                 transform: pop ? 'scale(1.35)' : 'scale(1)',
                 transition: instant ? 'none' : `transform 170ms ${SPRING_EASE}`,
-                fontWeight: 700,
-                fontSize: 26,
+                fontWeight: 400,
+                fontSize: 'var(--fs-h3)',
                 color: 'var(--stage-text)',
                 fontVariantNumeric: 'tabular-nums',
               }}

@@ -2,16 +2,19 @@
   min-inline-size: 0;
   padding-inline: var(--sp-2);
   border: 1px solid var(--ui-line);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
   background: var(--ui-surface);
 }
 .town-music-credits > summary {
   display: list-item;
   min-block-size: 44px;
   padding-block: 10px;
+  font: 400 var(--fs-body)/1.26 var(--font);
+  color: var(--ui-ink);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+.town-music-credits:has(> summary:hover) { border-color: transparent; }
 .town-music-credits > ul {
   display: grid;
   gap: var(--sp-2);

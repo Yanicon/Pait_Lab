@@ -1,6 +1,6 @@
 /* Kept in the entry HTML as a static stylesheet, so this also styles the
  * first frame before the React bundle is downloaded. */
-html:has(.pait-page-loading), body:has(.pait-page-loading) {
+html:has(.pait-page-loading:not([hidden])), body:has(.pait-page-loading:not([hidden])) {
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -20,7 +20,7 @@ html:has(.pait-page-loading), body:has(.pait-page-loading) {
   font-family: var(--font, system-ui, sans-serif);
   text-align: center;
 }
-.pait-page-loading [hidden] { display: none; }
+.pait-page-loading[hidden], .pait-page-loading [hidden] { display: none; }
 .pait-loading-content { max-inline-size: 40rem; min-inline-size: 0; }
 .pait-loading-title {
   margin: 0;

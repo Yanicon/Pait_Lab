@@ -14,6 +14,13 @@ PAIT Lab uses the built **Neutral** theme from Astryx, in light mode. The shared
 
 Use `--ui-paper / --ui-surface / --ui-well` for the page, primary panels, and inset areas. `--ui-line` separates static areas; `--ui-edge` is for interactive boundaries where sufficient. Focus uses `--ui-focus`. `--ui-card / --ui-control / --ui-tag` map to Astryx container/element/inner radii. `--sp-*` maps common gaps to growth steps; don’t introduce one-off spacing for each page. Layout can adapt at smaller widths; illustrate deliberate exceptions rather than relaxing everything globally.
 
+## Surface and control rules
+
+- A large independent panel uses a 32 px radius. Every inset UI surface uses `max(16px, outer surface radius − actual padding)`. Derive the number from the nearest painted container, not from an unpainted layout wrapper; for asymmetric padding use the smaller inset shared by the affected corners. Apply the rule to controls, cards and menu rows, not circles, glyphs, progress marks or explicitly animated teaching geometry.
+- Leave at least 4 px between adjacent interactive surfaces, including current and hovered rows of the lesson outline. Use at least 20 px of padding on all sides of lesson prose panels; labels inside controls keep their own control padding.
+- Control labels use 15 px regular, caption and secondary numeric values 13 px regular; use tabular figures for readouts. Use surface fill to identify an active control or navigation link, not weight, underlining or a border on a selected segment.
+- On devices that support hover, hide interactive borders by making their color transparent, not by removing their width. Keep keyboard focus indications intact, and keep native forced-color state cues.
+
 Lesson subjects (such as a comparison showing bad and good motion), course artwork, map materials, and game targets are content. Keep authored colors there; do not reuse them for interface chrome. Three.js remains exclusive to the central plaza. Neither the empty course nor a game pane should create a new application route or navigation item without purpose.
 
 ## Check a change

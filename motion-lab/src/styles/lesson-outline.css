@@ -2,6 +2,8 @@
    outline, but every card has its own surface. */
 .outline.outline-separated {
   --outline-card-gap: var(--sp-2);
+  --outline-card-pad: 20px;
+  --outline-inner-radius: max(var(--ui-min-radius, 16px), calc(var(--ui-card) - var(--outline-card-pad)));
   gap: var(--outline-card-gap);
   border: 0;
   border-radius: 0;
@@ -12,10 +14,10 @@
   min-inline-size: 0;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-card);
+  padding: var(--outline-card-pad);
   background: var(--ui-surface);
 }
 
-.outline-separated .outline-progress-card { padding: var(--sp-4) var(--sp-5); }
 .outline-separated .outline-title { font-size: var(--fs-h2); letter-spacing: normal; }
 .outline-separated .outline-count { font-size: var(--fs-small); }
 .outline-separated .outline-close { flex: none; }
@@ -30,10 +32,16 @@
   touch-action: pan-y;
 }
 
-.outline-separated .outline-topic { padding: var(--sp-2); }
-.outline-separated .outline-list { padding-block-end: 0; }
+/* Gap lives between the painted row boxes, including the animated active pill. */
+.outline-separated .outline-list {
+  display: grid;
+  gap: var(--sp-1);
+  margin-block-start: var(--sp-1);
+  padding: 0;
+}
 .outline-separated :is(.outline-acc-head, .outline-item) {
   color: var(--ui-ink);
+  border-radius: var(--outline-inner-radius);
   font-size: var(--fs-body);
   font-weight: 400;
   overflow-wrap: normal;
@@ -42,6 +50,12 @@
   font-size: var(--fs-small);
 }
 .outline-separated .outline-item[aria-current] { font-weight: 400; }
+
+@media (hover: hover) {
+  .outline.outline-separated .outline-topic:has(> .outline-acc-head:hover) {
+    border-color: transparent;
+  }
+}
 
 @media (max-width: 1024px) {
   .lesson-aside.drawer-dialog[open] { background: var(--ui-paper); }

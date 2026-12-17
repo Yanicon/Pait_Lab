@@ -52,11 +52,11 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-imm-top-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .x-imm-star {
   white-space: nowrap;
-  font: 600 var(--fs-body)/1.2 var(--font);
+  font: 400 var(--fs-small)/1.2 var(--font);
   font-variant-numeric: tabular-nums;
   background: var(--ui-well);
   padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
 }
 .x-imm-star > span { color: var(--ui-muted); }
 .x-imm-star[data-earned=true] { background: var(--ui-success-bg); color: var(--ui-success); }
@@ -80,6 +80,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-dialog.town-overlay {
   --menu-gap: var(--sp-4);
   --menu-pad: var(--ui-panel-pad);
+  --x-dialog-inset: var(--menu-pad);
   --menu-width: 32rem;
   --menu-offset-left: max(var(--sp-4), env(safe-area-inset-left, 0px));
   --menu-offset-right: max(var(--sp-4), env(safe-area-inset-right, 0px));
@@ -120,7 +121,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   scroll-padding-block: var(--sp-1);
   padding: var(--sp-1);
   margin: calc(-1 * var(--sp-1));
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
 }
 .town-overlay > .x-dialog-content:focus-visible { outline-offset: -2px; }
 .town-overlay .x-small, .x-imm-menu-info span { color: var(--ui-muted); }
@@ -133,11 +134,15 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 }
 .x-imm-menu-info {
   background: var(--ui-well);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
   padding: var(--sp-3);
 }
 .x-imm-menu-info strong, .x-ranking li span { min-width: 0; overflow-wrap: anywhere; }
-.x-imm-menu-info span, .x-ranking li strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.x-imm-menu-info span, .x-ranking li strong {
+  white-space: nowrap;
+  font: 400 var(--fs-small)/1.3 var(--font);
+  font-variant-numeric: tabular-nums;
+}
 .x-imm-menu-grid, .x-ranking-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -151,6 +156,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   overflow-wrap: anywhere;
 }
 .x-imm-menu-grid .x-button { justify-content: space-between; text-align: start; }
+.x-christmas .x-ranking-tabs .x-button[aria-pressed=true] { border-color: transparent; box-shadow: none; }
 .x-imm-menu-grid .x-button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .x-settings {
   display: grid;
@@ -158,17 +164,18 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   min-width: 0;
 }
 .x-settings fieldset {
+  --x-field-radius: var(--x-control-radius);
   min-width: 0;
   margin: 0;
   padding: var(--sp-1) var(--sp-3) var(--sp-2);
   border: 1px solid var(--ui-line);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
 }
 .x-settings legend {
   margin-inline-start: calc(-1 * var(--sp-1));
   padding-inline: var(--sp-1);
   font-size: var(--fs-h3);
-  font-weight: var(--font-weight-semibold);
+  font-weight: 400;
   color: var(--ui-ink);
 }
 .x-settings :is(.astryx-checkbox-label, .x-settings-quality) {
@@ -182,13 +189,15 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-settings-quality { padding-block: var(--sp-1); }
 .x-settings-quality select {
   max-width: 58%;
+  font-variant-numeric: tabular-nums;
   color: var(--ui-ink);
   background: var(--ui-surface);
-  border-radius: var(--ui-control);
+  border-radius: max(var(--ui-min-radius, 16px), calc(var(--x-field-radius) - var(--sp-3)));
   border: 1px solid var(--ui-edge);
   padding-inline: var(--sp-2);
   min-height: var(--ui-control-min);
 }
+.x-settings-quality select:hover { border-color: transparent; }
 .x-ranking { padding-inline-start: var(--sp-5); }
 .x-ranking li { padding-block: var(--sp-2); border-bottom: 1px solid var(--ui-line); }
 .x-ranking li::marker { color: var(--ui-muted); }
@@ -196,6 +205,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-awards-summary {
   margin: 0;
   color: var(--ui-muted);
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
 .x-awards {
@@ -207,7 +217,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-award {
   min-width: 0;
   padding: var(--sp-2);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
   background: var(--ui-well);
   color: var(--ui-ink);
   overflow-wrap: anywhere;
@@ -252,6 +262,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   align-items: center;
   justify-content: center;
   gap: var(--sp-3);
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
 .town-menu-progress { display: grid; gap: var(--menu-gap); }
@@ -260,7 +271,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   gap: var(--sp-1);
   background: var(--ui-well);
   padding: var(--sp-3);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
 }
 @media (max-height: 822px) {
   .x-imm-route h1 { font-size: var(--fs-h2); }

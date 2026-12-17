@@ -52,7 +52,7 @@
   min-height: var(--ui-control-min);
   width: var(--pin-width);
   padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--ui-control);
+  border-radius: var(--x-control-radius);
   color: var(--ui-ink);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
@@ -61,13 +61,13 @@
   transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out;
   cursor: pointer;
 }
-.town-pin:hover { background: var(--ui-paper); border-color: var(--ui-edge); }
+.town-pin:hover { background: var(--ui-paper); border-color: transparent; }
 .town-pin:active { background: var(--ui-accent); }
 .town-pin-dot {
   display: grid;
   place-items: center;
   flex: none;
-  border-radius: var(--ui-tag);
+  border-radius: max(var(--ui-min-radius, 16px), calc(var(--x-control-radius) - var(--sp-2)));
   width: 26px;
   aspect-ratio: 1;
   background: var(--ui-well);
@@ -89,7 +89,9 @@
   gap: var(--sp-2) var(--sp-3);
   align-items: center;
   width: min(380px, calc(100% - 2 * var(--sp-4)));
-  padding: var(--sp-3) var(--sp-4);
+  --x-town-inset: var(--sp-3);
+  --x-control-radius: max(var(--ui-min-radius, 16px), calc(var(--ui-card) - var(--x-town-inset)));
+  padding: var(--x-town-inset) var(--sp-4);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-card);
@@ -104,10 +106,10 @@
   align-items: center;
   gap: var(--sp-1);
   white-space: nowrap;
-  font: 670 var(--fs-body)/1.2 var(--font);
+  font: 400 var(--fs-small)/1.2 var(--font);
   font-variant-numeric: tabular-nums;
 }
-.town-progress-count small { font-size: var(--fs-small); color: var(--ui-muted); font-weight: 500; }
+.town-progress-count small { font-size: var(--fs-small); color: var(--ui-muted); font-weight: 400; }
 .town-star-badge { height: 18px; width: 18px; fill: currentColor; }
 .town-progress-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 @media (max-width: 680px) {
@@ -126,23 +128,24 @@
   .town-pin-dot { display: none; }
   .town-progress-panel {
     width: calc(100% - 2 * var(--sp-2));
-    padding: var(--sp-2);
+    --x-town-inset: var(--sp-2);
+    padding: var(--x-town-inset);
     bottom: max(var(--sp-2), env(safe-area-inset-bottom));
   }
 }
 @media (max-height: 490px) {
   .town-pin { top: calc(var(--town-y) + var(--sp-1)); padding-block: var(--sp-1); }
-  .town-progress-panel { padding: var(--sp-2); bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
+  .town-progress-panel { --x-town-inset: var(--sp-2); padding: var(--x-town-inset); bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
 }
 @media (max-height: 380px) {
   .town-pin, .town-progress-panel .town-pause { min-height: 36px; }
   .town-pin { --pin-width: min(158px, 39vw); }
   .town-place small, .town-pin .town-pin-arrow { display: none; }
-  .town-progress-panel { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
+  .town-progress-panel { --x-town-inset: var(--sp-1); padding: var(--x-town-inset) var(--sp-2); gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
 }
 @media (max-height: 310px) {
   .town-next-star { display: none; }
-  .town-progress-panel { padding-block: 0; }
+  .town-progress-panel { --x-town-inset: 0px; }
   .town-progress-panel .town-pause, .town-pin { min-height: 32px; height: 32px; }
   .town-progress-name { font-size: var(--fs-micro); }
 }
