@@ -147,7 +147,10 @@
   font-size: var(--fs-body);
   cursor: pointer;
 }
-.curve-save-button:active { background: var(--stage-muted); }
+:is(.curve-save-example, .curve-menu-example) .curve-save-button:is(:active, [data-demo-pressed]) {
+  background: var(--stage-muted);
+  transform: scale(.95);
+}
 .curve-save-button:focus-visible { outline: 2px solid var(--stage-text); outline-offset: 3px; }
 .curve-save-toast {
   position: absolute;
@@ -217,12 +220,12 @@
 
 .curve-menu-trigger > svg { transition: transform var(--t-fast); }
 .curve-menu-trigger[aria-expanded=true] > svg { transform: rotate(180deg); }
+.curve-menu-anchor { position: relative; }
 .curve-menu-dropdown {
   position: absolute;
-  inset-block-start: calc(50% + 38px);
-  inset-inline: 8px;
-  margin-inline: auto;
-  width: min(164px, calc(100% - 16px));
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 50%;
+  width: min(164px, calc(100cqw - 16px));
   padding: 4px;
   display: grid;
   gap: 4px;

@@ -109,6 +109,9 @@ type SavePhase = 'idle' | 'enter' | 'hold' | 'exit';
 const SAVE_LEAD = 600;
 const SAVE_HOLD = 1100;
 const SAVE_TAIL = 650;
+const DEMO_PRESS_MS = 140;
+const MENU_LEAD = 600;
+const MENU_HOLD = 1500;
 type FlowPhase = 'before' | 'moving' | 'after';
 
 const FLOW_HOLDS: Record<FlowId, { before: number; after: number }> = {
@@ -129,15 +132,16 @@ function FlowIcon({ name }: { name: 'check' | 'chevron' }) {
   );
 }
 
-function SaveExample({ progress, phase, onSave }: {
+function SaveExample({ progress, phase, pressed, onSave }: {
   progress: number;
   phase: SavePhase;
+  pressed: boolean;
   onSave: () => void;
 }) {
   const hiddenFraction = phase === 'enter' ? 1 - progress : phase === 'exit' ? progress : phase === 'idle' ? 1 : 0;
   return (
     <div className="curve-save-example" data-example-progress={progress} data-curve-phase={phase}>
-      <button type="button" className="curve-flow-button curve-save-button" onClick={onSave}>Сохранить</button>
+      <button type="button" className="curve-flow-button curve-save-button" data-demo-pressed={pressed || undefined} onClick={onSave}>Сохранить</button>
       <div className="curve-save-toast" data-curve-object hidden={phase === 'idle'}
         style={{ transform: `translateY(calc(-${100 * hiddenFraction}% - ${12 * hiddenFraction}px))` }}>
         <span className="curve-save-check"><FlowIcon name="check" /></span>
@@ -147,11 +151,13 @@ function SaveExample({ progress, phase, onSave }: {
   );
 }
 
-function MenuExample({ open, progress, onToggle, onClose }: {
+function MenuExample({ open, progress, pressed, onToggle, onClose, onInteract }: {
   open: boolean;
   progress: number;
+  pressed: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onInteract: () => void;
 }) {
   const menuId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -167,14 +173,18 @@ function MenuExample({ open, progress, onToggle, onClose }: {
         closeAndFocus();
       }
     }}>
-      <button ref={trigger} type="button" className="curve-flow-button curve-save-button curve-menu-trigger"
-        aria-expanded={open} aria-controls={menuId} onClick={onToggle}>
-        Действия <FlowIcon name="chevron" />
-      </button>
-      <div id={menuId} className="curve-menu-dropdown" data-curve-object hidden={!open}
-        style={{ transform: `translateY(${12 * (progress - 1)}px)`, opacity: progress }}>
-        <button type="button" onClick={closeAndFocus}>Отправить</button>
-        <button type="button" onClick={closeAndFocus}>Скачать</button>
+      <div className="curve-menu-anchor">
+        <button ref={trigger} type="button" className="curve-flow-button curve-save-button curve-menu-trigger"
+          data-demo-pressed={pressed || undefined} aria-expanded={open} aria-controls={menuId} onClick={onToggle}>
+          Действия <FlowIcon name="chevron" />
+        </button>
+        <div id={menuId} className="curve-menu-dropdown" data-curve-object hidden={!open} inert={progress < .01}
+          onFocusCapture={event => { if (event.target.matches(':focus-visible')) onInteract(); }}
+          style={{ transform: `translate(-50%, ${12 * (progress - 1)}px)`, opacity: progress,
+            clipPath: progress < 1 ? `inset(${12 * (1 - progress)}px 0 0)` : undefined }}>
+          <button type="button" onClick={closeAndFocus}>Отправить</button>
+          <button type="button" onClick={closeAndFocus}>Скачать</button>
+        </div>
       </div>
     </div>
   );
@@ -249,49 +259,34 @@ function CurveLab({ id }: { id: CurveId }) {
   const [overshoot, setOvershoot] = useState(1.7);
   const save = id === 'ease-in';
   const menu = id === 'ease-out';
-  const [menuOpen, setMenuOpen] = useState(false);
   const reduced = usePrefersReducedMotion();
   const flow = isFlow(id);
   const holds = flow ? FLOW_HOLDS[id] : { before: 0, after: 0 };
   const exitStart = SAVE_LEAD + duration + SAVE_HOLD;
-  const cycleLength = save ? exitStart + duration + SAVE_TAIL : duration + holds.before + holds.after;
-  const cycle = useClock(cycleLength, { autoplay: !menu, loop: !menu });
-  const openMenu = () => {
-    setMenuOpen(true);
-    if (reduced) cycle.seek(duration);
-    else cycle.replay();
-  };
-  const closeMenu = () => {
-    setMenuOpen(false);
-    cycle.pause();
-    cycle.seek(0);
-  };
+  const cycleLength = save ? exitStart + duration + SAVE_TAIL
+    : menu ? MENU_LEAD + duration + MENU_HOLD : duration + holds.before + holds.after;
+  const cycle = useClock(cycleLength, { autoplay: true, loop: true });
+  const menuOpen = cycle.t >= MENU_LEAD - .001;
+  const beforeAction = save ? SAVE_LEAD : MENU_LEAD;
+  const demoPressed = !reduced && cycle.t >= beforeAction - DEMO_PRESS_MS && cycle.t < beforeAction;
+  const openMenu = () => cycle.seek(!cycle.playing || reduced ? MENU_LEAD + duration : MENU_LEAD);
+  const closeMenu = () => cycle.seek(0);
   const savePhase: SavePhase = cycle.t < SAVE_LEAD ? 'idle'
     : cycle.t < SAVE_LEAD + duration ? 'enter'
     : cycle.t < exitStart ? 'hold'
     : cycle.t < exitStart + duration ? 'exit' : 'idle';
   const legStart = cycle.t >= exitStart ? exitStart : SAVE_LEAD;
-  const movementMs = Math.max(0, Math.min(duration, cycle.t - (save ? legStart : holds.before)));
+  const movementMs = Math.max(0, Math.min(duration, cycle.t - (save ? legStart : menu ? MENU_LEAD : holds.before)));
   // seek() нормализует время; допуск не оставляет отметку 100% в фазе движения из-за округления.
   const phase: FlowPhase = cycle.t < holds.before - .001 ? 'before'
     : cycle.t >= holds.before + duration - .001 ? 'after' : 'moving';
   // Шкала показывает время именно перехода. Задержки контекста не входят в выбранную длительность.
-  const clock = save || flow ? {
+  const clock = save || menu || flow ? {
     ...cycle,
     t: movementMs,
     duration,
     progress: movementMs / duration,
-    seek: (ms: number) => cycle.seek((save ? legStart : holds.before) + ms),
-  } : menu ? {
-    ...cycle,
-    toggle: () => {
-      if (!menuOpen) openMenu();
-      else cycle.toggle();
-    },
-    seek: (ms: number) => {
-      if (ms > 0) setMenuOpen(true);
-      cycle.seek(ms);
-    },
+    seek: (ms: number) => cycle.seek((save ? legStart : menu ? MENU_LEAD : holds.before) + ms),
   } : cycle;
   const preset = useMemo(() => id === 'spring' ? backPreset(overshoot) : getPreset(id), [id, overshoot]);
   const progress = preset.fn(clock.progress);
@@ -317,9 +312,10 @@ function CurveLab({ id }: { id: CurveId }) {
           status={save || menu ? undefined : exampleStatus}
           className="curve-panel"
         >
-          {save ? <SaveExample progress={progress} phase={savePhase}
+          {save ? <SaveExample progress={progress} phase={savePhase} pressed={demoPressed}
             onSave={() => cycle.seek(cycle.playing ? SAVE_LEAD : SAVE_LEAD + duration)} />
-            : menu ? <MenuExample open={menuOpen} progress={progress} onToggle={menuOpen ? closeMenu : openMenu} onClose={closeMenu} />
+            : menu ? <MenuExample open={menuOpen} progress={progress} pressed={demoPressed}
+              onToggle={menuOpen ? closeMenu : openMenu} onClose={closeMenu} onInteract={cycle.pause} />
             : flow ? <InterfaceFlow progress={progress} phase={phase} />
             : <CurveExample lesson={id} progress={progress} />}
         </DemoStage>
