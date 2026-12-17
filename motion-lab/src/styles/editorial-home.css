@@ -169,12 +169,6 @@
 .user-chip-caret { flex: none; transition: transform var(--t-fast); }
 .user-chip[aria-expanded="true"] { background: var(--ui-well); }
 .user-chip[aria-expanded="true"] .user-chip-caret { transform: rotate(180deg); }
-.user-menu-name {
-  max-width: min(12rem, 74vw);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  white-space-collapse: collapse;
-}
 .user-menu-item { min-height: var(--ui-control-min); }
 .profile-actions { justify-content: flex-end; flex-wrap: wrap; }
 

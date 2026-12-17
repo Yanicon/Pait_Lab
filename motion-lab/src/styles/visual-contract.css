@@ -148,7 +148,6 @@ html[data-astryx-theme] :is(.user-menu-item, .user-menu-item .astryx-text) {
   color: var(--ui-ink);
   font: 400 var(--fs-body)/1.35 var(--font);
 }
-.user-menu-name { font-weight: 400; font-size: var(--fs-small); color: var(--ui-muted); }
 #root .lesson-flow .demo-stage :is(.demo-btn, .mini-screen button, .accordion-demo-question, .t3-state-example input) {
   font-size: var(--fs-body);
   font-weight: 400;
@@ -203,11 +202,6 @@ html[data-astryx-theme] .astryx-dropdown-menu.user-menu {
 .user-menu .user-menu-group {
   display: grid;
   gap: var(--sp-1);
-  min-inline-size: 0;
-}
-.user-menu .astryx-dropdown-menu-section-heading {
-  padding: 0 var(--sp-3);
-  margin-block-end: var(--sp-1);
   min-inline-size: 0;
 }
 html[data-astryx-theme] .user-menu .user-menu-item {

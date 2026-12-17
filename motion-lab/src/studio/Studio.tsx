@@ -285,7 +285,7 @@ export function Studio() {
                 </button>
               )}
             >
-              <DropdownMenuGroup className="user-menu-group" title={<Text display="block" type="supporting" className="user-menu-name">{user?.name}</Text>}>
+              <DropdownMenuGroup className="user-menu-group">
                 <DropdownMenuItem className="user-menu-item" label="Сменить профиль" onClick={() => setRenameOpen(true)} />
                 <DropdownMenuItem className="user-menu-item" label="Выйти" onClick={() => {
                   signOut();
