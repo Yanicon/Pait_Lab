@@ -83,8 +83,10 @@ async function verify(width,reduce){
         assert.match(await text(scene),/240 px/);
         await seek(Number(await card.locator('.scrub').getAttribute('max')));
         assert.deepEqual(await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(el=>el.style.opacity)),['1','1']);
-        const offsets=await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
-        assert.ok(offsets.every(offset=>Math.abs(offset)<1));
+        await page.waitForFunction(() => [...document.querySelectorAll('.demo-scene .stage-box')].every(el => {
+          const outline=el.previousElementSibling;
+          return outline && Math.abs(el.getBoundingClientRect().top-outline.getBoundingClientRect().top)<1;
+        }));
       } else if(n>=6 && n<=10) {
         const [moment,expected]=[[250,.25],[200,.09346],[250,.68464],[400,.5],[400,1.0993]][n-6];
         await mark(moment);

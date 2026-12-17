@@ -71,8 +71,13 @@ try {
       }
       const [good, excess, instant] = variants;
       const goodControl = panel.getByRole('radio', { name: good, exact: true });
+      // The accessibility lesson starts at the user's actual system preference.
+      if (lesson.demoId === 't6-reduced' && width !== 1440) {
+        assert.equal(await panel.getByRole('radio', { name: instant, exact: true }).getAttribute('aria-checked'), 'true');
+        await goodControl.click();
+      }
       const basis = await sceneGeometry(demo);
-      assert.equal(await goodControl.getAttribute('aria-checked'), 'true', 'the recommended version is the default');
+      assert.equal(await goodControl.getAttribute('aria-checked'), 'true', 'the recommended version is selected');
       for (const mode of [excess, instant]) {
         const original = await selectMode(demo, mode);
         sameGeometry(basis, await sceneGeometry(demo), width + ' ' + lesson.id + ' ' + mode);
