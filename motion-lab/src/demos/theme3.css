@@ -91,7 +91,7 @@
   outline-offset: 3px;
   border-color: var(--stage-text);
 }
-.t3-state-demo[data-variant="bad"][data-animate="true"] .t3-state-input:focus { box-shadow: 0 0 16px 7px rgba(250, 193, 102, .36); }
+.t3-state-demo[data-variant="bad"][data-animate="true"] .t3-state-input:focus { box-shadow: 0 0 0 5px rgba(250, 193, 102, .55), 0 0 20px 4px rgba(255, 104, 173, .65); }
 .t3-state-list {
   display: grid;
   gap: 2px;
@@ -133,3 +133,66 @@
   from { transform: translate(-50%, -50%) scale(1); opacity: var(--t3-ripple-opacity); }
   to { transform: translate(-50%, -50%) scale(var(--t3-ripple-scale)); opacity: 0; }
 }
+
+/* The radio group stays above the stage, so the first frame is visible
+   even when this lesson is opened on a narrow phone. */
+.demo-card > .t3-mode-preview-controls {
+  margin-block: 0 var(--sp-4);
+  padding-block: 0;
+  border: 0;
+}
+.t3-state-demo[data-preview="good"] .t3-hit-area > .demo-btn {
+  animation: t3-press-preview var(--t3-preview-time) cubic-bezier(.4, 0, .2, 1);
+}
+.t3-state-demo[data-preview="bad"] .t3-hit-area > .demo-btn {
+  animation: t3-overload-preview var(--t3-overload-time) cubic-bezier(.25, .6, .35, 1);
+}
+@keyframes t3-press-preview {
+  0%, 100% { transform: none; }
+  46% { transform: translateY(2px) scale(var(--t3-preview-scale)); background-color: #3a374d; }
+}
+@keyframes t3-overload-preview {
+  0%, 100% { transform: none; }
+  18% {
+    transform: translateY(5px) scale(.73) rotate(-8deg);
+    background-color: #61379a;
+    box-shadow: 0 0 0 5px #ad6ce5a0, 0 0 19px #de689d9c;
+  }
+  38% {
+    transform: translateY(-13px) scale(1.17) rotate(8deg);
+    background-color: #b83174;
+    box-shadow: 0 0 0 7px #fda0c49c, 0 0 24px #e649adba;
+  }
+  56% { transform: translateY(2px) scale(.89) rotate(-5deg); background-color: #653cb2; }
+  73% { transform: translateY(-5px) scale(1.09) rotate(3deg); background-color: #8c357e; }
+}
+
+.t3-ripple-echo {
+  background: transparent;
+  border: 1.5px solid #ffc3da;
+  animation-fill-mode: both;
+  --t3-ripple-scale: 40;
+  --t3-ripple-opacity: .84;
+}
+.t3-ripple-echo-1 { border-color: #9c87ff; --t3-ripple-scale: 48; }
+.t3-ripple-excessive { background: #e968bd; }
+@keyframes t3-feedback-bounce {
+  0%, 100% { transform: none; filter: none; }
+  20% { transform: scale(.79) rotate(-7deg); }
+  44% { transform: scale(1.19) rotate(7deg); filter: brightness(1.52); }
+  65% { transform: scale(.92) rotate(-4deg); }
+  82% { transform: scale(1.10) rotate(3deg); }
+}
+@keyframes t3-loading-display {
+  0%, 100% { transform: none; }
+  27% { transform: scale(1.10) rotate(-5deg); }
+  55% { transform: scale(.94) rotate(4deg); }
+  76% { transform: scale(1.06) rotate(-2deg); }
+}
+@keyframes t3-result-bounce {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-10px) scale(1.14) rotate(-5deg); }
+  48% { transform: translateY(3px) scale(.93) rotate(5deg); }
+  70% { transform: translateY(-4px) scale(1.08) rotate(-3deg); }
+}
+.t3-state-demo .t3-hit-area > .demo-btn { pointer-events: none; }

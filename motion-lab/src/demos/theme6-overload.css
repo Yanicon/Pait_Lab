@@ -1,0 +1,14 @@
+/* A deliberately overanimated modal, anchored in the same layout as the quiet version. */
+@keyframes pait-modal-overshoot-in {
+  0% { opacity: 0; transform: translateY(66px) rotate(4deg) scale(.86); }
+  24% { opacity: 1; transform: translateY(-38px) rotate(-4deg) scale(1.09); }
+  49% { opacity: 1; transform: translateY(24px) rotate(3deg) scale(.91); }
+  75% { opacity: 1; transform: translateY(-14px) rotate(-2deg) scale(1.055); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes pait-modal-overshoot-out {
+  0% { opacity: 1; transform: none; }
+  28% { opacity: 1; transform: translateY(-27px) rotate(-3deg) scale(1.06); }
+  55% { opacity: 1; transform: translateY(22px) rotate(3deg) scale(.94); }
+  100% { opacity: 0; transform: translateY(60px) rotate(-2deg) scale(.87); }
+}

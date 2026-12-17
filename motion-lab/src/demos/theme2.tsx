@@ -1,5 +1,5 @@
 /* PAIT Lab — Кривые и скорость. График и пример читают одну шкалу времени. */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useClock } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param } from './ui';
 import { type CurvePreset, type EasingFn, getPreset, backPreset } from './motion';
@@ -89,51 +89,6 @@ function CurveExample({ lesson, progress }: { lesson: CurveId; progress: number 
           <circle className="curve-ui-accent" cx={40 + 240 * progress} cy="104" r="6" />
         </>
       )}
-      {lesson === 'ease-in' && (
-        <>
-          <rect className="curve-ui-surface" x="25" y="31" width="270" height="116" rx="12" />
-          <text x="42" y="62" className="curve-ui-muted">Документ</text>
-          <path className="curve-ui-track" d="M42 74h104v4H42z M42 87h72v4H42z M42 100h100v4H42z" />
-          <svg x="30" y="36" width="260" height="106" viewBox="0 0 260 106" overflow="hidden">
-            <g transform={`translate(${132 + 132 * progress} 60)`} data-curve-object>
-              <rect className="curve-ui-accent" width="116" height="31" rx="7" />
-              <path className="curve-ui-tick" d="m12 16 3 3 6-7" />
-              <text className="curve-ui-on-accent" x="29" y="20">Скопировано</text>
-            </g>
-          </svg>
-        </>
-      )}
-      {lesson === 'ease-out' && (
-        <>
-          <rect className="curve-ui-surface" x="25" y="22" width="270" height="134" rx="12" />
-          <text x="42" y="49" className="curve-ui-muted">Параметры</text>
-          <path className="curve-ui-track" d="M42 66h72v4H42z M42 79h84v4H42z M42 92h56v4H42z" />
-          <g transform={`translate(152 ${31 + 24 * progress})`} opacity={progress} data-curve-object>
-            <rect className="curve-ui-floater" width="127" height="86" rx="8" />
-            <text className="curve-ui-title curve-ui-small" x="12" y="23">Редактировать</text>
-            <path className="curve-ui-track" d="M12 32h103v1H12z" />
-            <text className="curve-ui-title curve-ui-small" x="12" y="52">Дублировать</text>
-            <text className="curve-ui-muted curve-ui-small" x="12" y="73">Удалить</text>
-          </g>
-          <rect className="curve-ui-accent" x="207" y="31" width="72" height="25" rx="7" />
-          <text x="243" y="48" textAnchor="middle" className="curve-ui-on-accent">Меню</text>
-        </>
-      )}
-      {lesson === 'ease-in-out' && (
-        <>
-          <rect className="curve-ui-surface" x="19" y="31" width="133" height="116" rx="10" />
-          <rect className="curve-ui-surface" x="168" y="31" width="133" height="116" rx="10" />
-          <text x="33" y="59" className="curve-ui-muted">В работе</text>
-          <text x="182" y="59" className="curve-ui-muted">Готово</text>
-          <rect className="curve-ui-placeholder" x="30" y="78" width="111" height="48" rx="7" />
-          <rect className="curve-ui-placeholder" x="179" y="78" width="111" height="48" rx="7" />
-          <g transform={`translate(${30 + 149 * progress} 78)`} data-curve-object>
-            <rect className="curve-ui-accent" width="111" height="48" rx="7" />
-            <text className="curve-ui-on-accent" x="12" y="20">Карточка</text>
-            <path className="curve-ui-on-accent-line" d="M12 31h58v3H12z" />
-          </g>
-        </>
-      )}
       {lesson === 'spring' && (
         <>
           <rect className="curve-ui-surface" x="57" y="23" width="206" height="132" rx="12" />
@@ -149,6 +104,109 @@ function CurveExample({ lesson, progress }: { lesson: CurveId; progress: number 
   );
 }
 
+type FlowId = 'ease-in' | 'ease-out' | 'ease-in-out';
+type FlowPhase = 'before' | 'moving' | 'after';
+
+const FLOW_HOLDS: Record<FlowId, { before: number; after: number }> = {
+  'ease-in': { before: 1400, after: 850 },
+  'ease-out': { before: 620, after: 1080 },
+  'ease-in-out': { before: 800, after: 950 },
+};
+
+function isFlow(id: CurveId): id is FlowId {
+  return id === 'ease-in' || id === 'ease-out' || id === 'ease-in-out';
+}
+
+function FlowIcon({ name }: { name: 'link' | 'copy' | 'check' | 'more' | 'chevron' | 'file' }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {name === 'link' && <path d="M7 5.5 9 3.6a2.3 2.3 0 0 1 3.3 3.3l-2 2M9 10.5l-2 1.9a2.3 2.3 0 0 1-3.3-3.3l2-2M6.5 9.5l3-3" />}
+      {name === 'copy' && <><rect x="5" y="5" width="8" height="8" rx="1.5" /><path d="M10 3H4a1 1 0 0 0-1 1v6"/></>}
+      {name === 'check' && <path d="m3.3 8 3.1 3.1 6.3-6.3"/>}
+      {name === 'chevron' && <path d="m4 6 4 4 4-4"/>}
+      {name === 'file' && <><path d="M9 2.5H4.4A1.4 1.4 0 0 0 3 3.9v8.2a1.4 1.4 0 0 0 1.4 1.4h7.2a1.4 1.4 0 0 0 1.4-1.4V6.4z"/><path d="M9 2.5v4h4"/></>}
+      {name === 'more' && <path d="M4 8h.1M8 8h.1M12 8h.1" strokeWidth="2"/>}
+    </svg>
+  );
+}
+
+function InterfaceFlow({ id, progress, phase, setupMs }: {
+  id: FlowId;
+  progress: number;
+  phase: FlowPhase;
+  setupMs: number;
+}) {
+  const started = phase !== 'before';
+  const after = phase === 'after';
+  if (id === 'ease-in') {
+    // Короткое подтверждение уже показано до выхода, только выход считается по Ease In.
+    const copied = started || setupMs >= 440;
+    return (
+      <div className="curve-example curve-flow curve-flow--copy" data-example-progress={progress} data-curve-phase={phase}>
+        <div className="curve-flow-top"><FlowIcon name="link" /><span>Доступ по ссылке</span></div>
+        <div className="curve-flow-copy-body">
+          <span className="curve-flow-muted">Ссылка на отчёт</span>
+          <div className="curve-flow-field">team.example/report</div>
+          <span className="curve-flow-button" data-activated={copied}>
+            <FlowIcon name={copied ? 'check' : 'copy'} /> {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
+          </span>
+        </div>
+        <div className="curve-flow-toast-slot">
+          <div className="curve-flow-toast" data-curve-object hidden={!copied || after}
+            style={{ transform: `translateX(${progress * 111}%)` }}>
+            <span className="curve-flow-toast-check"><FlowIcon name="check" /></span>
+            <div><b>Готово</b><span>Вставьте ссылку в чат</span></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (id === 'ease-out') {
+    return (
+      <div className="curve-example curve-flow curve-flow--menu" data-example-progress={progress} data-curve-phase={phase}>
+        <div className="curve-flow-top"><FlowIcon name="file" /><span>Документы</span></div>
+        <div className="curve-flow-document">
+          <div><b>Отчёт за декабрь</b><span>Обновлён сегодня</span></div>
+          <span className="curve-flow-button" data-activated={started}>
+            Действия <FlowIcon name="chevron" />
+          </span>
+        </div>
+        <div className="curve-flow-dropdown" data-curve-object hidden={!started}
+          style={{ transform: `translateY(${12 * (progress - 1)}px)`, opacity: progress }}>
+          <span>Переименовать</span>
+          <span>Скачать</span>
+          <span>Переместить</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="curve-example curve-flow curve-flow--board" data-example-progress={progress} data-curve-phase={phase}>
+      <div className="curve-flow-top">
+        <span>Задачи команды</span>
+        <span className="curve-flow-button" data-activated={started}>
+          {after ? 'Выполнено' : 'Завершить'} <FlowIcon name="check" />
+        </span>
+      </div>
+      <div className="curve-flow-board">
+        <div className="curve-flow-lane"><b>В работе</b><span>{after ? 0 : 1}</span></div>
+        <div className="curve-flow-lane"><b>Готово</b><span>{after ? 1 : 0}</span></div>
+        <div data-curve-object className="curve-flow-ticket" data-completed={after}
+          style={{ '--curve-travel': progress } as CSSProperties}>
+          <span>PRJ-24</span><b>Фильтры каталога</b>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const FLOW_STATUS: Record<FlowId, Record<FlowPhase, string>> = {
+  'ease-in': { before: 'Копирование ссылки', moving: 'Уведомление уходит', after: 'Ссылка в буфере обмена' },
+  'ease-out': { before: 'Меню закрыто', moving: 'Меню открывается', after: 'Меню открыто: можно выбрать действие' },
+  'ease-in-out': { before: 'Задача в работе', moving: 'Задача переходит в «Готово»', after: 'Задача выполнена' },
+};
+
 const CURVE_LESSONS = {
   linear: {
     duration: 1000,
@@ -160,19 +218,19 @@ const CURVE_LESSONS = {
     duration: 800,
     label: 'Уход уведомления «Скопировано»',
     graphHint: 'В начале наклон небольшой. Ближе к концу линия становится круче: уведомление разгоняется.',
-    exampleHint: 'Уведомление медленно начинает уходить, а самое быстрое движение заканчивается уже за краем.',
+    exampleHint: 'Копируем ссылку. Подтверждение успевает прочитаться, затем уведомление ускоряется и уходит за край. Кнопка сохраняет отметку «Ссылка скопирована».',
   },
   'ease-out': {
     duration: 500,
     label: 'Появление меню под кнопкой',
     graphHint: 'Крутой подъём в начале даёт быстрый отклик. У цели линия выравнивается.',
-    exampleHint: 'Меню сразу начинает появляться, затем мягко останавливается, не мешая читать пункты.',
+    exampleHint: 'После нажатия «Действия» меню сразу появляется под кнопкой. К концу оно почти не смещается, и пункты легко прочитать.',
   },
   'ease-in-out': {
     duration: 800,
     label: 'Перенос карточки между колонками',
     graphHint: 'В середине S-кривой движение быстрее, чем на старте и у финиша.',
-    exampleHint: 'Карточка мягко покидает исходную ячейку и останавливается в соседней.',
+    exampleHint: 'После «Завершить» карточка задачи мягко уходит из «В работе» и останавливается в «Готово». В конце меняются счётчики колонок.',
   },
   spring: {
     duration: 700,
@@ -186,10 +244,25 @@ function CurveLab({ id }: { id: CurveId }) {
   const lesson = CURVE_LESSONS[id];
   const [duration, setDuration] = useState(lesson.duration);
   const [overshoot, setOvershoot] = useState(1.7);
-  const clock = useClock(duration, { autoplay: true, loop: true });
+  const flow = isFlow(id);
+  const holds = flow ? FLOW_HOLDS[id] : { before: 0, after: 0 };
+  const cycle = useClock(duration + holds.before + holds.after, { autoplay: true, loop: true });
+  const movementMs = Math.max(0, Math.min(duration, cycle.t - holds.before));
+  // seek() нормализует время; допуск не оставляет отметку 100% в фазе движения из-за округления.
+  const phase: FlowPhase = cycle.t < holds.before - .001 ? 'before'
+    : cycle.t >= holds.before + duration - .001 ? 'after' : 'moving';
+  // Шкала показывает время именно перехода. Задержки контекста не входят в выбранную длительность.
+  const clock = flow ? {
+    ...cycle,
+    t: movementMs,
+    duration,
+    progress: movementMs / duration,
+    seek: (ms: number) => cycle.seek(holds.before + ms),
+  } : cycle;
   const preset = useMemo(() => id === 'spring' ? backPreset(overshoot) : getPreset(id), [id, overshoot]);
   const progress = preset.fn(clock.progress);
-  const exampleStatus = id === 'spring' ? `${(24 + 24 * progress).toFixed(1).replace('.', ',')} px · диаметр` : `${pct(progress)} · прогресс`;
+  const exampleStatus = flow ? FLOW_STATUS[id][phase]
+    : id === 'spring' ? `${(24 + 24 * progress).toFixed(1).replace('.', ',')} px · диаметр` : `${pct(progress)} · прогресс`;
 
   return (
     <DemoCard>
@@ -210,7 +283,8 @@ function CurveLab({ id }: { id: CurveId }) {
           status={exampleStatus}
           className="curve-panel"
         >
-          <CurveExample lesson={id} progress={progress} />
+          {flow ? <InterfaceFlow id={id} progress={progress} phase={phase} setupMs={cycle.t} />
+            : <CurveExample lesson={id} progress={progress} />}
         </DemoStage>
       </div>
       <div className="demo-controls curve-controls" role="group" aria-label="Настройки кривой">

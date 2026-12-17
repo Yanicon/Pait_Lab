@@ -6,6 +6,7 @@
 
 import './lesson-stability.css';
 import './shared-article.css';
+import './theme6-overload.css';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, Param, Segmented } from './ui';
@@ -14,10 +15,18 @@ import { clamp01, easeInOut, easeOut, lerp, linear, type EasingFn } from './moti
 /* ---------- Общий rAF-драйвер переходов ---------- */
 
 type TransitionStep = (p: number) => void;
-type ScreensMode = 'keep' | 'hard' | 'none';
-type SharedMode = 'smooth' | 'snap' | 'none';
-type ModalMode = 'synced' | 'lagged' | 'none';
-type NavMode = 'coordinated' | 'abrupt' | 'none';
+type ScreensMode = 'keep' | 'overload' | 'none';
+type SharedMode = 'smooth' | 'overload' | 'none';
+type ModalMode = 'synced' | 'overload' | 'none';
+type NavMode = 'coordinated' | 'overload' | 'none';
+
+const EXTRA_SWINGS = [0, .84, .39, .99, .70, 1] as const;
+const OVERSHOOT_SWINGS = [0, 1.17, .50, 1.07, .78, 1] as const;
+function swingingProgress(t: number, poses: readonly number[] = EXTRA_SWINGS) {
+  const phase = clamp01(t) * (poses.length - 1);
+  const i = Math.min(poses.length - 2, Math.floor(phase));
+  return lerp(poses[i], poses[i + 1], easeInOut(phase - i));
+}
 
 /**
  * Проигрывает переход на requestAnimationFrame: step получает
@@ -121,15 +130,16 @@ export function DemoT6Screens() {
   const [selected, setSelected] = useState(0);
   const [mode, setMode] = useState<ScreensMode>('keep');
   const [duration, setDuration] = useState(280);
-  const [hdrOn, setHdrOn] = useState(true);
   const reduced = usePrefersReducedMotion();
   const instant = reduced || mode === 'none';
+  const overloaded = !instant && mode === 'overload';
+  const travelTime = overloaded ? Math.max(640, Math.round(duration * 2.45)) : duration;
 
   const { run, stop } = useRafTransition();
   const listRef = useRef<HTMLDivElement | null>(null);
   const detRef = useRef<HTMLDivElement | null>(null);
   const poseRef = useRef<ScreenPose>({ ...T6_LIST_POSE });
-  const timerRef = useRef<number | null>(null);
+  const titleRef = useRef<HTMLSpanElement | null>(null);
 
   const applyPose = useCallback(() => {
     const p = poseRef.current;
@@ -147,18 +157,10 @@ export function DemoT6Screens() {
     applyPose();
   }, [applyPose]);
 
-  useEffect(
-    () => () => {
-      stop();
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    },
-    [stop]
-  );
-
   useLayoutEffect(() => {
     if (!reduced) return;
     stop();
-    setHdrOn(true);
+    if (titleRef.current) titleRef.current.style.transform = 'none';
     Object.assign(poseRef.current, screen === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
     applyPose();
   }, [reduced, screen, stop, applyPose]);
@@ -172,68 +174,46 @@ export function DemoT6Screens() {
     }
     const from = { ...poseRef.current };
     run(
-      duration,
-      (p) => {
+      travelTime,
+      (time) => {
+        const p = overloaded ? swingingProgress(time) : time;
         const s = poseRef.current;
         s.listX = lerp(from.listX, target.listX, p);
         s.listOp = lerp(from.listOp, target.listOp, p);
         s.detX = lerp(from.detX, target.detX, p);
         s.detOp = lerp(from.detOp, target.detOp, p);
+        if (overloaded && titleRef.current) {
+          const swell = Math.sin(time * Math.PI);
+          const rebound = Math.sin(time * 4 * Math.PI) * swell;
+          titleRef.current.style.transform = `translateY(${12 * rebound}px) scale(${1 + .31 * swell})`;
+        }
         applyPose();
       },
-      undefined,
-      easeOut
+      () => { if (titleRef.current) titleRef.current.style.transform = 'none'; },
+      overloaded ? linear : easeOut
     );
-  };
-
-  // Антипример: мгновенная смена, шапка «мигает» — исчезает и появляется заново
-  const hardSwap = (to: 'list' | 'detail') => {
-    stop();
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    setHdrOn(false);
-    Object.assign(poseRef.current, to === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
-    applyPose();
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      setHdrOn(true);
-    }, 90);
   };
 
   const openItem = (id: number) => {
     setSelected(id);
-    if (mode === 'hard' && !reduced) {
-      setScreen('detail');
-      hardSwap('detail');
-      return;
-    }
     setScreen('detail');
     animatePose(T6_DETAIL_POSE);
   };
 
   const goBack = () => {
-    if (mode === 'hard' && !reduced) {
-      setScreen('list');
-      hardSwap('list');
-      return;
-    }
     setScreen('list');
     animatePose(T6_LIST_POSE);
   };
 
   const changeMode = (m: ScreensMode) => {
     setMode(m);
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    setHdrOn(true);
     stop();
+    if (titleRef.current) titleRef.current.style.transform = 'none';
     Object.assign(poseRef.current, screen === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
     applyPose();
   };
 
   const item = T6_SCREEN_ITEMS[selected];
-  const flashesHeader = !instant && mode === 'hard';
 
   return (
     <DemoCard>
@@ -241,17 +221,13 @@ export function DemoT6Screens() {
         caption="Список → детали: шапка сохраняется"
         tall
         label="Переход от списка к деталям внутри мини-экрана"
-        hint="Переключите режим и проследите, остаётся ли шапка видимой во время перехода."
-        status={instant ? 'Без анимации · 0 мс' : flashesHeader ? 'Шапка исчезает · скачок' : `Шапка видна · ${duration} мс`}
+        hint="Сравните спокойную шапку с прыгающим заголовком и повторным сдвигом содержимого в режиме «Перебор»."
+        status={instant ? 'Без анимации · 0 мс' : overloaded ? `Повторные сдвиги · ${travelTime} мс` : `Шапка видна · ${duration} мс`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
-            <div
-              className="mini-screen-header"
-              key={flashesHeader ? `hdr-${screen}` : 'hdr-keep'}
-              style={flashesHeader ? { opacity: hdrOn ? 1 : 0, transition: 'none' } : undefined}
-            >
-              <span>{screen === 'list' ? 'Материалы' : item.title}</span>
+            <div className="mini-screen-header">
+              <span ref={titleRef}>{screen === 'list' ? 'Материалы' : item.title}</span>
             </div>
             <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
               <div ref={listRef} inert={screen !== 'list'} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
@@ -288,13 +264,13 @@ export function DemoT6Screens() {
           ariaLabel="Режим перехода"
           options={[
             { value: 'keep', label: 'Хороший' },
-            { value: 'hard', label: 'Перебор' },
+            { value: 'overload', label: 'Перебор' },
             { value: 'none', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={changeMode}
         />
-        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant || flashesHeader} />
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant} />
       </div>
     </DemoCard>
   );
@@ -352,7 +328,7 @@ export function DemoT6SharedElement() {
   const [duration, setDuration] = useState(320);
   const reduced = usePrefersReducedMotion();
   const instant = reduced || motion === 'none';
-  const moveMs = instant ? 0 : motion === 'snap' ? 70 : duration;
+  const moveMs = instant ? 0 : motion === 'overload' ? Math.max(680, Math.round(duration * 2.4)) : duration;
   const viewportRef = useRef<HTMLDivElement>(null);
   const detailTitleRef = useRef<HTMLHeadingElement>(null);
   const destinationCoverRef = useRef<HTMLSpanElement>(null);
@@ -416,7 +392,7 @@ export function DemoT6SharedElement() {
 
     const apply = (time: number) => {
       progressRef.current = time;
-      const progress = easeInOut(time);
+      const progress = motion === 'overload' ? swingingProgress(time) : easeInOut(time);
       animateRect(viewport, 'article', geometry.source, geometry.full, progress);
       animateRect(viewport, 'cover', geometry.coverFrom, geometry.coverTo, progress);
       viewport.style.setProperty('--article-radius', `${geometry.radius * (1 - progress)}px`);
@@ -433,7 +409,7 @@ export function DemoT6SharedElement() {
     resize.observe(row);
     run(moveMs * Math.abs(finalProgress - from), p => apply(lerp(from, finalProgress, p)), finish, linear);
     return () => { resize.disconnect(); stop(); };
-  }, [moving, phase, item.id, moveMs, instant, run, stop]);
+  }, [moving, phase, item.id, moveMs, motion, instant, run, stop]);
 
   const open = (article: SharedArticle) => {
     if (phase !== 'list') return;
@@ -452,7 +428,7 @@ export function DemoT6SharedElement() {
         tall
         label="Общий элемент: карточка статьи и экран деталей"
         hint="Нажмите «Назад» или Escape. В любом режиме экран вернётся в ту же строку. Сравните, в каком проще проследить за обложкой."
-        status={instant ? 'Без анимации · 0 мс' : `Из строки · ${moveMs} мс · Ease In Out`}
+        status={instant ? 'Без анимации · 0 мс' : `${motion === 'overload' ? 'Лишние сжатия' : 'Из строки'} · ${moveMs} мс`}
       >
         <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0, width: '100%' }}>
           <div className="mini-screen is-wide">
@@ -523,13 +499,13 @@ export function DemoT6SharedElement() {
           ariaLabel="Раскрытие общей карточки"
           options={[
             { value: 'smooth', label: 'Хороший' },
-            { value: 'snap', label: 'Перебор' },
+            { value: 'overload', label: 'Перебор' },
             { value: 'none', label: 'Без анимации' },
           ]}
           value={motion}
           onChange={setMotion}
         />
-        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant || moving || motion === 'snap'} />
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant || moving} />
       </div>
     </DemoCard>
   );
@@ -575,12 +551,14 @@ export function DemoT6Modal() {
   const instantClose = closeMode === 'instant' || instant;
   const isClosing = phase === 'closing';
   const baseMs = isClosing ? T6_MODAL_CLOSE_MS : duration;
-  const lagged = motion === 'lagged';
-  const dialogMs = instant ? 0 : lagged ? (isClosing ? 60 : Math.round(duration * 90 / 260)) : baseMs;
-  const overlayMs = instant ? 0 : lagged
-    ? (isClosing ? T6_MODAL_CLOSE_MS : Math.round(duration * 45 / 260))
-    : Math.max(120, Math.round(baseMs * 0.78));
-  const dialogDelay = !instant && lagged && !isClosing ? Math.round(duration * 300 / 260) : 0;
+  const overloaded = !instant && motion === 'overload';
+  const openMs = instant ? 0 : overloaded ? Math.max(660, Math.round(duration * 2.65)) : duration;
+  const closeMs = instantClose ? 0 : overloaded ? 480 : T6_MODAL_CLOSE_MS;
+  const dialogMs = instant ? 0 : isClosing ? closeMs : openMs;
+  const overlayMs = instant ? 0 : overloaded && isClosing ? closeMs : Math.max(120, Math.round(baseMs * .78));
+  const dialogAnimation = overloaded && (entered || isClosing)
+    ? `${entered ? 'pait-modal-overshoot-in' : 'pait-modal-overshoot-out'} ${dialogMs}ms ease-in-out both`
+    : undefined;
 
   useEffect(
     () => () => {
@@ -623,8 +601,8 @@ export function DemoT6Modal() {
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
       setPhase('closed');
-    }, T6_MODAL_CLOSE_MS);
-  }, [phase, instantClose]);
+    }, closeMs);
+  }, [phase, instantClose, closeMs]);
 
   useEffect(() => {
     if (phase === 'closed') return;
@@ -667,8 +645,8 @@ export function DemoT6Modal() {
         caption="Слой приходит ближе"
         tall
         label="Модальный слой: открытие и закрытие с обратной анимацией"
-        hint="Закройте окно кнопкой, кликом по фону или клавишей Escape."
-        status={`${phaseLabel} · открытие ${instant ? 0 : lagged ? dialogDelay + dialogMs : duration} мс · закрытие ${instantClose ? 0 : T6_MODAL_CLOSE_MS} мс`}
+        hint="Закройте окно кнопкой, кликом по фону или клавишей Escape. В режиме «Перебор» сам диалог несколько раз перелетает точку остановки."
+        status={`${phaseLabel} · открытие ${openMs} мс · закрытие ${closeMs} мс`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           {/* Расширенный экран: попапу с кнопками нужно место */}
@@ -715,7 +693,8 @@ export function DemoT6Modal() {
                     padding: 16,
                     opacity: entered ? 1 : 0,
                     transform: instant || entered ? 'none' : 'translateY(16px) scale(0.97)',
-                    transition: instant ? 'none' : `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1) ${dialogDelay}ms, opacity ${dialogMs}ms ease-out ${dialogDelay}ms`,
+                    transition: instant || overloaded ? 'none' : `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1), opacity ${dialogMs}ms ease-out`,
+                    animation: dialogAnimation,
                   }}
                 >
                   <div id={dialogTitle} style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
@@ -741,7 +720,7 @@ export function DemoT6Modal() {
           ariaLabel="Связь диалога с подложкой"
           options={[
             { value: 'synced', label: 'Хороший' },
-            { value: 'lagged', label: 'Перебор' },
+            { value: 'overload', label: 'Перебор' },
             { value: 'none', label: 'Без анимации' },
           ]}
           value={motion}
@@ -858,10 +837,12 @@ export function DemoT6Nav() {
       return;
     }
     const from = { ...poseRef.current };
-    // Назад — строго зеркально: верхний слой уходит вправо, нижний возвращается
+    // The destination is identical; only the comparison repeats the return gesture.
+    const overloaded = mode === 'overload';
     run(
-      mode === 'abrupt' ? 65 : duration,
-      (p) => {
+      overloaded ? Math.max(620, Math.round(duration * 2.3)) : duration,
+      (time) => {
+        const p = overloaded ? swingingProgress(time) : time;
         const s = poseRef.current;
         s.l1x = lerp(from.l1x, T6_NAV_ROOT.l1x, p);
         s.dim = lerp(from.dim, T6_NAV_ROOT.dim, p);
@@ -870,7 +851,7 @@ export function DemoT6Nav() {
         applyPose();
       },
       undefined,
-      easeOut
+      overloaded ? linear : easeOut
     );
   };
 
@@ -937,8 +918,8 @@ export function DemoT6Nav() {
             </span>
             <span className="stage-readout navigation-status">
               <span aria-hidden="true">Назад: экран уходит вправо</span>
-              <span aria-hidden="true">Назад: резкий возврат за 65 мс</span>
-              <span>{instant ? 'Без анимации · 0 мс' : mode === 'abrupt' ? 'Назад: резкий возврат за 65 мс' : 'Назад: экран уходит вправо'}</span>
+              <span aria-hidden="true">Назад: повторные сдвиги</span>
+              <span>{instant ? 'Без анимации · 0 мс' : mode === 'overload' ? 'Назад: повторные сдвиги' : 'Назад: экран уходит вправо'}</span>
             </span>
             <span className="stage-readout navigation-status">
               {T6_NAV_ITEMS.map(label => <span key={label} aria-hidden="true">Каталог → {label}</span>)}
@@ -952,7 +933,7 @@ export function DemoT6Nav() {
           ariaLabel="Согласованность направлений"
           options={[
             { value: 'coordinated', label: 'Хороший' },
-            { value: 'abrupt', label: 'Перебор' },
+            { value: 'overload', label: 'Перебор' },
             { value: 'none', label: 'Без анимации' },
           ]}
           value={mode}
@@ -968,7 +949,7 @@ export function DemoT6Nav() {
    6.5 Reduced motion: альтернативы, а не отсутствие движения
    ============================================================ */
 
-type T6RMMode = 'full' | 'soft' | 'none' | 'fast';
+type T6RMMode = 'full' | 'soft' | 'none' | 'overload';
 
 interface T6RMPose {
   listX: number;
@@ -999,10 +980,9 @@ const T6_RM_ITEMS = [
 export function DemoT6ReducedMotion() {
   const prefersReduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<T6RMMode>(() => (prefersReduced ? 'none' : 'full'));
-  // Only an explicit comparison followed by a navigation action plays
-  // the counterexample. It covers the full distance in the fade's 120 ms.
+  // Only an explicit comparison and navigation action play the excess motion.
   const [fullDuration, setFullDuration] = useState(280);
-  const duration = mode === 'none' ? 0 : mode === 'full' ? fullDuration : 120;
+  const duration = mode === 'none' ? 0 : mode === 'full' ? fullDuration : mode === 'overload' ? 720 : 120;
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
   const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
@@ -1078,20 +1058,21 @@ export function DemoT6ReducedMotion() {
       );
       return;
     }
-    // Полное движение и ускоренный антипример: одинаковый путь.
+    // Полный переход идёт один раз, перегруженный несколько раз меняет направление.
     const from = { ...poseRef.current };
     run(
       duration,
-      (p) => {
+      (time) => {
+        const p = mode === 'overload' ? swingingProgress(time, OVERSHOOT_SWINGS) : time;
         const s = poseRef.current;
         s.listX = lerp(from.listX, T6_RM_FULL.listX, p);
-        s.listOp = lerp(from.listOp, T6_RM_FULL.listOp, p);
+        s.listOp = clamp01(lerp(from.listOp, T6_RM_FULL.listOp, p));
         s.detX = lerp(from.detX, T6_RM_FULL.detX, p);
-        s.detOp = lerp(from.detOp, T6_RM_FULL.detOp, p);
+        s.detOp = clamp01(lerp(from.detOp, T6_RM_FULL.detOp, p));
         applyPose();
       },
       undefined,
-      easeOut
+      mode === 'overload' ? linear : easeOut
     );
   };
 
@@ -1110,8 +1091,8 @@ export function DemoT6ReducedMotion() {
         duration,
         (p) => {
           const s = poseRef.current;
-          s.listOp = lerp(from.listOp, T6_RM_IDLE.listOp, p);
-          s.detOp = lerp(from.detOp, T6_RM_IDLE.detOp, p);
+          s.listOp = clamp01(lerp(from.listOp, T6_RM_IDLE.listOp, p));
+          s.detOp = clamp01(lerp(from.detOp, T6_RM_IDLE.detOp, p));
           applyPose();
         },
         () => {
@@ -1125,16 +1106,17 @@ export function DemoT6ReducedMotion() {
     const from = { ...poseRef.current };
     run(
       duration,
-      (p) => {
+      (time) => {
+        const p = mode === 'overload' ? swingingProgress(time, OVERSHOOT_SWINGS) : time;
         const s = poseRef.current;
         s.listX = lerp(from.listX, T6_RM_IDLE.listX, p);
-        s.listOp = lerp(from.listOp, T6_RM_IDLE.listOp, p);
+        s.listOp = clamp01(lerp(from.listOp, T6_RM_IDLE.listOp, p));
         s.detX = lerp(from.detX, T6_RM_IDLE.detX, p);
-        s.detOp = lerp(from.detOp, T6_RM_IDLE.detOp, p);
+        s.detOp = clamp01(lerp(from.detOp, T6_RM_IDLE.detOp, p));
         applyPose();
       },
       undefined,
-      easeOut
+      mode === 'overload' ? linear : easeOut
     );
   };
 
@@ -1149,11 +1131,11 @@ export function DemoT6ReducedMotion() {
   };
 
   const item = T6_RM_ITEMS[selected];
-  const modeHint = mode === 'fast' ? 'Сдвиг за 120 мс' : `Длительность ${duration} мс`;
+  const modeHint = mode === 'overload' ? 'Сдвиги с перелётом · 720 мс' : `Длительность ${duration} мс`;
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Переход с перемещением и без него" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните два перехода по 120 мс. В сокращённом режиме меняется только прозрачность, в режиме «Перебор» экран пересекает всю ширину." status={modeHint}>
+      <DemoStage className="stable-lesson-demo" caption="Переход с перемещением и без него" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните сокращённое проявление за 120 мс и «Перебор»: там экран несколько раз разворачивается, прежде чем остановиться." status={modeHint}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="mini-screen-header">
@@ -1213,7 +1195,7 @@ export function DemoT6ReducedMotion() {
           ariaLabel="Режим движения"
           options={[
             { value: 'full', label: 'Хороший' },
-            { value: 'fast', label: 'Перебор' },
+            { value: 'overload', label: 'Перебор' },
             { value: 'none', label: 'Без анимации' },
             { value: 'soft', label: 'Сокращённое' },
           ]}

@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { useClock } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, Ball } from './ui';
 import { clamp01, itemProgress, easeInOut, easeOut } from './motion';
+import { EXTRA_BACKTRACK, extraMotionAt } from './overload1and5';
 
 type ExampleMode = 'good' | 'bad' | 'instant';
 const EXAMPLE_MODES: { value: ExampleMode; label: string }[] = [
@@ -30,16 +31,20 @@ export function DemoT1Motion() {
   // Пинг-понг: 0..1..0
   const raw = clock.progress;
   const p = raw < 0.5 ? raw * 2 : 2 - raw * 2;
-  const e = example === 'instant' ? stepAt(p) : example === 'bad' ? p ** 5 : easeInOut(p);
+  const e = example === 'instant' ? stepAt(p) : easeInOut(p);
   const square = object === 'square';
   const isBusy = example === 'bad';
+  const squareScale = isBusy ? extraMotionAt(p, [[0, .6], [.36, 1.62], [.58, .8], [.78, 1.5], [1, 1.15]]) : .6 + e * .55;
+  const formScale = isBusy ? extraMotionAt(p, [[0, 1], [.25, .79], [.47, 1.10], [.66, .90], [.83, 1.06], [1, 1]]) : 1;
+  const tilt = isBusy ? extraMotionAt(p, [[0, 0], [.28, -18], [.54, 16], [.76, -10], [1, 0]]) : 0;
+  const formColor = isBusy ? extraMotionAt(p, [[0, 1], [.4, .05], [.7, .85], [.83, .3], [1, 1]]) : 1;
 
   return (
     <DemoCard>
       <DemoStage
         caption={square ? 'Положение, размер, прозрачность и цвет' : 'Появление формы входа'}
         tall
-        hint={square ? 'Включайте по одному свойству, чтобы увидеть его вклад.' : 'Во всех режимах форма остаётся на месте.'}
+        hint={square ? 'Включайте по одному свойству, чтобы увидеть его вклад.' : 'У формы одна точка появления. В режиме «Перебор» она раскачивается вокруг неё.'}
         status={`${Math.round(clock.t)} мс · прогресс ${(e * 100).toFixed(0)}%`}
       >
         <div className="stage-track">
@@ -50,7 +55,7 @@ export function DemoT1Motion() {
                 position: 'absolute',
                 left: propsOn.pos ? `${8 + e * 74}%` : '45%',
                 top: '50%',
-                transform: `translate(-50%, -50%) scale(${propsOn.scale ? 0.6 + e * 0.55 : 1})`,
+                transform: `translate(-50%, -50%) rotate(${tilt}deg) scale(${propsOn.scale ? squareScale : 1})`,
                 opacity: propsOn.opacity ? 0.25 + e * 0.75 : 1,
               }}
             >
@@ -59,11 +64,11 @@ export function DemoT1Motion() {
           ) : (
             <div className="stage-box" style={{
               position: 'absolute', top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)',
+              transform: `translate(-50%, -50%) rotate(${tilt}deg) scale(${formScale})`,
               opacity: e,
               width: 'min(200px, 85%)', display: 'grid', gap: 'var(--sp-2)',
               padding: 'var(--sp-3)', borderRadius: 'var(--ui-card)',
-              background: isBusy ? mixColor(e) : mixColor(1), color: 'var(--stage-bg)',
+              background: mixColor(formColor), color: 'var(--stage-bg)',
             }}>
               <b>Вход</b>
               <span style={{ padding: 'var(--sp-2)', borderRadius: 'var(--ui-tag)', background: 'var(--ui-surface)' }}>Почта</span>
@@ -134,11 +139,14 @@ export function DemoT1Keyframes() {
     };
   }, [bad, bPos, example]);
   const { x: xPct, scale } = keyframe(t);
+  const extraY = bad ? extraMotionAt(t, [[0, 0], [.20, 0], [.35, -27], [.46, 11], [.57, -22], [.70, 7], [.86, 0], [1, 0]]) : 0;
+  const extraScale = bad ? extraMotionAt(t, [[0, 1], [.30, 1], [.40, 1.44], [.53, .88], [.65, 1.22], [.82, 1], [1, 1]]) : 1;
+  const extraRotate = bad ? extraMotionAt(t, [[0, 0], [.23, 0], [.39, 28], [.54, -24], [.69, 13], [.86, 0], [1, 0]]) : 0;
   const trailPoints = useMemo(() => Array.from({ length: 21 }, (_, i) => keyframe(i / 20).x), [keyframe]);
 
   return (
     <DemoCard>
-      <DemoStage caption="A → B → C" tall status={`A: 0 мс · B: ${duration / 2} мс · C: ${duration} мс`} hint="На середине шкалы сравните размер квадрата в точке B.">
+      <DemoStage caption="A → B → C" tall status={`A: 0 мс · B: ${duration / 2} мс · C: ${duration} мс`} hint="Сравните, что происходит с квадратом возле B: плавное уменьшение или лишние подпрыгивания.">
         <div className="stage-track stage-track-keys">
           {/* Траектория */}
           {trail && (
@@ -170,7 +178,7 @@ export function DemoT1Keyframes() {
           ))}
           <div
             className="stage-box"
-            style={{ position: 'absolute', left: `${xPct}%`, top: '37%', transform: 'translate(-50%, -50%) scale(' + scale + ')' }}
+            style={{ position: 'absolute', left: `${xPct}%`, top: '37%', transform: `translate(-50%, calc(-50% + ${extraY}px)) rotate(${extraRotate}deg) scale(${scale * extraScale})` }}
           >
             <Ball size={44} />
           </div>
@@ -233,7 +241,8 @@ export function DemoT1Duration() {
       <DemoStage caption="Одно движение · три длительности" tall hint={`Общая задержка перед стартом: ${delay} мс.`}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 26, width: 'min(560px, 100% - 56px)' }}>
           {variants.map((v) => {
-            const p = instant ? Number(clock.t >= delay) : itemProgress(clock.t, delay + (bad ? v.wait : 0), v.dur, easeOut);
+            const phase = itemProgress(clock.t, delay + (bad ? v.wait : 0), v.dur);
+            const p = instant ? Number(clock.t >= delay) : bad ? extraMotionAt(phase, EXTRA_BACKTRACK) : easeOut(phase);
             return (
               <div key={v.dur} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{ flex: 1, position: 'relative', height: 46 }}>
@@ -289,7 +298,9 @@ export function DemoT1Distance() {
   const t = clock.t;
   const raw = clamp01(t / duration);
   const p = example === 'instant' ? stepAt(raw) : easeOut(raw);
-  const abrupt = easeOut(clamp01((raw - 0.65) / 0.35));
+  // Only right-hand motion changes: it doubles back on the same path and still
+  // arrives at the exact same position and time as the good variant.
+  const backtrack = extraMotionAt(raw, EXTRA_BACKTRACK);
 
   return (
     <DemoCard>
@@ -297,7 +308,7 @@ export function DemoT1Distance() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)' }}>
           {[
             { label: '12 px', dist: 12, progress: p },
-            { label: `${Math.round(distance)} px`, dist: distance, progress: example === 'bad' ? abrupt : p },
+            { label: `${Math.round(distance)} px`, dist: distance, progress: example === 'bad' ? backtrack : p },
           ].map((c, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
               <div style={{ position: 'relative', width: '100%', height: 310 }}>
@@ -363,9 +374,11 @@ export function DemoT1Combine() {
   const isOver = mode === 'bad';
 
   const dist = propsOn.pos ? 16 * (1 - e) : 0;
-  const scale = propsOn.scale ? (isOver ? 0.7 : 0.96) + (isOver ? 0.3 : 0.04) * e : 1;
+  const scale = propsOn.scale ? (isOver
+    ? extraMotionAt(ping, [[0, .72], [.29, .91], [.41, 1.085], [.62, .90], [.83, 1.065], [1, 1]])
+    : .96 + .04 * e) : 1;
   const opacity = propsOn.opacity ? e : 1;
-  const rotate = isOver ? (1 - e) * 14 : 0;
+  const rotate = isOver ? extraMotionAt(ping, [[0, 18], [.26, 22], [.4, 0], [.64, -22], [.82, 0], [1, 0]]) : 0;
 
   return (
     <DemoCard>

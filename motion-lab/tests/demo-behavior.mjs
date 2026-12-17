@@ -124,6 +124,13 @@ async function verify(width,reduce){
         assert.match(await states.last().innerText(),/Фокус/);
         await input.fill('Текст');
         assert.equal(await input.inputValue(),'Текст');
+        await mode('Перебор');
+        const preview = scene.locator('.t3-state-demo');
+        await preview.waitFor();
+        assert.equal(await preview.getAttribute('data-preview'),reduce?'none':'bad');
+        assert.equal(await input.evaluate(el=>document.activeElement===el),false,'preview must not focus the field');
+        await mode('Без анимации');
+        assert.equal(await preview.getAttribute('data-preview'),'none');
       } else if(n===12) {
         await button.click();
         if (!reduce) await mode('Пульс');
@@ -188,8 +195,11 @@ async function verify(width,reduce){
         await mode('Перебор');
         await seek(0);
         assert.match(await text(status),/16 px/);
-        await seek(160);
-        assert.ok(await scene.locator('.stage-box').evaluate(e=>Number(e.style.opacity))<0.05);
+        const shift=()=>scene.locator('.stage-box').evaluate(e=>new DOMMatrixReadOnly(e.style.transform).m42);
+        await seek(138);
+        assert.ok(await shift() < -6,'excess crosses the stop');
+        await seek(205);
+        assert.ok(await shift() > 20,'excess overshoots the reverse direction');
         await seek(320);
         assert.match(await text(status),/0 px.*100%/);
       } else if(n===22) {

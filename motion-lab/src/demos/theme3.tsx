@@ -119,23 +119,33 @@ export const DemoT3HoverPress: FC = () => {
   const [fieldHover, setFieldHover] = useState(false);
   const [fieldFocus, setFieldFocus] = useState(false);
   const [example, setExample] = useState<MotionExample>('good');
-  const excessive = example === 'bad';
+  const [preview, setPreview] = useState<MotionExample | 'idle'>('idle');
+  const previewMode = reduced && preview !== 'idle' ? 'none' : preview;
+  const excessive = example === 'bad' && !reduced;
   const instant = example === 'none' || reduced;
-  const faceLift = hovered && !pressed ? (excessive ? lift * 1.55 : lift) : 0;
-  const faceScale = !pressed ? 1 : excessive ? Math.max(0.82, 1 - (1 - compress) * 1.8) : compress;
+  const faceLift = hovered && !pressed ? (excessive ? Math.min(20, lift * 2.7) : lift) : 0;
+  const faceScale = !pressed ? 1 : excessive ? Math.max(0.72, 1 - (1 - compress) * 3.6) : compress;
+  const twist = excessive ? (pressed ? -6 : hovered ? 4 : 0) : 0;
   const motionDuration = instant ? 0 : excessive ? Math.round(dur * 1.7) : dur;
-  const shadow = pressed
-    ? '0 3px 10px rgba(94, 92, 230, 0.4)'
+  const shadow = excessive && (pressed || hovered)
+    ? '0 0 0 4px rgba(179, 105, 255, .48), 0 0 24px rgba(255, 88, 161, .69)'
+    : pressed
+      ? '0 3px 10px rgba(94, 92, 230, 0.4)'
     : hovered
       ? '0 16px 34px rgba(94, 92, 230, 0.5)'
       : '0 8px 20px rgba(94, 92, 230, 0.28)';
   const buttonState: ButtonState = pressed ? 'pressed' : hovered ? 'hover' : 'default';
   const fieldState: FieldState = fieldFocus ? 'focus' : fieldHover ? 'hover' : 'default';
-  const transition = (properties: string[]) => instant
-    ? 'none' : properties.map(property => `${property} ${motionDuration}ms ${STANDARD_EASE}`).join(', ');
+  const transition = (properties: string[]) => instant ? 'none' : properties.map(property =>
+    `${property} ${motionDuration}ms ${property === 'transform' && excessive ? SPRING_EASE : STANDARD_EASE}`).join(', ');
+  const selectExample = (next: MotionExample) => {
+    setExample(next);
+    setPreview(reduced ? 'none' : next);
+  };
+  const cancelPreview = () => setPreview('idle');
 
   const handleKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === ' ' || e.key === 'Enter') setPressed(true);
+    if (e.key === ' ' || e.key === 'Enter') { cancelPreview(); setPressed(true); }
   };
   const handleKeyUp = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (e.key === ' ' || e.key === 'Enter') setPressed(false);
@@ -143,36 +153,45 @@ export const DemoT3HoverPress: FC = () => {
 
   return (
     <DemoCard>
+      <div className="demo-controls t3-mode-preview-controls">
+        <Segmented ariaLabel="Характер отклика кнопки и поля" options={MOTION_EXAMPLES} value={example} onChange={selectExample} />
+      </div>
       <DemoStage
         caption="Состояния кнопки и поля ввода"
-        hint="Наведите курсор и удержите кнопку. Затем кликните по полю или перейдите к нему клавишей Tab и введите имя."
+        hint="После короткого показа проверьте состояния сами: удержите кнопку, затем кликните по полю или нажмите Tab, чтобы поставить в него курсор."
         label="Слева кнопка: обычная, наведение, нажатие. Справа поле: обычное, наведение, фокус."
         status={
           <ReadoutSlot options={HOVER_READOUT_ENVELOPE}>
-            {`Сдвиг ${-Math.round(faceLift)} px · масштаб ${Math.round(faceScale * 100)}% · ${motionDuration} мс`}
+            {previewMode === 'good' ? 'Показ отклика: одно короткое сжатие'
+              : previewMode === 'bad' ? 'Показ отклика: рывки и яркая подсветка'
+              : previewMode === 'none' ? 'Отклик показан без движения' :
+              `Сдвиг ${-Math.round(faceLift)} px · масштаб ${Math.round(faceScale * 100)}% · ${motionDuration} мс`}
           </ReadoutSlot>
         }
       >
-        <div className="t3-state-demo" data-variant={example} data-animate={!instant}>
+        <div className="t3-state-demo" data-variant={example} data-animate={!instant} data-preview={previewMode}>
           <div className="t3-state-example">
             <h4>Кнопка</h4>
             <button
               type="button"
               className="t3-hit-area"
-              onPointerEnter={event => setHovered(event.pointerType !== 'touch')}
+              onPointerEnter={event => { cancelPreview(); setHovered(event.pointerType !== 'touch'); }}
               onPointerLeave={() => { setHovered(false); setPressed(false); }}
-              onPointerDown={(event) => { if (event.button === 0) setPressed(true); }}
+              onPointerDown={(event) => { if (event.button === 0) { cancelPreview(); setPressed(true); } }}
               onPointerUp={() => setPressed(false)}
               onPointerCancel={() => setPressed(false)}
               onBlur={() => setPressed(false)}
               onKeyDown={handleKeyDown}
               onKeyUp={handleKeyUp}
             >
-              <span className="demo-btn" style={{
-                transform: `translateY(${-faceLift}px) scale(${faceScale})`,
+              <span className="demo-btn" onAnimationEnd={cancelPreview} style={{
+                '--t3-preview-scale': compress,
+                '--t3-preview-time': `${Math.max(240, dur * 2.5)}ms`,
+                '--t3-overload-time': `${Math.round(1000 + dur * 1.1)}ms`,
+                transform: `translateY(${-faceLift}px) scale(${faceScale})${twist ? ` rotate(${twist}deg)` : ''}`,
                 boxShadow: shadow,
                 transition: transition(['transform', 'box-shadow']),
-              }}>
+              } as CSSProperties}>
                 Живая кнопка
               </span>
             </button>
@@ -186,9 +205,9 @@ export const DemoT3HoverPress: FC = () => {
               type="text"
               placeholder="Ваше имя"
               autoComplete="off"
-              onPointerEnter={event => setFieldHover(event.pointerType !== 'touch')}
+              onPointerEnter={event => { cancelPreview(); setFieldHover(event.pointerType !== 'touch'); }}
               onPointerLeave={() => setFieldHover(false)}
-              onFocus={() => setFieldFocus(true)}
+              onFocus={() => { cancelPreview(); setFieldFocus(true); }}
               onBlur={() => setFieldFocus(false)}
               style={{ transition: transition(['background-color', 'border-color', 'box-shadow']) }}
             />
@@ -197,14 +216,13 @@ export const DemoT3HoverPress: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Segmented ariaLabel="Характер отклика кнопки и поля" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
         <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         <Param label="Длительность отклика" disabled={instant} value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => durationText(v, instant, excessive ? 1.7 : 1)} />
       </div>
       <MotionComparison
         good="Короткий подъём и сжатие подтверждают действие, а рамка поля показывает, куда пойдёт ввод."
-        excessive="Кнопка двигается сильнее и дольше, а яркое свечение поля спорит с его содержимым."
+        excessive="Кнопка наклоняется, подпрыгивает несколько раз и ярко светится. Это отвлекает от действия; яркое свечение поля мешает заметить текст."
         instant="Состояния меняются сразу: нажатие и фокус по-прежнему видны."
       />
     </DemoCard>
@@ -229,10 +247,11 @@ export const DemoT3Feedback: FC = () => {
   const [dur, setDur] = useState(280);
   const instant = example === 'none' || reduced;
   const excessive = example === 'bad';
-  const reactionTime = excessive ? Math.round(dur * 1.8) : dur;
+  const reactionTime = excessive ? Math.round(dur * 1.6 + 400) : dur;
   const [count, setCount] = useState(0);
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const [pulsing, setPulsing] = useState(false);
+  const [pulseReplay, setPulseReplay] = useState(0);
   const rippleIdRef = useRef(0);
   const { set: setTimer, clearAll } = useTimers();
 
@@ -257,11 +276,12 @@ export const DemoT3Feedback: FC = () => {
       const y = fromKeyboard ? rect.height / 2 : e.clientY - rect.top;
       const id = ++rippleIdRef.current;
       setRipples((rs) => [...rs.slice(-15), { id, x, y, dur: reactionTime }]);
-      setTimer(() => setRipples((rs) => rs.filter((r) => r.id !== id)), reactionTime + 160);
+      setTimer(() => setRipples((rs) => rs.filter((r) => r.id !== id)), reactionTime + (excessive ? 260 : 100));
     } else {
       clearAll();
       setPulsing(true);
-      setTimer(() => setPulsing(false), reactionTime / 2);
+      if (excessive) setPulseReplay(v => v + 1);
+      setTimer(() => setPulsing(false), excessive ? reactionTime : reactionTime / 2);
     }
   };
 
@@ -280,7 +300,8 @@ export const DemoT3Feedback: FC = () => {
           className="t3-hit-area"
           onClick={handleClick}
         >
-          <span className="demo-btn" style={{
+          <span key={mode === 'pulse' && excessive ? pulseReplay : 0} className="demo-btn" style={{
+            animation: pulsing && excessive && !instant ? `t3-feedback-bounce ${reactionTime}ms ease both` : undefined,
             minWidth: 'min(220px, 100%)',
             transform: pulsing ? (excessive ? 'scale(0.84)' : 'scale(0.94)') : 'scale(1)',
             filter: pulsing ? (excessive ? 'brightness(1.75)' : 'brightness(1.25)') : 'brightness(1)',
@@ -291,6 +312,16 @@ export const DemoT3Feedback: FC = () => {
               <span key={r.id} className={`ripple t3-ripple${excessive ? ' t3-ripple-excessive' : ''}`} aria-hidden="true"
                 style={{ left: r.x, top: r.y, '--ripple-duration': `${r.dur}ms` } as CSSProperties} />
             ))}
+            {excessive && ripples.flatMap(r =>
+              [100, 200].map((delay, index) => (
+                <span key={`${r.id}-${delay}`} className={`ripple t3-ripple t3-ripple-echo t3-ripple-echo-${index}`} aria-hidden="true"
+                  style={{
+                    left: r.x, top: r.y,
+                    '--ripple-duration': `${r.dur}ms`,
+                    animationDelay: `${delay}ms`,
+                  } as CSSProperties} />
+              ))
+            )}
           </span>
         </button>
         <div className="button-readout">
@@ -316,11 +347,11 @@ export const DemoT3Feedback: FC = () => {
             onChange={(next) => { clearFeedback(); setMode(next); }}
           />
         )}
-        <Param label="Длительность отклика" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => durationText(v, instant, excessive ? 1.8 : 1)} />
+        <Param label="Длительность отклика" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => excessive ? durationText(v * 1.6 + 400, instant) : durationText(v, instant)} />
       </div>
       <MotionComparison
         good="Короткая волна в точке клика или лёгкий пульс подтверждают, что кнопка приняла действие."
-        excessive="Длинная яркая волна или сильное сжатие отвлекают от сообщения."
+        excessive="Три цветные волны перекрывают кнопку. В режиме «Пульс» она несколько раз подпрыгивает и наклоняется вместо короткого отклика."
         instant="Счётчик обновляется сразу, но на самой кнопке нет подтверждения."
       />
     </DemoCard>
@@ -388,6 +419,7 @@ export const DemoT3Loading: FC = () => {
             boxShadow: loading
               ? (excessive ? '0 0 25px 7px rgba(171, 90, 233, .6)' : '0 4px 12px rgba(94, 92, 230, .25)')
               : '0 8px 20px rgba(94, 92, 230, .28)',
+            animation: loading && excessive ? `t3-loading-display ${Math.round(600 + dur)}ms ease both` : undefined,
             transition: instant ? 'none' : `background ${dur}ms ${STANDARD_EASE}, box-shadow ${dur}ms ${STANDARD_EASE}`,
           }}
         >
@@ -397,7 +429,7 @@ export const DemoT3Loading: FC = () => {
                 style={{
                   visibility: excessive && waitingForSpinner ? 'hidden' : 'visible',
                   animation: instant ? 'none' : undefined,
-                  animationDuration: excessive ? '320ms' : undefined,
+                  animationDuration: excessive ? '420ms' : undefined,
                 }} />
               Отправляем…
             </>
@@ -433,7 +465,7 @@ export const DemoT3Loading: FC = () => {
       </div>
       <MotionComparison
         good="Ожидание видно сразу: меняется подпись, а блокировка защищает от повторной отправки."
-        excessive="Подсветка отвлекает, а индикатор запаздывает и затем вращается слишком быстро."
+        excessive="Кнопка наклоняется и ярко светится, а индикатор всё это время запаздывает."
         instant="Статичный индикатор и надпись появляются сразу. Блокировка работает так же."
       />
     </DemoCard>
@@ -489,6 +521,7 @@ export const DemoT3SuccessError: FC = () => {
   };
 
   const isResult = op === 'success' || op === 'error';
+  const resultBounceMs = Math.round(dur * 1.6 + 350);
   const bg = op === 'success' ? '#157141' : op === 'error' ? '#b32924' : op === 'loading' ? '#174b85' : '#005dbb';
 
   const channels = [
@@ -514,7 +547,8 @@ export const DemoT3SuccessError: FC = () => {
             style={{
               minWidth: 'min(230px, 100%)', opacity: 1,
               background: bg,
-              transform: isResult && excessive ? 'scale(1.12)' : 'scale(1)',
+              transform: 'scale(1)',
+              animation: isResult && excessive ? `t3-result-bounce ${resultBounceMs}ms ease` : undefined,
               boxShadow: isResult
                 ? op === 'success'
                   ? (excessive ? '0 0 32px 10px rgba(52, 199, 89, .68)' : '0 10px 26px rgba(52, 199, 89, .45)')
@@ -585,7 +619,7 @@ export const DemoT3SuccessError: FC = () => {
       </div>
       <MotionComparison
         good="Спокойная смена фона сопровождает результат, а подпись и знак сообщают, что произошло."
-        excessive="Кнопка вырастает и ярко светится: приходится искать, что именно показывает результат."
+        excessive="Кнопка несколько раз прыгает, наклоняется и ярко светится: читать итог приходится в движении."
         instant="Результат появляется сразу. С текстом и знаком он понятен и без перехода."
       />
     </DemoCard>
@@ -620,6 +654,7 @@ export const DemoT3Micro: FC = () => {
   const pulseDuration = excessive ? Math.round(pulseDur * 2.625) : pulseDur;
   const likes = liked ? 129 : 128;
   const [scale, setScale] = useState(1);
+  const [tilt, setTilt] = useState(0);
   const [scaleTransition, setScaleTransition] = useState(`transform 160ms ${SPRING_EASE}`);
   const [pop, setPop] = useState(false);
   const [plus, setPlus] = useState(false);
@@ -646,6 +681,7 @@ export const DemoT3Micro: FC = () => {
     const t0 = performance.now();
     const pressMs = 70;
     setScaleTransition('none');
+    setTilt(0);
     const step = (now: number) => {
       const elapsed = Math.max(0, now - t0);
       if (elapsed < pressMs) {
@@ -659,10 +695,12 @@ export const DemoT3Micro: FC = () => {
         ? 1 + (0.66 - 0.2 * p) * Math.sin(Math.PI * phase)
         : p < 0.5 ? lerp(0.9, 1.15, easeOut(p * 2)) : lerp(1.15, 1, easeOut(p * 2 - 1));
       setScale(s);
+      if (excessivePulse) setTilt(18 * (1 - p) * Math.sin(Math.PI * 6 * p));
       if (p < 1) {
         pulseRafRef.current = requestAnimationFrame(step);
       } else {
         setScale(1);
+        setTilt(0);
         setScaleTransition(`transform 160ms ${SPRING_EASE}`);
         pulseRafRef.current = null;
       }
@@ -670,9 +708,8 @@ export const DemoT3Micro: FC = () => {
     pulseRafRef.current = requestAnimationFrame(step);
   }, []);
 
-  /** Семь искр: у каждой свой угол, дистанция и задержка старта */
-  const spawnSparks = useCallback(() => {
-    const n = 7;
+  /** У каждой искры свой угол, дистанция и задержка старта. */
+  const spawnSparks = useCallback((n = 7) => {
     const arr: Spark[] = [];
     for (let i = 0; i < n; i++) {
       const angle = (Math.PI * 2 * i) / n - Math.PI / 2 + (Math.random() * 0.5 - 0.25);
@@ -698,7 +735,7 @@ export const DemoT3Micro: FC = () => {
     setTimer(() => {
       setSparks([]);
       setBurst(false);
-    }, 680);
+    }, 580 + n * 14);
   }, [setTimer]);
 
   const clearLikeEffects = useCallback(() => {
@@ -712,6 +749,7 @@ export const DemoT3Micro: FC = () => {
       sparkRafRef.current = null;
     }
     setScale(1);
+    setTilt(0);
     setSparks([]);
     setPlus(false);
     setPop(false);
@@ -739,7 +777,7 @@ export const DemoT3Micro: FC = () => {
       setPlus(false);
       setPop(false);
       runPulse(pulseDuration, true);
-      if (sparksOn) spawnSparks();
+      if (sparksOn) spawnSparks(15);
       return;
     }
     if (!liked) {
@@ -761,6 +799,7 @@ export const DemoT3Micro: FC = () => {
       setPop(false);
       setScaleTransition(`transform 150ms ${STANDARD_EASE}`);
       setScale(1);
+      setTilt(0);
     }
   };
 
@@ -793,7 +832,7 @@ export const DemoT3Micro: FC = () => {
               <span
                 style={{
                   display: 'block',
-                  transform: `scale(${scale.toFixed(3)})`,
+                  transform: `scale(${scale.toFixed(3)})${tilt ? ` rotate(${tilt.toFixed(2)}deg)` : ''}`,
                   transition: instant ? 'none' : scaleTransition,
                   willChange: 'transform',
                 }}
@@ -898,7 +937,7 @@ export const DemoT3Micro: FC = () => {
       </div>
       <MotionComparison
         good="Один пульс отмечает новый лайк, после него заливка и счётчик остаются на месте."
-        excessive="Повторные пульсы перетягивают внимание даже при снятии лайка."
+        excessive="Сердце раскачивается и трижды пульсирует, а при включённых искрах их становится пятнадцать. Такой салют повторяется даже при снятии лайка."
         instant="Сердце и число обновляются сразу, без пульса и искр."
       />
     </DemoCard>

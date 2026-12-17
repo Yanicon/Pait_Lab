@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, itemProgress, easeOut } from './motion';
+import { extraMotionAt } from './overload1and5';
 
 /* ---------- 5.1 Появление карточки (t5-appear) ---------- */
 
@@ -24,10 +25,13 @@ export function DemoT5CardAppear() {
   const isSnap = mode === 'snap';
   const instant = mode === 'instant';
   const p = instant ? Number(clock.t >= 240) : clamp01(clock.t / duration);
-  const e = isSnap ? p ** 8 : easeOut(p);
+  const e = easeOut(p);
 
   const opacity = mode === 'translate' ? 1 : e;
-  const ty = mode === 'opacity' || instant ? 0 : (1 - e) * distance;
+  const ty = mode === 'opacity' || instant ? 0 : isSnap
+    ? extraMotionAt(p, [[0, distance], [.20, .8 * distance + 19], [.43, -10], [.64, 28], [.82, -6], [1, 0]])
+    : (1 - e) * distance;
+  const scale = isSnap ? extraMotionAt(p, [[0, .94], [.43, 1.06], [.64, .88], [.84, 1.05], [1, 1]]) : 1;
 
   return (
     <DemoCard>
@@ -38,7 +42,7 @@ export function DemoT5CardAppear() {
       >
         <div style={{ position: 'relative', width: '100%', minHeight: 260, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
-          <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px)` }}>
+          <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
               <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--stage-text)' }}>Сводка за неделю</span>
               <span style={{ width: '72%', height: 7, borderRadius: 0, background: 'rgba(255,59,0,0.55)' }} />
@@ -117,8 +121,12 @@ export function DemoT5Stagger() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
-            const p = instant ? Number(clock.t >= 200) : itemProgress(clock.t, delay, itemDur, easeOut);
+            const phase = instant ? Number(clock.t >= 200) : itemProgress(clock.t, delay, itemDur);
+            const p = easeOut(phase);
             const active = !instant && clock.t >= delay && clock.t < delay + itemDur;
+            const x = waitInLine ? extraMotionAt(phase, [[0, 0], [.28, 24], [.52, -13], [.76, 15], [1, 0]]) : 0;
+            const sx = waitInLine ? extraMotionAt(phase, [[0, 1], [.28, .82], [.52, .95], [.76, .9], [1, 1]]) : 1;
+            const y = waitInLine ? extraMotionAt(phase, [[0, 14], [.28, -6], [.52, 4], [.76, -4], [1, 0]]) : (1 - p) * 14;
             return (
               <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span className="stage-readout" style={{ width: 70, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
@@ -133,7 +141,7 @@ export function DemoT5Stagger() {
                     alignItems: 'center',
                     gap: 10,
                     opacity: p,
-                    transform: instant ? 'none' : `translateY(${(1 - p) * 14}px)`,
+                    transform: instant ? 'none' : waitInLine ? `translate(${x}px, ${y}px) scaleX(${sx})` : `translateY(${y}px)`,
                     borderColor: waveOn && active ? 'rgba(41,151,255,0.8)' : undefined,
                     boxShadow: waveOn && active ? '0 0 18px rgba(41,151,255,0.35)' : undefined,
                   }}
@@ -185,6 +193,7 @@ export function DemoT5Hierarchy() {
   const [step, setStep] = useState(80);
   const [itemDur, setItemDur] = useState(260);
   const instant = mode === 'instant';
+  const excess = mode === 'main-first';
   const together = mode === 'all-at-once';
   const base = together || instant ? 0 : step;
   const delays =
@@ -196,7 +205,15 @@ export function DemoT5Hierarchy() {
 
   const anim = (delay: number, expressive: boolean) => {
     if (instant) return { opacity: Number(clock.t >= 200), transform: 'none' };
-    const p = itemProgress(clock.t, delay, itemDur, easeOut);
+    const phase = itemProgress(clock.t, delay, itemDur);
+    const p = easeOut(phase);
+    if (excess && expressive) {
+      const by = extraMotionAt(phase, [[0, 10], [.24, -23], [.49, 8], [.71, -15], [1, 0]]);
+      const bx = extraMotionAt(phase, [[0, 0], [.24, 6], [.49, 0], [.71, 3], [1, 0]]);
+      const bs = extraMotionAt(phase, [[0, .94], [.24, 1.38], [.49, .85], [.71, 1.29], [1, 1]]);
+      const tilt = extraMotionAt(phase, [[0, 0], [.24, -9], [.49, 6], [.71, -5], [1, 0]]);
+      return { opacity: p, transform: `translate(${bx}px, ${by}px) scale(${bs}) rotate(${tilt}deg)` };
+    }
     const scale = expressive ? 0.94 + 0.06 * p : 1;
     return {
       opacity: p,
@@ -304,13 +321,36 @@ export function DemoT5Accordion() {
   const [ease, setEase] = useState<AccEase>('ease-out');
   const [motion, setMotion] = useState<'animated' | 'lagged' | 'instant'>('animated');
   const id = useId();
+  const arrows = useRef(new Map<number, SVGSVGElement>());
   const reduced = usePrefersReducedMotion();
   const noAnim = motion === 'instant' || reduced;
   // Same open/closed geometry and focus in every mode; only timing changes.
   const rowsTransition = noAnim ? 'none' : motion === 'lagged' ? 'grid-template-rows 60ms linear' : `grid-template-rows ${dur}ms ${ACC_EASINGS[ease]}`;
-  const arrowTransition = noAnim ? 'none' : motion === 'lagged' ? 'transform 180ms ease-out 280ms' : `transform ${dur}ms ${ACC_EASINGS[ease]}`;
+  const arrowTransition = noAnim || motion === 'lagged' ? 'none' : `transform ${dur}ms ${ACC_EASINGS[ease]}`;
 
-  const toggle = (i: number) => setOpen((cur) => (cur === i ? null : i));
+  useLayoutEffect(() => {
+    arrows.current.forEach(arrow => arrow.getAnimations().forEach(animation => animation.cancel()));
+  }, [motion, reduced]);
+
+  const toggle = (i: number) => {
+    const next = open === i ? null : i;
+    if (motion === 'lagged' && !reduced) {
+      for (const index of [open, next]) {
+        if (index === null) continue;
+        const arrow = arrows.current.get(index);
+        if (!arrow || typeof arrow.animate !== 'function') continue;
+        const opening = next === index;
+        arrow.getAnimations().forEach(animation => animation.cancel());
+        // Full unnecessary revolution before the useful half-turn. The final
+        // angle remains congruent to the selected open/closed state.
+        arrow.animate([
+          { transform: opening ? 'rotate(0deg)' : 'rotate(180deg)' },
+          { transform: opening ? 'rotate(540deg)' : 'rotate(-360deg)' },
+        ], { delay: 280, duration: 560, easing: 'ease-in-out', fill: 'backwards' });
+      }
+    }
+    setOpen(next);
+  };
 
   return (
     <DemoCard>
@@ -348,6 +388,10 @@ export function DemoT5Accordion() {
                 >
                   {item.q}
                   <svg
+                    ref={(node) => {
+                      if (node) arrows.current.set(i, node);
+                      else arrows.current.delete(i);
+                    }}
                     width="14"
                     height="14"
                     viewBox="0 0 16 16"
@@ -356,7 +400,7 @@ export function DemoT5Accordion() {
                     strokeWidth="2"
                     strokeLinecap="round"
                     aria-hidden="true"
-                    style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: arrowTransition }}
+                    style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transformOrigin: 'center', transition: arrowTransition }}
                   >
                     <path d="M3.5 6l4.5 4.5L12.5 6" />
                   </svg>
@@ -469,10 +513,10 @@ export function DemoT5Reorder() {
       const dy = f.top - last.top;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
       const position = (progress: number) => `translate(${dx * (1 - progress)}px, ${dy * (1 - progress)}px)`;
-      // Deliberate stop-and-go timing. The start, finish and tile identity never change.
+      // Reversing along the same route and twisting do not alter the final layout.
       const keyframes = speed === 'stutter'
-        ? [[0, 0], [.12, .48], [.48, .48], [.58, .86], [.88, .86], [1, 1]]
-            .map(([offset, progress]) => ({ offset, transform: position(progress) }))
+        ? [[0, 0, 0, 1], [.25, .72, 13, .83], [.46, .33, -11, .86], [.66, .96, 8, .95], [.83, .80, -6, .9], [1, 1, 0, 1]]
+            .map(([offset, progress, turn, scale]) => ({ offset, transform: `${position(progress)} rotate(${turn}deg) scale(${scale})` }))
         : [{ transform: position(0) }, { transform: position(1) }];
       el.animate(keyframes, { duration: dur, easing: speed === 'stutter' ? 'linear' : 'cubic-bezier(0, 0, 0.58, 1)' });
     });

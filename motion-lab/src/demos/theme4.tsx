@@ -7,7 +7,7 @@
    ============================================================ */
 
 import './lesson-stability.css';
-import { useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeInOut, easeOut, itemProgress, type EasingFn } from './motion';
@@ -20,6 +20,26 @@ const MOTION_EXAMPLES: { value: MotionExample; label: string }[] = [
   { value: 'bad', label: 'Перебор' },
   { value: 'none', label: 'Без анимации' },
 ];
+
+function useIconAccent(enabled: boolean) {
+  const ref = useRef<SVGElement | null>(null);
+  const animation = useRef<Animation | null>(null);
+  const stop = useCallback(() => {
+    animation.current?.cancel();
+    animation.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (!enabled) stop();
+    return stop;
+  }, [enabled, stop]);
+  function play(frames: Keyframe[], duration: number) {
+    stop();
+    if (enabled && ref.current?.animate) {
+      animation.current = ref.current.animate(frames, { duration, easing: 'ease-in-out' });
+    }
+  }
+  return { ref, play };
+}
 
 type MorphEasing = 'ease' | 'ease-out' | 'spring';
 
@@ -43,24 +63,34 @@ export const DemoT4Morph: FC = () => {
   const [easing, setEasing] = useState<MorphEasing>('ease-out');
   const reduced = usePrefersReducedMotion();
   const instant = reduced || example === 'none';
-  // Same start and end geometry. The counterexample gives the eye too little time.
-  const motionMs = instant ? 0 : example === 'bad' ? Math.round(duration * .28) : duration;
+  const overloaded = !instant && example === 'bad';
+  const accent = useIconAccent(overloaded);
+  const motionMs = instant ? 0 : duration;
   const transition = instant ? 'none'
     : `transform ${motionMs}ms ${MORPH_EASINGS[easing]}, opacity ${motionMs}ms ${MORPH_EASINGS[easing]}`;
-  const reset = () => setOpen(false);
+  const toggle = () => {
+    setOpen(value => !value);
+    accent.play([
+      { transform: 'scale(1) rotate(0deg)' },
+      { transform: 'scale(1.7) rotate(-32deg)', offset: .24 },
+      { transform: 'scale(.82) rotate(23deg)', offset: .50 },
+      { transform: 'scale(1.42) rotate(-16deg)', offset: .75 },
+      { transform: 'scale(1) rotate(0deg)' },
+    ], Math.max(640, motionMs * 2.65));
+  };
 
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Из меню в крестик"
-        hint="Нажимайте на меню и крестик. Положение кнопки во всех режимах одинаковое; различается только смена формы."
+        hint="Нажмите на меню и крестик. В «Переборе» знак вдобавок раздувается и качается, хотя действие уже сменилось."
         label="Демонстрация морфинга иконки меню в крестик"
-        status={`${open ? 'Крестик' : 'Меню'} · ${instant ? '0 мс' : `${motionMs} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
+        status={`${open ? 'Крестик' : 'Меню'} · ${instant ? '0 мс' : overloaded ? 'Морфинг + лишние качания' : `${motionMs} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
             type="button"
-            onClick={() => setOpen((o) => !o)}
+            onClick={toggle}
             aria-expanded={open}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             style={{
@@ -76,7 +106,7 @@ export const DemoT4Morph: FC = () => {
               cursor: 'pointer',
             }}
           >
-            <svg width={32} height={32} viewBox="0 0 24 24" aria-hidden="true">
+            <svg ref={node => { accent.ref.current = node; }} width={32} height={32} viewBox="0 0 24 24" aria-hidden="true">
               {/* Линии как rect толщиной 2.5 со скруглёнными концами (аналог stroke-linecap: round) */}
               {MORPH_LINES.map((line, i) => (
                 <rect
@@ -101,7 +131,7 @@ export const DemoT4Morph: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Segmented ariaLabel="Характер смены иконки" options={MOTION_EXAMPLES} value={example} onChange={(next) => { reset(); setExample(next); }} />
+        <Segmented ariaLabel="Характер смены иконки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
         <Param
           label="Длительность"
           disabled={instant}
@@ -140,6 +170,8 @@ export const DemoT4Stroke: FC = () => {
   const checkRef = useRef<SVGPathElement | null>(null);
   const clock = useClock(duration, { autoplay: true, poster: 1 });
   const instant = example === 'none';
+  const reduced = usePrefersReducedMotion();
+  const overloaded = !reduced && example === 'bad';
   const resumeOnAnimation = useRef(false);
   const changeStroke = (next: MotionExample) => {
     if (next === 'none') { resumeOnAnimation.current = clock.playing; clock.pause(); }
@@ -161,10 +193,11 @@ export const DemoT4Stroke: FC = () => {
   const segStart = duration * 0.62;
   const pCircle = instant ? 1 : easeInOut(clamp01(clock.t / Math.max(1, segStart)));
   const checkProgress = clamp01((clock.t - segStart) / Math.max(1, duration - segStart));
-  // Same final mark, but in the bad animation almost all of the second phase is dead time.
-  const pCheck = instant ? 1 : example === 'bad'
-    ? clamp01(checkProgress * 20 - 19)
-    : easeInOut(checkProgress);
+  const pCheck = instant ? 1 : easeInOut(checkProgress);
+  // Oversized swells compete with the trace; both paths still finish in the normal pose.
+  const accentPhase = Math.sin(Math.PI * clock.progress);
+  const accentScale = 1 + .42 * accentPhase * Math.pow(Math.sin(Math.PI * 3 * clock.progress), 2);
+  const accentTilt = 28 * accentPhase * Math.sin(Math.PI * 4 * clock.progress);
   const lenC = lengths?.circle ?? 0;
   const lenK = lengths?.check ?? 0;
   const offset = (len: number, p: number, dir: StrokeDir): number => (dir === 'start' ? (1 - p) * len : -(1 - p) * len);
@@ -190,7 +223,10 @@ export const DemoT4Stroke: FC = () => {
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
-          style={{ color: focused ? '#ff3b00' : 'rgba(255, 255, 255, 0.55)', flexShrink: 0 }}
+          style={{
+            color: focused ? '#ff3b00' : 'rgba(255, 255, 255, 0.55)', flexShrink: 0,
+            transform: overloaded ? `scale(${accentScale}) rotate(${accentTilt}deg)` : 'none',
+          }}
         >
           <circle
             ref={withRefs ? circleRef : null}
@@ -234,7 +270,7 @@ export const DemoT4Stroke: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Сначала круг, затем галочка"
-        hint="В анимированных режимах поставьте демо на паузу и передвиньте бегунок к 62%: круг уже замкнулся, галочка начинает появляться. Штрихи идут в двух направлениях."
+        hint="Поставьте демо на паузу и передвиньте бегунок к 62%: круг замкнулся, галочка начинается. В «Переборе» лишние качания отвлекают от штриха."
         label="Появление значка подтверждения по частям"
       >
         <div
@@ -305,11 +341,11 @@ export const DemoT4Heart: FC = () => {
 
   // Два равных участка (по 310 мс при исходных настройках).
   const shape = (p: number): number => {
-    // The oversized mark lingers and then snaps back, without changing its center or final state.
-    if (example === 'bad') return p >= 1 ? 0 : easeOut(clamp01(p * 8));
+    // Multiple large pulses for a single action; the control and final state never move.
+    if (example === 'bad') return Math.pow(Math.sin(Math.PI * 3 * p), 2) * (1 - .18 * p);
     return p < 0.5 ? easeOut(p * 2) : 1 - easeInOut(clamp01(p * 2 - 1));
   };
-  const scale = liked && !instant ? 1 + ((example === 'bad' ? 1.65 : pulse) - 1) * shape(burst.progress) : 1;
+  const scale = liked && !instant ? 1 + ((example === 'bad' ? 1.9 : pulse) - 1) * shape(burst.progress) : 1;
 
   const handleLike = () => {
     const next = !liked;
@@ -344,11 +380,13 @@ export const DemoT4Heart: FC = () => {
           <div style={{ position: 'relative', width: 200, height: 124, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {sparksOn && !instant &&
               liked &&
-              Array.from({ length: SPARK_COUNT }, (_, i) => {
-                const p = itemProgress(burst.t, i * 26, Math.min(burstMs - i * 26, burstMs * 0.6), easeOut);
+              Array.from({ length: SPARK_COUNT * (example === 'bad' ? 3 : 1) }, (_, i) => {
+                const ring = Math.floor(i / SPARK_COUNT);
+                const start = example === 'bad' ? (ring * .28 + (i % SPARK_COUNT) * .014) * burstMs : i * 26;
+                const p = itemProgress(burst.t, start, Math.min(burstMs - start, burstMs * (example === 'bad' ? .4 : .6)), easeOut);
                 if (p <= 0.02 || p >= 1) return null;
-                const angle = ((i * 45 + 10) * Math.PI) / 180;
-                const dist = 13 + p * 27;
+                const angle = ((i * 45 + 10 + ring * 14) * Math.PI) / 180;
+                const dist = 13 + p * (example === 'bad' ? 42 : 27);
                 const size = 6 - 3 * p;
                 return (
                   <span
@@ -413,7 +451,7 @@ export const DemoT4Heart: FC = () => {
           </div>
           <div className="stage-readout icon-readout">
             <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
-            <span>{instant ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.65 : pulse).toFixed(2)}`}</span><span>{instant ? 0 : burstMs} мс</span>
+            <span>{instant ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.9 : pulse).toFixed(2)}`}</span><span>{instant ? 0 : burstMs} мс</span>
           </div>
         </div>
       </DemoStage>
@@ -472,6 +510,17 @@ export const DemoT4OutlineFilled: FC = () => {
   const instant = reduced || mode === 'jump';
   const d = instant ? 0 : Math.round(duration);
   const driftMs = Math.round(d * 2.4);
+  const accent = useIconAccent(!instant && mode === 'drift');
+  const toggle = () => {
+    setActive(value => !value);
+    accent.play([
+      { transform: 'scale(1) rotate(0deg)' },
+      { transform: 'scale(1.44) rotate(-26deg)', offset: .23 },
+      { transform: 'scale(.83) rotate(22deg)', offset: .48 },
+      { transform: 'scale(1.28) rotate(-15deg)', offset: .74 },
+      { transform: 'scale(1) rotate(0deg)' },
+    ], Math.max(580, driftMs));
+  };
   const fillTransition = instant ? 'none' : `fill-opacity ${d}ms cubic-bezier(0, 0, 0.58, 1)`;
   const boxTransition =
     instant
@@ -486,7 +535,7 @@ export const DemoT4OutlineFilled: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Контур → заполненная"
-        hint={reduced ? 'В системе включено уменьшение движения. Масштаб и заливка меняются мгновенно.' : 'Переключите состояние и сравните, когда масштаб и заливка достигают цели.'}
+        hint={reduced ? 'В системе включено уменьшение движения. Масштаб и заливка меняются мгновенно.' : 'Нажимайте звезду. Сравните синхронное заполнение и рост с лишними качаниями уже заполненного значка.'}
         label="Демонстрация смены состояния иконки без резкого скачка"
       >
         <div
@@ -502,7 +551,7 @@ export const DemoT4OutlineFilled: FC = () => {
         >
           <button
             type="button"
-            onClick={() => setActive((v) => !v)}
+            onClick={toggle}
             aria-pressed={active}
             aria-label={active ? 'Убрать из избранного' : 'Добавить в избранное'}
             style={{
@@ -524,6 +573,7 @@ export const DemoT4OutlineFilled: FC = () => {
               aria-hidden="true"
               style={{ color: '#ffc94d', transform: `scale(${scale.toFixed(2)})`, transition: boxTransition }}
             >
+              <g ref={node => { accent.ref.current = node; }} style={{ transformOrigin: 'center' }}>
               <path
                 d={STAR_D}
                 fill="currentColor"
@@ -534,6 +584,7 @@ export const DemoT4OutlineFilled: FC = () => {
                 strokeLinejoin="round"
                 style={{ transition: fillTransition }}
               />
+              </g>
             </svg>
           </button>
           <div className="stage-readout icon-readout">
@@ -573,7 +624,7 @@ export const DemoT4OutlineFilled: FC = () => {
 interface ChaosConfig {
   dur: number;
   ease: EasingFn;
-  kind: 'spin' | 'pulse' | 'blink';
+  kind: 'spin' | 'pulse' | 'stretch';
 }
 
 const SYSTEM_ICONS = [
@@ -585,7 +636,7 @@ const SYSTEM_ICONS = [
 const KIND_LABELS: Record<ChaosConfig['kind'], string> = {
   spin: 'вращение',
   pulse: 'пульс',
-  blink: 'яркость',
+  stretch: 'растяжение',
 };
 
 type SystemMode = 'unified' | 'chaos' | 'none';
@@ -597,9 +648,9 @@ export const DemoT4System: FC = () => {
   const reduced = usePrefersReducedMotion();
   const clock = useClock(900, { autoplay: false, loop: false });
   const chaos: readonly ChaosConfig[] = [
-    { dur: 700, kind: 'spin', ease: easeInOut },
-    { dur: 450, kind: 'pulse', ease: easeInOut },
-    { dur: 250, kind: 'blink', ease: easeOut },
+    { dur: 850, kind: 'spin', ease: easeInOut },
+    { dur: 800, kind: 'pulse', ease: easeOut },
+    { dur: 740, kind: 'stretch', ease: easeInOut },
   ];
 
   const launch = (i: number) => {
@@ -620,22 +671,21 @@ export const DemoT4System: FC = () => {
       return { opacity: 0.4 + 0.6 * p, transform: `scale(${(0.88 + 0.12 * p).toFixed(3)})` };
     }
     const c = chaos[i];
-    const p = c.ease(clamp01(clock.t / c.dur));
-    const pp = clamp01(p);
+    const time = clamp01(clock.t / c.dur);
+    const p = c.ease(time);
+    const swell = Math.sin(Math.PI * time);
     if (c.kind === 'spin') {
       return {
-        opacity: 0.4 + 0.6 * pp,
-        transform: `rotate(${((1 - p) * -135).toFixed(2)}deg) scale(${(0.88 + 0.12 * pp).toFixed(3)})`,
+        transform: `rotate(${(p * 360).toFixed(2)}deg) scale(${(1 + .4 * swell).toFixed(3)})`,
       };
     }
     if (c.kind === 'pulse') {
       return {
-        opacity: 0.4 + 0.6 * pp,
-        transform: `scale(${(1 + 0.65 * Math.sin(Math.PI * pp)).toFixed(3)})`,
+        transform: `scale(${(1 + .64 * Math.pow(Math.sin(Math.PI * 3 * time), 2)).toFixed(3)})`,
       };
     }
-    // One luminance swell rather than repeated, potentially rapid flashes.
-    return { opacity: 0.4 + pp * 0.6 - Math.sin(Math.PI * pp) * 0.42, transform: 'scale(1)' };
+    const stretch = .58 * swell * Math.sin(Math.PI * 4 * time);
+    return { transform: `scale(${(1 + stretch).toFixed(3)}, ${(1 - stretch * .62).toFixed(3)}) rotate(${(stretch * 32).toFixed(1)}deg)` };
   };
 
   return (
