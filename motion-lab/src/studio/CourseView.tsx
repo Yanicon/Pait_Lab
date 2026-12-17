@@ -18,6 +18,7 @@ import { Button } from '../components/ui/Kit';
 import { CourseArt, CourseFacts, TopicArtwork } from './CourseArt';
 interface CourseViewProps {
   onOpenLesson: (id: string) => void;
+  onCoverReady: () => void;
 }
 
 
@@ -50,7 +51,7 @@ function LessonRow({ lesson, onOpen }: { lesson: Lesson; onOpen: (id: string) =>
   );
 }
 
-export function CourseView({ onOpenLesson }: CourseViewProps) {
+export function CourseView({ onOpenLesson, onCoverReady }: CourseViewProps) {
   const { progress } = useProgress();
   const doneTotal = ALL_LESSONS.filter((l) => progress.completedLessons[l.id]).length;
   const courseComplete = doneTotal === ALL_LESSONS.length;
@@ -84,7 +85,7 @@ export function CourseView({ onOpenLesson }: CourseViewProps) {
             )}
           </div>
         </div>
-        <CourseArt />
+        <CourseArt onReady={onCoverReady} />
       </Card>
 
       <section className="program" id="program" tabIndex={-1} aria-labelledby="program-title">

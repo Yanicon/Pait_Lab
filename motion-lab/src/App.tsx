@@ -5,56 +5,28 @@
    - Gate  — вход по никнейму (когда сессии нет);
    - Studio — единственная страница с уроками (сессия в кеше).
 
-   Переключение анимируется через AnimatePresence; при reduced
-   motion остаётся только затухание.
+   Готовим Studio сразу после входа, не откладывая импорт ради анимации.
    ============================================================ */
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { ProgressProvider } from './progress/ProgressContext';
 import { ToastProvider } from './components/ui/Toast';
 import { Gate } from './studio/Gate';
 import { bindMapSoundtrack } from './christmas/mapMusic';
 import { lazy, Suspense } from 'react';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { loadingScene, PageLoading, RouteLoadingBoundary } from './components/ui/PageLoading';
+import { parseGamesRoute, useAppHash } from './games/winterRoutes';
 
 const Studio = lazy(() => import('./studio/Studio').then(({ Studio }) => ({ default: Studio })));
 
 function Root() {
   const { user } = useAuth();
-  const reduceMotion = useReducedMotion();
-
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      {user ? (
-        <motion.div
-          key="studio"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}
-          style={{ minHeight: 'inherit', display: 'flex', flexDirection: 'column', flex: 1 }}
-        >
-          <Suspense fallback={<div className="studio-loading" role="status">
-            <ProgressBar isIndeterminate label="Открываем PAIT Lab" />
-          </div>}>
-            <Studio />
-          </Suspense>
-        </motion.div>
-      ) : (
-        <motion.div
-          key="gate"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99 }}
-          transition={{ duration: 0.3 }}
-          style={{ minHeight: 'inherit', display: 'flex', flexDirection: 'column', flex: 1 }}
-        >
-          <Gate />
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  const hash = useAppHash();
+  return user ? <RouteLoadingBoundary>
+    <Suspense fallback={<PageLoading scene={loadingScene(parseGamesRoute(hash))}/>}>
+      <Studio/>
+    </Suspense>
+  </RouteLoadingBoundary> : <Gate/>;
 }
 
 export default function App() {

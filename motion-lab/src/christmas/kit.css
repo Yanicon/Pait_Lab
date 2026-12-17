@@ -2,20 +2,25 @@
 .x-christmas {
   --x-snow:#F5F1E8;--x-ice:#CBDDE6;--x-pine:#476B58;--x-cranberry:#AC5555;--x-gold:#D5B46C;--x-night:#263B47;
   --x-hover:200ms;--x-camera:500ms;--x-reward:450ms;--x-toast:350ms;--x-result:400ms;--x-impact:150ms;
-  max-width:var(--container);margin-inline:auto;min-width:0;color:var(--text);font-family:var(--font);
+  max-width:var(--container);margin-inline:auto;min-width:0;color:var(--ui-ink);font:400 var(--fs-body)/1.4 var(--font);
 }
 .x-christmas :where(h1,h2,h3){overflow-wrap:anywhere}
 .x-christmas :where(button,select){touch-action:manipulation}
-.x-kicker{font:650 var(--fs-micro)/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-strong);margin:0 0 var(--sp-2)}
+.x-kicker{font:400 var(--fs-small)/1.25 var(--font);color:var(--ui-muted);margin:0 0 var(--sp-2)}
 .x-button {
   min-height: var(--ui-control-min); min-width: var(--ui-control-min);
   border-radius: var(--ui-control); text-decoration: none; max-width: 100%;
+  font: 400 var(--fs-body)/1.26 var(--font);
 }
+.x-christmas .x-button.astryx-button,
+.x-christmas .x-button[aria-pressed],
+.x-christmas .astryx-radio-item,
+.x-christmas .astryx-checkbox-label { font: 400 var(--fs-body)/1.26 var(--font); }
 .x-button:not(.astryx-button) {
   display: inline-flex; align-items: center; justify-content: center;
   gap: var(--sp-2); padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--ui-edge); background: var(--ui-surface); color: var(--ui-ink);
-  font: 635 .85rem/1.26 var(--font); text-align: center;
+  font: 400 var(--fs-body)/1.26 var(--font); text-align: center;
 }
 .x-button:not(.astryx-button):not(:disabled):hover { background: var(--ui-well); }
 .x-button:not(.astryx-button):disabled, .x-button:not(.astryx-button)[aria-disabled=true] {
@@ -31,21 +36,21 @@
   margin: 0; min-width: 0; padding: var(--ui-panel-pad); border: 1px solid var(--ui-line);
   border-radius: var(--ui-card); background: var(--ui-surface); color: var(--ui-ink);
 }
-.x-panel h2 { margin-block: 0 var(--sp-3); font-family: var(--font); }
+.x-panel h2 { margin-block: 0 var(--sp-3); font: 650 var(--fs-h2)/1.2 var(--font); }
 .x-panel>[role=alert],.x-feedback[data-tone=error]{padding:10px 12px;border-left:3px solid var(--error);background:var(--error-soft)}
 .x-feedback[data-tone=success]{padding:10px 12px;border-left:3px solid var(--x-pine);background:var(--success-soft)}
 .x-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
-.x-meter{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:baseline;font-size:.81rem;min-width:0}
-.x-meter b,.x-stat strong{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.x-meter{display:grid;grid-template-columns:1fr auto;gap:var(--sp-1) var(--sp-2);align-items:baseline;font-size:var(--fs-small);min-width:0}
+.x-meter b,.x-stat strong{font-family:var(--font);font-variant-numeric:tabular-nums}
 .x-meter progress{grid-column:1/-1;width:100%;height:8px;accent-color:var(--text);display:block}
 .x-meter[data-tone=warn] progress{accent-color:var(--accent-strong)}
 .x-meter[data-tone=success] progress{accent-color:var(--x-pine)}
 .x-stat{min-width:0;display:grid;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3);background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:var(--ui-tag)}
-.x-stat small{color:var(--text-tertiary);font-size:.72rem}.x-stat strong{font-size:.94rem}
+.x-stat small{color:var(--ui-muted);font-size:var(--fs-small)}.x-stat strong{font-size:var(--fs-body)}
 .x-stars>span{display:inline-flex;gap:1px;vertical-align:middle}.x-stars svg{width:17px;height:17px;stroke:var(--text);stroke-width:1.55;fill:none}.x-stars svg[data-earned=true]{fill:var(--x-gold,#D5B46C)}
 .x-dialog{color:var(--text);background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:var(--ui-card);box-shadow:var(--ui-overlay-shadow);padding:var(--ui-panel-pad);width:min(580px,calc(100% - 28px));max-height:calc(100dvh - 40px);margin:auto;overflow:auto}
 .x-dialog::backdrop{background:rgba(10,10,10,.63)}.x-dialog header{display:flex;align-items:start;gap:12px;justify-content:space-between;margin-bottom:16px}
-.x-dialog h2{margin:0;font:650 var(--fs-h3)/1.2 var(--font-display)}
+.x-dialog h2{margin:0;font:650 var(--fs-h2)/1.2 var(--font)}
 .x-result{animation:x-enter var(--x-result) var(--ease-standard) both}
 .x-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @keyframes x-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

@@ -20,11 +20,13 @@ import { ALL_LESSONS, getLesson } from '../data/course';
 import { useProgress } from '../progress/ProgressContext';
 import { Button, Field, Modal } from '../components/ui/Kit';
 import { useToast } from '../components/ui/Toast';
+import { loadingScene, PageLoading, RouteLoadingBoundary } from '../components/ui/PageLoading';
 import { BrandLockup } from './Brand';
 import { isMapEntryClick, mapMusicForProfile } from '../christmas/mapMusicIntro';
 import { startMapSoundtrack } from '../christmas/mapMusic';
 import { COURSE_URL, GAMES_URL, useAppHash, useGamesRoute } from '../games/winterRoutes';
 import { CourseView } from './CourseView';
+import { useCourseCoverReady } from './CourseArt';
 import { LessonView } from './LessonView';
 import { OutlineMenu } from './OutlineMenu';
 import { ResourcesView } from './ResourcesView';
@@ -44,6 +46,7 @@ export function Studio() {
   const { progress } = useProgress();
   const { toast,clear } = useToast();
   const reduceMotion = useReducedMotion();
+  const [coverReady, markCoverReady] = useCourseCoverReady();
 
   const hash = useAppHash();
   const openLessonId = /^#\/lesson\/([a-z0-9-]+)\/?$/.exec(hash)?.[1];
@@ -78,6 +81,7 @@ export function Studio() {
 
   const lesson = openLessonId ? getLesson(openLessonId) : undefined;
   const currentPage = inGames ? 'games' : inResources ? 'resources' : lesson ? 'lesson' : 'course';
+  const homeLoading = currentPage === 'course' && !coverReady;
   useLayoutEffect(() => {
     // All hash routes share one document. Browser history can otherwise restore
     // old scroll coordinates after the new route already focused its heading.
@@ -179,14 +183,17 @@ export function Studio() {
 
   if (gamesRoute) {
     return <main className="game-host" id="main-content">
-      <Suspense fallback={<p className="game-loading" role="status">Загружаем новогодний мир…</p>}>
-        <WinterGames route={gamesRoute} />
-      </Suspense>
+      <RouteLoadingBoundary>
+        <Suspense fallback={<PageLoading scene={loadingScene(gamesRoute)}/>}>
+          <WinterGames route={gamesRoute} />
+        </Suspense>
+      </RouteLoadingBoundary>
     </main>;
   }
 
   return (
-    <div ref={shellRef} className="studio editorial-site">
+    <div ref={shellRef} className="studio editorial-site" inert={homeLoading}>
+      {homeLoading && <PageLoading scene="home"/>}
       {/* Фиксированная шапка */}
       <header ref={topbarRef} className="topbar">
         <div className="shell-rail topbar-inner">
@@ -279,7 +286,7 @@ export function Studio() {
             </motion.div>
           ) : (
             <motion.div key="course" variants={view} initial="hidden" animate="visible" exit="exit" onAnimationComplete={focusReturnedCourse}>
-              <CourseView onOpenLesson={openLesson} />
+              <CourseView onOpenLesson={openLesson} onCoverReady={markCoverReady} />
             </motion.div>
           )}
         </AnimatePresence>

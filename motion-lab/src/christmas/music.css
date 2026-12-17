@@ -19,7 +19,7 @@
   padding-inline-start: 1.15em;
 }
 .town-music-credits li {
-  font-size: .8125rem;
+  font-size: var(--fs-small);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

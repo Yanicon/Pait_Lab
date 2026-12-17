@@ -1,0 +1,117 @@
+/* Kept in the entry HTML as a static stylesheet, so this also styles the
+ * first frame before the React bundle is downloaded. */
+html:has(.pait-page-loading), body:has(.pait-page-loading) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.pait-page-loading {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  min-inline-size: 0;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow: auto;
+  color: var(--ui-ink, #212121);
+  background: var(--ui-paper, #f1f1f1);
+  font-family: var(--font, system-ui, sans-serif);
+  text-align: center;
+}
+.pait-page-loading [hidden] { display: none; }
+.pait-loading-content { max-inline-size: 40rem; min-inline-size: 0; }
+.pait-loading-title {
+  margin: 0;
+  font-size: var(--fs-h1, 2rem);
+  line-height: 1.16;
+  font-weight: 400;
+  text-wrap: balance;
+}
+.pait-loading-emphasis { font-weight: 700; }
+.pait-loading-emphasis > strong {
+  font-weight: inherit;
+  animation: pait-loading-emphasis 1.4s ease-in-out infinite;
+}
+.pait-loading-subtitle {
+  margin: 8px 0 0;
+  color: var(--ui-muted, #626971);
+  font-size: var(--fs-small, .8125rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.pait-loading-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-block-start: 24px;
+  min-block-size: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--ui-line, #21212128);
+  border-radius: var(--ui-control, 10px);
+  background: var(--ui-surface, #fff);
+  color: inherit;
+  font: inherit;
+}
+.pait-loading-retry:focus-visible { outline: 2px solid var(--ui-focus, #0067ce); outline-offset: 3px; }
+
+/* CSS port of the named Loading UI registry primitives, with a static
+ * reduced-motion policy. See components/ui/loading/LICENSE.md. */
+.loading-ui-text-dots { display: inline-flex; white-space: nowrap; }
+.loading-ui-text-dots-mark {
+  animation: loading-ui-text-dots var(--duration, 1.4s) infinite;
+  animation-delay: calc(var(--delay, .2s) * var(--dot-index));
+}
+.loading-ui-text-dots-mark:nth-child(1) { --dot-index: 1; }
+.loading-ui-text-dots-mark:nth-child(2) { --dot-index: 2; }
+.loading-ui-text-dots-mark:nth-child(3) { --dot-index: 3; }
+.loading-ui-wandering-eyes {
+  display: flex;
+  container-type: size;
+  align-items: center;
+  justify-content: center;
+  inline-size: 108px;
+  block-size: 48px;
+  margin: 40px auto 0;
+  --eye-color: color-mix(in srgb, currentColor 16%, transparent);
+  --pupil-color: currentColor;
+  --duration: 5.5s;
+}
+.loading-ui-eye-pair { display: flex; align-items: center; gap: var(--eye-gap, 9cqmin); }
+.loading-ui-eye {
+  display: grid;
+  place-items: center;
+  inline-size: var(--eye-size, 62cqmin);
+  height: var(--eye-size, 62cqmin);
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: var(--eye-color);
+  animation: loading-ui-wandering-eyes-blink var(--duration, 10s) infinite;
+}
+.loading-ui-pupil {
+  inline-size: calc(var(--eye-size, 62cqmin) * var(--pupil-scale, .32) * 2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pupil-color);
+  animation: loading-ui-wandering-eyes-move var(--duration, 10s) infinite;
+}
+@keyframes pait-loading-emphasis {
+  50% { color: color-mix(in srgb, currentColor 80%, var(--ui-paper, #f1f1f1)); }
+}
+@keyframes loading-ui-text-dots { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes loading-ui-wandering-eyes-move {
+  0%, 10%, 93%, 100% { transform: translate(0, 0); }
+  13%, 40% { transform: translateX(calc(var(--eye-size, 62cqmin) * var(--travel-scale, .3125) * -1)); }
+  43%, 70% { transform: translateX(calc(var(--eye-size, 62cqmin) * var(--travel-scale, .3125))); }
+  73%, 90% { transform: translateY(calc(var(--eye-size, 62cqmin) * var(--travel-scale, .3125))); }
+}
+@keyframes loading-ui-wandering-eyes-blink {
+  0%, 10%, 12%, 20%, 22%, 40%, 42%, 60%, 62%, 70%, 72%, 90%, 92%, 98%, 100% {
+    height: var(--eye-size, 62cqmin);
+  }
+  11%, 21%, 41%, 61%, 71%, 91%, 99% { height: calc(var(--eye-size, 62cqmin) * var(--blink-scale, .375)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pait-loading-emphasis > strong, .loading-ui-text-dots-mark, .loading-ui-eye, .loading-ui-pupil { animation: none; }
+}

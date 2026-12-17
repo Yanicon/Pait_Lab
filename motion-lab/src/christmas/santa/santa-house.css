@@ -3,10 +3,10 @@
   --room-gutter: max(var(--sp-3), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --cabin-floor: #121725;
   --cabin-edge: #fff2d526;
-  --cabin-light: #ffefd2;
+  --cabin-light: var(--ui-ink-inverse, #fff);
   --cabin-paper: #f7eedc;
-  --cabin-ink: #271f26;
-  --cabin-muted: #634b42;
+  --cabin-ink: var(--ui-ink);
+  --cabin-muted: var(--ui-muted);
   display: grid;
   place-items: center;
   position: relative;
@@ -47,7 +47,7 @@
   width: min(100%, max(16rem, (100dvh - var(--x-chrome) - 5.5rem) * 1.7778));
   aspect-ratio: 16 / 9;
   border: 1px solid var(--cabin-edge);
-  border-radius: var(--ui-card);
+  border-radius: var(--radius-container, 12px);
   overflow: clip;
   background: var(--cabin-floor);
   box-shadow: 0 1.1rem 2.8rem #0d101980;
@@ -69,9 +69,9 @@
   padding: .3em .65em;
   border-radius: var(--ui-tag);
   background: #101520ef;
-  color: #fff8e9;
+  color: var(--ui-ink-inverse, #fff);
   text-align: center;
-  font: 600 clamp(.75rem, 1.6vw, 1rem)/1.35 var(--font);
+  font: 400 var(--fs-small)/1.35 var(--font);
 }
 .santa-room-toolbar {
   width: min(100%, max(16rem, (100dvh - var(--x-chrome) - 5.5rem) * 1.7778));
@@ -84,7 +84,7 @@
 .santa-room-toolbar > strong {
   min-width: 0;
   color: var(--cabin-light);
-  font: 650 clamp(.75rem, 1.6vw, .9375rem)/1.25 var(--font);
+  font: 600 var(--fs-body)/1.25 var(--font);
 }
 .santa-room-controls {
   display: flex;
@@ -96,9 +96,9 @@
   min-width: 0;
   padding-inline: var(--sp-2);
   white-space: normal;
-  font-size: clamp(.75rem, 1.5vw, .875rem);
+  font-size: var(--fs-body);
   background: #2b3146;
-  color: #fff3da;
+  color: var(--ui-ink-inverse, #fff);
   border: 1px solid #fff2d54a;
 }
 .santa-room-controls .x-button:hover { background: #3a4159; }
@@ -149,23 +149,21 @@
 .santa-card-letter :where(h2,p) { margin: 0; }
 .santa-card-kicker {
   color: var(--cabin-muted);
-  font: 650 .6875rem/1.35 var(--font-mono);
-  letter-spacing: .035em;
-  text-transform: uppercase;
+  font: 400 var(--fs-small)/1.35 var(--font);
 }
 .santa-card-letter h2 {
-  font: 750 clamp(1.25rem, 2.45vw, 2.25rem)/1.07 var(--font);
+  font: 700 var(--fs-h2)/1.12 var(--font);
   letter-spacing: -.03em;
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 .santa-card-greeting {
-  font: 500 clamp(.875rem, 1.15vw, 1.05rem)/1.45 var(--font);
+  font: 400 var(--fs-body)/1.35 var(--font);
   overflow-wrap: anywhere;
 }
 .santa-card-signature {
   color: var(--cabin-muted);
-  font: 650 .875rem/1.25 var(--font);
+  font: 400 var(--fs-small)/1.25 var(--font);
 }
 @media (max-width: 820px) and (orientation: portrait) {
   .santa-room-layout {
@@ -187,37 +185,41 @@
   .santa-room-card { grid-template-columns: minmax(0, 1fr); }
   .santa-card-art { height: clamp(6rem, 20dvh, 10rem); min-height: 0; border: 0; border-bottom: 1px solid #c9ab7f; }
   .santa-card-letter { gap: var(--sp-1); }
-  .santa-card-letter h2 { font-size: clamp(1.125rem, 4.3vw, 1.375rem); }
-  .santa-card-kicker { font-size: .625rem; }
-  .santa-card-greeting { font-size: .8125rem; line-height: 1.35; }
-  .santa-card-signature { font-size: .75rem; }
+  .santa-card-letter h2 { font-size: var(--fs-h3); }
+  .santa-card-greeting { line-height: 1.35; }
 }
 @media (max-height: 570px) and (orientation: landscape) {
   .santa-room-layout { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: var(--sp-2); }
   .santa-room-card { grid-template-columns: minmax(52px, .58fr) minmax(0,1fr); align-items: stretch; }
   .santa-card-art { height: auto; border: 0; border-right: 1px solid #c9ab7f; }
   .santa-card-letter { gap: var(--sp-1); padding: var(--sp-2); }
-  .santa-card-letter h2 { font-size: clamp(.9375rem, 2.4vw, 1.3rem); }
-  .santa-card-greeting { font-size: clamp(.75rem, 1.75vw, .875rem); line-height: 1.29; }
-  .santa-card-kicker { font-size: .625rem; }
-  .santa-card-signature { font-size: .6875rem; }
+  .santa-card-letter h2 { font-size: var(--fs-h3); }
+  .santa-card-greeting { line-height: 1.29; }
   .santa-room-screen, .santa-room-toolbar { width: 100%; }
   .santa-room-toolbar > strong { display: none; }
   .santa-room-toolbar { justify-content: center; }
   .santa-room-controls { justify-content: center; }
 }
-/* On the smallest screens, keep enough line length for the full wish. */
-@media (max-width: 567px) and (orientation: landscape), (max-height: 299px) and (orientation: landscape) {
-  .santa-room-layout { grid-template-columns: minmax(0,.6fr) minmax(0,1.4fr); gap: var(--sp-1); }
+/* Keep the 15px letter readable in the short landscape layout. Give it
+   most of the width without cropping either the film or the illustration. */
+@media (max-width: 767px) and (max-height: 360px) and (orientation: landscape) {
+  .santa-room-layout { grid-template-columns: clamp(72px, 17vw, 112px) minmax(0, 1fr); gap: var(--sp-1); }
   .santa-room-card {
-    grid-template-columns: minmax(52px,.26fr) minmax(0,1fr);
+    grid-template-columns: clamp(48px, 10vw, 76px) minmax(0,1fr);
     max-height: calc(100dvh - var(--x-chrome) - 12px);
   }
-  .santa-card-letter { padding: 6px; gap: 3px; }
+  .santa-card-letter { padding: var(--sp-1) var(--sp-2); gap: var(--sp-1); }
+  .santa-card-greeting { line-height: 1.2; }
+}
+@media (min-width: 480px) and (max-height: 285px) and (orientation: landscape) {
+  .santa-room-layout { grid-template-columns: minmax(70px, 14vw) minmax(0, 1fr); }
+  .santa-room-card { max-height: calc(100dvh - var(--x-chrome) - 8px); }
 }
 @media (min-width: 451px) and (max-height: 649px) and (orientation: portrait) {
+  .santa-room-screen { width: min(100%, 90vw, 68dvh); }
   .santa-card-letter { gap: var(--sp-1); padding: var(--sp-2); }
-  .santa-card-greeting { font-size: .8125rem; line-height: 1.35; }
+  .santa-card-letter h2 { font-size: var(--fs-h3); }
+  .santa-card-greeting { line-height: 1.25; }
 }
 @media (max-height: 360px) {
   .santa-house { padding-block: var(--sp-1); }
@@ -230,16 +232,22 @@
   .santa-card-art { height: clamp(2.5rem, min(18dvh, 100dvh - 430px), 7.5rem); }
 }
 
+@media (max-width: 360px) and (max-height: 510px) and (orientation: portrait) {
+  .santa-room-screen { width: min(100%, (100dvh - var(--x-chrome)) * .34); }
+  .santa-card-letter { padding: 6px var(--sp-2); }
+  .santa-card-greeting { line-height: 1.25; }
+}
+
 /* The room has its own dark overlay chrome; other games and the map keep their shell. */
 .x-immersive[data-game=santa] .x-imm-top {
   gap: var(--sp-3);
   padding-inline: max(var(--sp-3), env(safe-area-inset-left)) max(var(--sp-3), env(safe-area-inset-right));
-  color:#fff3dd; background:#1b1716; border-bottom-color:#fff2d526;
+  color:var(--ui-ink-inverse, #fff); background:#1b1716; border-bottom-color:#fff2d526;
 }
 .x-immersive[data-game=santa] .x-imm-route small { display:none; }
-.x-immersive[data-game=santa] .x-imm-route h1 { font-size:clamp(.875rem,1.3vw,1.06rem); }
+.x-immersive[data-game=santa] .x-imm-route h1 { font-size:var(--fs-h2); }
 .x-immersive[data-game=santa] .x-imm-top .x-button {
-  background:#1a1616e8; color:#fff3dd; border:1px solid #fff2d546;
+  background:#1a1616e8; color:var(--ui-ink-inverse, #fff); border:1px solid #fff2d546;
   border-radius:12px; min-height:44px;
 }
 .x-immersive[data-game=santa] .x-imm-top .x-button:hover { background:#392b26; }
@@ -315,12 +323,12 @@
     transform:translateY(-50%);
     width:var(--card-width);
     max-height:calc(100% - var(--x-chrome) - 48px);
-    box-sizing:border-box; border-radius:12px;
+    box-sizing:border-box;
   }
   .santa-card-art { height:clamp(12rem,min(32.775vw,52.35dvh),471px); }
   .santa-card-letter { padding:clamp(16px,1.7vw,24px); }
-  .santa-card-letter h2 { font-size:clamp(1.5rem,2.65vw,2.375rem); }
-  .santa-card-greeting { font-size:clamp(1rem,1.35vw,1.1875rem); line-height:1.4; }
+  .santa-card-letter h2 { font-size:var(--fs-h1); }
+  .santa-card-greeting { line-height:1.4; }
   .santa-room-caption { inset-inline:10% 49%; }
 }
 @media (max-width:575px) {
@@ -346,18 +354,19 @@
   }
   .santa-room-card {
     width:calc(100% - 24px); margin:0 12px;
-    max-height:min(50dvh,450px); border-radius:12px;
+    max-height:min(53dvh,470px);
   }
   .santa-card-art { height:clamp(105px,24dvh,207px); border:0; border-bottom:1px solid #c9ab7f; }
-  .santa-card-letter { padding:12px; }
-  .santa-card-letter h2 { font-size:clamp(1.12rem,4.7vw,1.26rem); }
+  .santa-card-letter { padding:var(--sp-2) var(--sp-3); }
+  .santa-card-greeting { line-height:1.25; }
+  .santa-card-letter h2 { font-size:var(--fs-h3); }
 }
 @media (prefers-reduced-motion:reduce) {
   .santa-room-ambience { display:none; }
 }
 .santa-room-video { opacity:0; transition:opacity .28s ease-out; }
 .santa-room-video[data-visible=true] {opacity:1;}
-.x-immersive[data-game=santa] .x-imm-route h1 { color:#fff3dd; }
+
 @media (min-width:980px) and (min-height:660px) {
   .santa-room-plate { mask-image:linear-gradient(180deg,transparent 0,#000 5%,#000 94%,transparent 100%); }
 }

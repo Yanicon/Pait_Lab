@@ -1,0 +1,95 @@
+/* PAIT's five typography roles, including the Astryx portal mounted under html. */
+html[data-astryx-theme], #root > [data-astryx-theme] {
+  --color-text-primary: var(--ui-ink);
+  --color-text-secondary: var(--ui-muted);
+  --font-family-body: var(--font);
+  --font-family-heading: var(--font);
+  --font-family-code: var(--font);
+  --text-heading-1-size: var(--fs-h1);
+  --text-heading-2-size: var(--fs-h2);
+  --text-heading-3-size: var(--fs-h3);
+  --text-heading-4-size: var(--fs-h3);
+  --text-heading-5-size: var(--fs-h3);
+  --text-heading-6-size: var(--fs-h3);
+  --text-display-1-size: var(--fs-h1);
+  --text-display-2-size: var(--fs-h1);
+  --text-display-3-size: var(--fs-h1);
+  --text-body-size: var(--fs-body);
+  --text-label-size: var(--fs-body);
+  --text-code-size: var(--fs-body);
+  --text-large-size: var(--fs-body);
+  --text-supporting-size: var(--fs-small);
+  --text-label-weight: 400;
+  --text-large-weight: 400;
+  --radius-container: var(--ui-card);
+}
+
+h1 { font-size: var(--fs-h1); }
+h2 { font-size: var(--fs-h2); }
+:is(h3, h4, h5, h6) { font-size: var(--fs-h3); }
+
+:is(.studio, .gate, .lesson-flow) :is(.hero-lead, .gate-lead, .topic-desc, .lesson-goal, .demo-instructions, .demo-desc, .demo-note, .lesson-variant-card dd) {
+  color: var(--ui-ink);
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+:is(.studio, .gate, .lesson-flow) :is(.topbar-progress, .lesson-breadcrumb, .lesson-row-num, .resource-link-note, .demo-extra-count, .param-head, .playback-time, .agent-note, .kicker) {
+  color: var(--ui-muted);
+  font-size: var(--fs-small);
+}
+:is(.studio, .gate, .lesson-flow) :is(.topbar-progress, .lesson-breadcrumb, .lesson-row-num, .resource-link-note, .demo-extra-count, .param-head, .playback-time, .agent-note, .kicker) :is(span, b) { font-size: inherit; }
+.lesson-flow .demo-stage .stage-status {
+  color: var(--stage-text);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.lesson-flow .demo-stage .stage-status span { font-size: inherit; }
+.lesson-flow .agent-prompt {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+}
+.lesson-flow .demo-comparison-variants dt { font-size: var(--fs-h3); font-weight: 600; }
+.lesson-flow .project-bridge-states dt { font-size: var(--fs-small); color: var(--ui-muted); }
+.lesson-flow .project-bridge-states dd { font-size: var(--fs-body); }
+.pait-badge { font-size: var(--fs-small); }
+.pait-badge > span { font-size: inherit; }
+
+#root .pait-button,
+#root .studio-nav a.studio-nav-link,
+#root :is(.lesson-row, .resource-link, .drawer-fab, .demo-extra-settings > summary, .agent-details > summary),
+#root .demo-controls :is(.seg button, .stage-chip, .stage-reset, .demo-action) {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+#root :is(.pait-button, .lesson-row, .resource-link, .drawer-fab) :is(.astryx-text, .lesson-row-title, .resource-link-name, .user-chip-name):not(.lesson-row-num, .resource-link-note),
+#root .demo-controls .seg button > span {
+  font-weight: 400;
+  font-size: inherit;
+}
+#root .studio-nav a.studio-nav-link[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+#root .demo-controls .seg button[aria-checked=true] {
+  box-shadow: inset 0 0 0 1px var(--ui-edge);
+}
+#root .demo-controls .seg button[aria-checked] > span {
+  overflow-wrap: normal;
+}
+#root .lesson-nav-card > .small {
+  color: var(--ui-ink);
+  font-size: var(--fs-body);
+  font-weight: 400;
+}
+@media (max-width: 650px) {
+  #root .winter-button .winter-label { font-size: var(--fs-small); }
+}
+/* Real component spacing; not applied to nested drawing/overlay layers. */
+.topic-lessons, .resource-links { display: grid; gap: var(--sp-1); }
+.lesson-flow :is(.explain-block, .note-card) { row-gap: var(--sp-1); }
+:is(.gate-panel, .hero, .topic, .lesson-demo-panel, .lesson-flow .demo-card, .explain-block-wrap,
+  .task-sheet, .lesson-variant-card, .spec-chip, .agent-card, .agent-request-card, .resource-group,
+  .pait-dialog) { border-radius: var(--ui-card); }
+.lesson-flow .demo-stage { border-radius: var(--ui-card); }
+.lesson-flow .demo-stage :is(.demo-btn, .mini-screen button, .accordion-demo button) { font-weight: 400; }

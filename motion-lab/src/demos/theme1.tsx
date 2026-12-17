@@ -67,7 +67,7 @@ export function DemoT1Motion() {
               transform: `translate(-50%, -50%) rotate(${tilt}deg) scale(${formScale})`,
               opacity: e,
               width: 'min(200px, 85%)', display: 'grid', gap: 'var(--sp-2)',
-              padding: 'var(--sp-3)', borderRadius: 'var(--ui-card)',
+              padding: 'var(--sp-3)', borderRadius: 'var(--ui-tile)',
               background: mixColor(formColor), color: 'var(--stage-bg)',
             }}>
               <b>Вход</b>
@@ -403,7 +403,7 @@ export function DemoT1Combine() {
               transform: `translateY(${dist}px) scale(${scale}) rotate(${rotate}deg)`,
               opacity,
               width: 'min(280px, 90%)',
-              borderRadius: 'var(--ui-card)',
+              borderRadius: 'var(--ui-tile)',
               background: 'linear-gradient(150deg, rgba(41,151,255,0.28), rgba(29,109,233,0.14))',
               border: '1px solid rgba(41,151,255,0.5)',
               padding: '20px 22px',

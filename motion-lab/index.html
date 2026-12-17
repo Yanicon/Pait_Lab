@@ -6,10 +6,59 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="PAIT Lab — интерактивная платформа для изучения анимации в интерфейсах и motion design" />
     <meta name="theme-color" content="#0a0a0a" />
+    <link rel="stylesheet" href="/src/styles/page-loading.css" />
     <title>PAIT Lab — изучайте анимацию интерфейсов</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="pait-boot" class="pait-page-loading" data-page-loading="home">
+        <div class="pait-loading-content" id="pait-boot-pending" role="status">
+          <p class="pait-loading-title"><span id="pait-boot-start">Проверяем</span>
+            <span class="pait-loading-emphasis"><strong id="pait-boot-emphasis">дизайнерское чутьё</strong><span class="loading-ui-text-dots" aria-hidden="true"><span class="loading-ui-text-dots-mark">.</span><span class="loading-ui-text-dots-mark">.</span><span class="loading-ui-text-dots-mark">.</span></span></span>
+          </p>
+          <p class="pait-loading-subtitle" id="pait-boot-subtitle">Если заметили кривой отступ, вы уже прошли проверку.</p>
+          <span class="loading-ui-wandering-eyes" aria-hidden="true"><span class="loading-ui-eye-pair"><span class="loading-ui-eye"><span class="loading-ui-pupil"></span></span><span class="loading-ui-eye"><span class="loading-ui-pupil"></span></span></span></span>
+        </div>
+        <div class="pait-loading-content" id="pait-boot-error" hidden>
+          <p class="pait-loading-title" role="alert">Не удалось открыть PAIT Lab</p>
+          <p class="pait-loading-subtitle">Проверьте подключение и попробуйте ещё раз.</p>
+          <button class="pait-loading-retry" id="pait-boot-retry" type="button">Повторить загрузку</button>
+        </div>
+        <noscript>
+          <style>#pait-boot-pending{display:none}</style>
+          <p class="pait-loading-subtitle">Для работы PAIT Lab включите JavaScript в браузере.</p>
+        </noscript>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const boot = document.getElementById('pait-boot');
+        const hash = location.hash.replace(/\/+$/, '');
+        const scene = hash === '#/games' ? 'map' : hash === '#/games/santa-house' ? 'santa' :
+          /^#\/games\/(color-sense|color-gessr|figma-airlines|release-rush|airlines)$/.test(hash) ? 'game' :
+          hash.startsWith('#/games/') ? 'map' : 'home';
+        const copy = {
+          map: ['Сверяем', 'координаты ёлки', 'Включаем огни и выпускаем поезд.'],
+          game: ['Проверяем', 'допуск к игре', 'Чувство цвета и чувство юмора зачтены.'],
+          santa: ['Разжигаем', 'камин Санты', 'Молоко и печенье уже на столе.']
+        }[scene];
+        boot.dataset.pageLoading = scene;
+        if (copy) ['start', 'emphasis', 'subtitle'].forEach((part, i) => {
+          document.getElementById('pait-boot-' + part).textContent = copy[i];
+        });
+        function onBootError(event) {
+          if (!boot.isConnected || !(event.target === window ||
+            (event.target instanceof HTMLScriptElement && event.target.type === 'module'))) return;
+          delete boot.dataset.pageLoading;
+          boot.dataset.pageLoadError = '';
+          document.getElementById('pait-boot-pending').hidden = true;
+          document.getElementById('pait-boot-error').hidden = false;
+        }
+        document.getElementById('pait-boot-retry').addEventListener('click', () => location.reload());
+        window.addEventListener('error', onBootError, true);
+        window.addEventListener('load', () => window.removeEventListener('error', onBootError, true), {once:true});
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

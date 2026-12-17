@@ -7,9 +7,13 @@
   --ui-paper: var(--color-background-body, #f1f1f1);
   --ui-surface: var(--color-background-surface, #fff);
   --ui-well: var(--color-background-muted, #f1f1f1);
-  --ui-ink: var(--color-text-primary, #1b1b1b);
-  --ui-strong: var(--color-text-primary, #1b1b1b);
-  --ui-muted: var(--color-text-secondary, #474747);
+  --ui-ink: #212121;
+  --ui-strong: var(--ui-ink);
+  /* The requested #9299a2 is 2.88:1 on white. Keep the cool tint,
+     with AA margin on white, paper, and the neutral selected surface. */
+  --ui-muted: #5e656f;
+  --ui-ink-inverse: #f3f3f3;
+  --ui-muted-inverse: #b7bec7;
   --ui-line: var(--color-border, #00000014);
   --ui-edge: var(--color-border-emphasized, #d4d4d4);
   --ui-accent: var(--color-background-gray, #e2e2e2);
@@ -26,7 +30,8 @@
   --ui-note-edge: var(--color-border-yellow, #e3c36c);
   --ui-stage: #18181e;
   --ui-stage-grid: #59596d40;
-  --ui-card: var(--radius-container, 12px);
+  --ui-card: 32px;
+  --ui-tile: 12px;
   --ui-control: var(--radius-element, 10px);
   --ui-tag: var(--radius-inner, 6px);
   --ui-control-min: 44px;
@@ -76,26 +81,26 @@
   /* Scene subjects have explicit, isolated accents. */
   --stage-bg: var(--ui-stage);
   --stage-grid: var(--ui-stage-grid);
-  --stage-text: #f4f1eb;
-  --stage-muted: rgba(244, 241, 235, 0.62);
+  --stage-text: var(--ui-ink-inverse);
+  --stage-muted: var(--ui-muted-inverse);
   --stage-accent: #ff3b00;
   --stage-surface: rgba(244, 241, 235, 0.07);
   --stage-border: rgba(244, 241, 235, 0.18);
 
-  --font: Figtree, 'Golos Text Variable', 'Inter Variable',
+  --font: 'Golos Text Variable',
           -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial,
           sans-serif;
   --font-display: var(--font);
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-mono: var(--font);
 
   /* App scale retains a readable Cyrillic fallback for titles and learning content. */
-  --fs-hero: clamp(2.05rem, 4.4vw, 3.15rem);
-  --fs-h1: clamp(1.65rem, 3vw, 2.15rem);
-  --fs-h2: clamp(1.28rem, 2.2vw, 1.55rem);
-  --fs-h3: 1.12rem;
-  --fs-body: 1rem;
-  --fs-small: 0.875rem;
-  --fs-micro: 0.75rem;
+  --fs-hero: var(--fs-h1);
+  --fs-h1: 2rem;
+  --fs-h2: 1.375rem;
+  --fs-h3: 1.125rem;
+  --fs-body: .9375rem;
+  --fs-small: .8125rem;
+  --fs-micro: var(--fs-small);
 
   --lh-tight: 1.14;
   --lh-body: 1.55;

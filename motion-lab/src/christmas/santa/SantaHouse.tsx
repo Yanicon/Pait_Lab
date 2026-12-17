@@ -36,9 +36,10 @@ function Icon({kind}: {kind:RoomIcon}) {
 interface SantaHouseProps {
   profile: string; motion: boolean; sound: boolean; paused: boolean;
   gesture: RefObject<((event: Event) => void) | null>;
+  onReady?: () => void;
 }
 
-export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaHouseProps) {
+export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}: SantaHouseProps) {
   const [greeting, setGreeting] = useState<SantaGreeting>();
   const [shortcuts, setShortcuts] = useState<HTMLElement|null>(null);
   const [postcard, setPostcard] = useState(true);
@@ -56,11 +57,13 @@ export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaH
   const engine=useRef<ReturnType<typeof takeSantaRoomAudio>|null>(null);
   const intro=useRef<HTMLVideoElement>(null);
   const loop=useRef<HTMLVideoElement>(null);
+  const poster=useRef<HTMLImageElement>(null);
   const timeline=useRef({elapsed:0,voiceStarted:false,playedThrough:false,voiced:false});
   const running=!paused&&!stopped&&!hidden;
   const moving=motion&&running;
   const soundEnabled=sound&&!muted;
   const posterClock=!motion||introFailed;
+  useLayoutEffect(()=>{if(poster.current?.complete)onReady?.();},[onReady]);
 
   useLayoutEffect(()=>{
     setShortcuts(document.getElementById('santa-room-shortcuts'));
@@ -215,14 +218,15 @@ export default function SantaHouse({profile,motion,sound,paused,gesture}: SantaH
       <figure className="santa-room-film" aria-labelledby="santa-room-scene-title">
         <div className="santa-room-screen" data-renderer="blender-cycles">
           <div className="santa-room-plate">
-            <img className="santa-room-poster" src={POSTER} alt="Санта с кружкой и печеньем у камина. Рядом украшенная ёлка и чёрно-белый кот." fetchPriority="high"/>
+            <img ref={poster} className="santa-room-poster" src={POSTER} alt="Санта с кружкой и печеньем у камина. Рядом украшенная ёлка и чёрно-белый кот." fetchPriority="high"
+              onLoad={onReady} onError={onReady}/>
             {motion&&!introFailed&&(phase!=='loop'||(visibleFilm==='intro'&&!loopFailed))&&
               <video className="santa-room-video" ref={intro} src={WELCOME} muted playsInline
                 preload={phase==='waiting'?'metadata':'auto'} aria-hidden="true" data-santa-film="intro" data-visible={visibleFilm==='intro'}
-                onPlaying={()=>{setVisibleFilm('intro');tickIntro(intro.current?.currentTime??0);}} onEnded={finishIntro} onError={()=>setIntroFailed(true)}/>}
+                onPlaying={()=>{onReady?.();setVisibleFilm('intro');tickIntro(intro.current?.currentTime??0);}} onEnded={finishIntro} onError={()=>setIntroFailed(true)}/>}
             {motion&&!loopFailed&&<video className="santa-room-video" ref={loop} src={LOOP} muted loop playsInline
               preload={phase==='waiting'?'metadata':'auto'} aria-hidden="true" data-santa-film="loop" data-visible={visibleFilm==='loop'}
-              onPlaying={()=>setVisibleFilm('loop')} onError={()=>setLoopFailed(true)}/>}
+              onPlaying={()=>{onReady?.();setVisibleFilm('loop');}} onError={()=>setLoopFailed(true)}/>}
             {motion&&((phase==='intro'&&introFailed)||(phase==='loop'&&loopFailed))&&<div className="santa-room-ambience" aria-hidden="true">
               <div className="santa-room-cat"><img src={POSTER} alt="" draggable={false}/></div>
               <i className="santa-room-firelight"/><i className="santa-room-twinkle"/>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { ALL_LESSONS } from '../data/course';
 import { TOPICS } from '../data/topics';
@@ -16,6 +16,11 @@ export function CourseFacts() {
 const editorial = import.meta.env.BASE_URL + 'editorial/';
 const cover = (ext: string) => editorial + 'motion-loop.' + ext + '?v=neutral-wheel-animation';
 const artwork = (id: string) => editorial + 'ember/' + id + '.webp';
+let coverReady = false;
+export function useCourseCoverReady() {
+  const [ready, setReady] = useState(() => coverReady);
+  return [ready, useCallback(() => setReady(true), [])] as const;
+}
 
 export function TopicArtwork({ type }: { type: string }) {
   return (
@@ -25,9 +30,10 @@ export function TopicArtwork({ type }: { type: string }) {
   );
 }
 
-export function CourseArt({ stillOnly = false }: { stillOnly?: boolean }) {
+export function CourseArt({ stillOnly = false, onReady }: { stillOnly?: boolean; onReady?: () => void }) {
   const panel = useRef<HTMLElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const poster = useRef<HTMLImageElement>(null);
   const [reduce, setReduce] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -38,6 +44,13 @@ export function CourseArt({ stillOnly = false }: { stillOnly?: boolean }) {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const enabled = loaded && !reduce && !stillOnly && !failed;
+  const markPosterReady = useCallback(() => {
+    if (poster.current?.naturalWidth) coverReady = true;
+    onReady?.();
+  }, [onReady]);
+  // Cached images can finish before the first painted frame, so there's no
+  // compulsory overlay flash on returning from a lesson or the map.
+  useLayoutEffect(() => { if (poster.current?.complete) markPosterReady(); }, [markPosterReady]);
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -84,7 +97,8 @@ export function CourseArt({ stillOnly = false }: { stillOnly?: boolean }) {
   return (
     <figure ref={panel} className="motion-cover" data-motion-cover={reduce || stillOnly ? 'still' : playing ? 'playing' : 'idle'}
       aria-label={stillOnly || reduce ? "Объёмные кнопки «Анимация» в свете прожекторов" : "Объёмные кнопки «Анимация» движутся по кругу сверху вниз в свете прожекторов"}>
-      <img className="motion-cover-poster" src={cover('webp')} alt="" width={720} height={416} fetchPriority="high"/>
+      <img ref={poster} className="motion-cover-poster" src={cover('webp')} alt="" width={720} height={416}
+        fetchPriority="high" onLoad={markPosterReady} onError={markPosterReady}/>
       {enabled && (
         <video ref={player} className="motion-cover-film" loop muted playsInline preload="metadata"
           poster={cover('webp')} aria-hidden="true"

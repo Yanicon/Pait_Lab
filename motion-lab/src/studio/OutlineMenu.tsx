@@ -9,15 +9,15 @@
    подсвечивается пилюлей (layoutId), прогресс растёт на глазах.
    ============================================================ */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, ProgressBar } from '../components/ui/Kit';
-import { Text } from '@astryxdesign/core/Text';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { TOPICS } from '../data/topics';
 import { lessonsByTopic } from '../data/course';
 import { useProgress } from '../progress/ProgressContext';
 import { easeStandard, springPop, springSoft } from '../motion/presets';
+import '../styles/lesson-outline.css';
 
 interface OutlineMenuProps {
   /** Урок, открытый сейчас */
@@ -68,6 +68,7 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
   const doneTotal = allLessons.filter((l) => progress.completedLessons[l.id]).length;
   const reduce = useReducedMotion();
   const bodyRef = useRef<HTMLDivElement>(null);
+  const progressTitleId = useId();
 
   // Scroll only the syllabus, not the page, when moving between chapters.
   const revealActive = () => {
@@ -110,10 +111,10 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
   };
 
   return (
-    <div className="outline" role="navigation" aria-label="Программа курса">
-      <div className="outline-head">
+    <div className="outline outline-separated" role="navigation" aria-label="Программа курса">
+      <section className="outline-head outline-progress-card" aria-labelledby={progressTitleId}>
         <div className="outline-head-row">
-          <Text type="large" className="outline-title">Программа</Text>
+          <h2 id={progressTitleId} className="outline-title">Программа</h2>
           {onClose && (
             <Button className="outline-close" variant="secondary" onClick={onClose} aria-label="Закрыть содержание">
               Закрыть
@@ -122,7 +123,7 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
         </div>
         <p className="outline-count">Пройдено {doneTotal} из {allLessons.length}</p>
         <ProgressBar value={doneTotal} max={allLessons.length} label="Общий прогресс курса" />
-      </div>
+      </section>
 
       <div className="outline-body" ref={bodyRef}>
         {TOPICS.map((topic, ti) => {

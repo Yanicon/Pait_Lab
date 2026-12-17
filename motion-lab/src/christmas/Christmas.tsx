@@ -4,6 +4,7 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { usePrefersReducedMotion } from '../demos/useClock';
 import { useAuth } from '../auth/AuthContext';
+import { loadingScene, PageLoading } from '../components/ui/PageLoading';
 import { COURSE_URL, GAMES_URL, TOWN_LOCATIONS, gameURL, type GamesRoute, type TownDestination } from '../games/winterRoutes';
 import { ACHIEVEMENTS, buyUpgrade, commitGame, loadProgress, registerPlayer, storeDraft, storeSettings } from './progress';
 import { GESSR_TARGET, SENSE_TARGET, TOWN_MAX, loadTown, storeGessr, storeSense, townLeaderboard, townSummary, type GessrResult, type SenseResult, type TownBook, type TownRanking } from './townProgress';
@@ -45,10 +46,15 @@ function Check() {
 const AIR_AWARDS=ACHIEVEMENTS.filter(r=>r.game==='airlines');
 type Overlay = 'menu'|'settings'|'progress'|'ratings'|'awards'|'help'|null;
 
-class GameError extends Component<{ children: ReactNode },{ failed:boolean }> {
+class GameError extends Component<{ children: ReactNode; onSettled:()=>void },{ failed:boolean }> {
   state={failed:false};
   static getDerivedStateFromError(){ return {failed:true}; }
+  componentDidCatch(){this.props.onSettled();}
   render(){return this.state.failed ? <Panel title="Не удалось загрузить сцену"><p role="alert">Сохранённые результаты не потеряны.</p><div className="x-actions"><GameButton primary onClick={()=>window.location.reload()}>Повторить загрузку</GameButton><a className="x-button" href={GAMES_URL}>На карту</a></div></Panel> : this.props.children;}
+}
+function SceneMounted({onReady}:{onReady:()=>void}) {
+  useLayoutEffect(onReady,[onReady]);
+  return null;
 }
 function SettingsPanel({settings,change,reduced}:{settings:Settings;change:(patch:Partial<Settings>)=>void;reduced:boolean}) {
   return <div className="x-settings">
@@ -162,6 +168,10 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   if(!audio.current)audio.current=createChristmasAudio();
   const santaAudioGesture=useRef<((event: Event) => void) | null>(null);
   const game=route.screen==='game'?route.game:null;
+  const [presented,setPresented]=useState({game,ready:false});
+  if(presented.game!==game)setPresented({game,ready:false});
+  const sceneReady=presented.game===game&&presented.ready;
+  const showScene=useCallback(()=>setPresented(old=>old.game===game&&!old.ready?{game,ready:true}:old),[game]);
   const scene=game?TOWN_LOCATIONS[game]:null;
   useEffect(()=>{document.title=(scene?.title??'Зимний город')+' · PAIT Lab';},[scene]);
   const title=useRef<HTMLHeadingElement>(null);
@@ -198,9 +208,12 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   useLayoutEffect(()=>{
     setOverlay(null);
     clearTimeout(toastTimer.current);setToast('');
-    title.current?.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:'instant'});
   },[game]);
+  useLayoutEffect(()=>{
+    // The Figma Airlines briefing has its own autofocus in the native dialog.
+    if(sceneReady && !document.querySelector('dialog[open]'))title.current?.focus({preventScroll:true});
+  },[sceneReady,game]);
   const play=useCallback((cue:SoundCue)=>audio.current?.play(cue),[]);
   const showStars=useCallback((difference:number)=>{
     if(!difference)return;
@@ -240,7 +253,8 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={handleAudioGesture} onPointerUpCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
-    <header className="x-imm-top">
+    {!sceneReady&&<PageLoading scene={loadingScene(route)}/>}
+    <header className="x-imm-top" inert={!sceneReady}>
       <Button className="x-button x-imm-back" variant="secondary" size="lg" href={game?GAMES_URL:COURSE_URL}
         label={game?'К карте':'PAIT Lab'} icon={<Arrow back/>}
         onClick={e=>{
@@ -256,14 +270,15 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         <GameButton primary className="x-menu-toggle" aria-haspopup="dialog" aria-expanded={Boolean(overlay)} onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
       </nav>
     </header>
-    <div className="x-imm-arena" data-mode={game?'game':'town'}>
-      <div className="x-game-wrap" key={game??'town'}><GameError><Suspense fallback={<p role="status" className="x-game-load">Готовим площадку…</p>}>
-        {!game&&<TownMap stars={summary.stars} onTravel={travel} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
-        {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused} gesture={santaAudioGesture}/>}
+    <div className="x-imm-arena" data-mode={game?'game':'town'} inert={!sceneReady}>
+      <div className="x-game-wrap" key={game??'town'}><GameError onSettled={showScene}><Suspense fallback={null}>
+        {!game&&<TownMap stars={summary.stars} onTravel={travel} onReady={showScene} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
+        {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused} gesture={santaAudioGesture} onReady={showScene}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}
         {game==='airlines'&&<Airlines profileId={profile} progress={progress} settings={{...progress.settings,motion:!reduced,quality:low?'low':progress.settings.quality}}
           draft={current.current.drafts.airlines} saveDraft={saveDraft} commit={commit} buy={buy} sound={play} paused={paused}/>}
+        {game&&(game!=='santa'||profile==='guest')&&<SceneMounted onReady={showScene}/>}
       </Suspense></GameError></div>
     </div>
     {toast&&<span className="x-sr" role="status">{toast}</span>}

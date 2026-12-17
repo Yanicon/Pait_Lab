@@ -41,7 +41,7 @@ export function DemoT5CardAppear() {
         status={`Сдвиг ${Math.round(ty)} px · видимость ${Math.round(opacity * 100)}%`}
       >
         <div style={{ position: 'relative', width: '100%', minHeight: 260, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-          <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
+          <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-tile)', border: '1px dashed rgba(244,241,235,0.28)' }} />
           <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
               <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--stage-text)' }}>Сводка за неделю</span>

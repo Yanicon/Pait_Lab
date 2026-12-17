@@ -57,7 +57,7 @@
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
   box-shadow: var(--ui-overlay-shadow);
-  font: 600 var(--fs-small)/1.2 var(--font);
+  font: 400 var(--fs-body)/1.2 var(--font);
   transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out;
   cursor: pointer;
 }
@@ -73,9 +73,9 @@
   background: var(--ui-well);
   font-size: var(--fs-micro);
 }
-.town-place { display: grid; flex: 1; gap: 2px; text-align: start; min-width: 0; }
-.town-place small { color: var(--ui-muted); font: 450 var(--fs-micro)/1.2 var(--font); }
-.town-place strong { font-weight: 650; }
+.town-place { display: grid; flex: 1; gap: var(--sp-1); text-align: start; min-width: 0; }
+.town-place small { color: var(--ui-muted); font: 400 var(--fs-small)/1.2 var(--font); }
+.town-place strong { font-weight: 400; }
 .town-pin-arrow { color: var(--ui-muted); flex: none; }
 .town-progress-panel {
   position: absolute;
@@ -97,7 +97,7 @@
 }
 .town-progress-panel:has(.town-pause) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .town-status-content { display: grid; gap: var(--sp-1); }
-.town-progress-name { font: 650 var(--fs-small)/1.2 var(--font); }
+.town-progress-name { font: 650 var(--fs-body)/1.2 var(--font); }
 .town-next-star { color: var(--ui-muted); font-size: var(--fs-micro); line-height: 1.2; }
 .town-progress-count {
   display: flex;
@@ -118,7 +118,6 @@
     top: calc(var(--town-y) + var(--sp-1));
   }
   .town-pin .town-pin-arrow { display: none; }
-  .town-place strong { font-size: .8125rem; }
   .town-pin-dot { width: 22px; }
   .town-progress-panel { gap: var(--sp-2); padding: var(--sp-3); }
 }

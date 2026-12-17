@@ -6,14 +6,14 @@
    ============================================================ */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useReducedMotion } from 'framer-motion';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useAuth } from '../auth/AuthContext';
 import { validateNickname, authAdapter, profileIdForNickname } from '../auth/adapters/localAuth';
 import { Button, Field } from '../components/ui/Kit';
 import { BrandLockup } from './Brand';
-import { CourseArt, CourseFacts } from './CourseArt';
+import { CourseArt, CourseFacts, useCourseCoverReady } from './CourseArt';
+import { PageLoading } from '../components/ui/PageLoading';
 import { parseGamesRoute, useAppHash } from '../games/winterRoutes';
 import { mapMusicForProfile } from '../christmas/mapMusicIntro';
 import { cancelMapSoundtrack, startMapSoundtrack } from '../christmas/mapMusic';
@@ -22,20 +22,17 @@ import '../styles/editorial-home.css';
 
 export function Gate() {
   const { signIn } = useAuth();
-  const reduceMotion = useReducedMotion();
   const destination = parseGamesRoute(useAppHash());
   const gamesDestination = destination !== null;
   const [nickname, setNickname] = useState(() => authAdapter.lastNickname());
   const [error, setError] = useState<string | null>(null);
-  const [entering, setEntering] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const timer = useRef<number | null>(null);
+  const [coverReady, markCoverReady] = useCourseCoverReady();
+  const loading = !gamesDestination && !coverReady;
   useEffect(()=>{document.title='Вход · PAIT Lab';},[]);
-  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (entering) return;
     const problem = validateNickname(nickname);
     if (problem) {
       setError(problem);
@@ -46,21 +43,17 @@ export function Gate() {
     if (e.nativeEvent.isTrusted && destination?.screen === 'catalog' && mapMusicForProfile(profileIdForNickname(nickname))) startMapSoundtrack();
     if(e.nativeEvent.isTrusted && destination?.screen==='game' && destination.game==='santa')
       armSantaRoomAudio(profileIdForNickname(nickname));
-    setEntering(true);
-    // Состояние отправки не задерживает переход при уменьшенном движении.
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      try { signIn(nickname); } catch (err) {
-        cancelMapSoundtrack();
-        cancelArmedSantaRoomAudio(profileIdForNickname(nickname));
-        setError(err instanceof Error ? err.message : 'Не удалось войти');
-        setEntering(false);
-      }
-    }, reduceMotion ? 0 : 180);
+    try { signIn(nickname); } catch (err) {
+      cancelMapSoundtrack();
+      cancelArmedSantaRoomAudio(profileIdForNickname(nickname));
+      setError(err instanceof Error ? err.message : 'Не удалось войти');
+    }
   };
 
   return (
-    <div className="gate editorial-site">
+    <>
+    {loading && <PageLoading scene="home"/>}
+    <div className="gate editorial-site" inert={loading}>
       <header className="gate-bar">
         <div className="shell-rail gate-bar-inner">
           <BrandLockup />
@@ -93,17 +86,16 @@ export function Gate() {
                   if (error) setError(null);
                 }}
               />
-              <Button type="submit" size="lg" loading={entering} className="gate-btn">
-                {entering ? 'Входим…' : 'Начать учиться'}
-              </Button>
+              <Button type="submit" size="lg" className="gate-btn">Начать учиться</Button>
             </form>
           </div>
-          <CourseArt stillOnly={gamesDestination} />
+          <CourseArt stillOnly={gamesDestination} onReady={markCoverReady} />
         </Card>
       </main>
       <footer className="shell-rail gate-footer">
         <Text type="supporting">Прогресс сохраняется в этом браузере для каждого никнейма отдельно.</Text>
       </footer>
     </div>
+    </>
   );
 }

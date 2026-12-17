@@ -19,16 +19,22 @@ const periods=['Рождественский вечер','Первые огни'
 const destinationOrder=['santa','first','second','flight'] as const;
 const nightAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/night/'+file;
 const artAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/art/'+file+'.webp';
-type Props={ stars:number;onTravel:(destination:Destination)=>void;reducedMotion?:boolean;sound?:boolean;lowGraphics?:boolean;gameNames?:{first:string;second:string} };
+type Props={ stars:number;onTravel:(destination:Destination)=>void;onReady?:()=>void;reducedMotion?:boolean;sound?:boolean;lowGraphics?:boolean;gameNames?:{first:string;second:string} };
+
+function FallbackTown({onReady,...props}:Props){
+  // This effect commits only when the fallback scene's own lazy import resolves.
+  useLayoutEffect(()=>onReady?.(),[onReady]);
+  return <Fallback {...props}/>;
+}
 
 export default function TownMap(props:Props){
   const [unavailable,fail]=useState(false);
   return unavailable
-    ? <Suspense fallback={null}><Fallback {...props}/></Suspense>
+    ? <Suspense fallback={null}><FallbackTown {...props}/></Suspense>
     : <NightTown {...props} onError={()=>fail(true)}/>;
 }
 
-function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
+function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
   const visitorBounds=useRef<readonly VisitorBounds[]>([]);
   const [navigationBounds,setNavigationBounds]=useState<readonly VisitorBounds[]>([]);
@@ -52,6 +58,7 @@ function NightTown({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=f
   const [unavailablePlates,setUnavailablePlates]=useState<string[]>([]);
   const preferred=nightPlate(frame,stage);
   const plate=unavailablePlates.includes(preferred)?frame.plate.file:preferred;
+  useLayoutEffect(()=>{if(loaded&&loaded===plate)onReady?.();},[loaded,plate,onReady]);
   const selectedDepth=useRef(trainDepthKey(plate));
   selectedDepth.current=trainDepthKey(plate);
   const details=progressDetails(stage);

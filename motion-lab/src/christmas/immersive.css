@@ -40,18 +40,19 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   border-bottom: 1px solid var(--ui-line);
   background: var(--ui-surface);
 }
-.x-imm-route { display: grid; min-width: 0; gap: 2px; }
-.x-imm-route small { color: var(--ui-muted); font: 500 var(--fs-micro)/1.15 var(--font); }
+.x-imm-route { display: grid; min-width: 0; gap: var(--sp-1); }
+.x-imm-route small { color: var(--ui-muted); font: 400 var(--fs-small)/1.2 var(--font); }
 .x-imm-route h1 {
   margin: 0;
-  font: 650 clamp(1.05rem, 1.8vw, 1.38rem)/1.15 var(--font);
+  font: 650 var(--fs-h1)/1.1 var(--font);
+  color: inherit;
   letter-spacing: -.02em;
   outline: none;
 }
 .x-imm-top-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .x-imm-star {
   white-space: nowrap;
-  font: 650 var(--fs-small)/1.2 var(--font);
+  font: 600 var(--fs-body)/1.2 var(--font);
   font-variant-numeric: tabular-nums;
   background: var(--ui-well);
   padding: var(--sp-2) var(--sp-3);
@@ -95,7 +96,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   padding: var(--menu-pad);
   overflow: hidden;
   line-height: 1.4;
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
 }
 .town-overlay[open] {
   display: flex;
@@ -104,7 +105,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 }
 .x-dialog.town-overlay--awards { --menu-width: 48rem; }
 .town-overlay > header { flex: 0 0 auto; margin: 0; align-items: center; gap: var(--sp-2); }
-.town-overlay > header h2 { flex: 1; font: 650 clamp(1.12rem, 3vw, 1.375rem)/1.2 var(--font); }
+.town-overlay > header h2 { flex: 1; font: 650 var(--fs-h2)/1.2 var(--font); }
 .town-overlay > header h2:focus { outline: none; }
 .town-overlay > header .x-button { flex: none; }
 .town-overlay > .x-dialog-content {
@@ -166,6 +167,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 .x-settings legend {
   margin-inline-start: calc(-1 * var(--sp-1));
   padding-inline: var(--sp-1);
+  font-size: var(--fs-h3);
   font-weight: var(--font-weight-semibold);
   color: var(--ui-ink);
 }
@@ -234,7 +236,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
 }
 .x-award > p {
   margin: var(--sp-1) 0 0;
-  font-size: .8125rem;
+  font-size: var(--fs-small);
   line-height: 1.36;
   color: var(--ui-muted);
 }
@@ -260,9 +262,12 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   padding: var(--sp-3);
   border-radius: var(--ui-control);
 }
+@media (max-height: 822px) {
+  .x-imm-route h1 { font-size: var(--fs-h2); }
+}
 @media (max-width: 600px) {
   .x-imm-route small, .x-imm-back span:has(> .x-back-label) { display: none; }
-  .x-imm-route h1 { font-size: clamp(.94rem, 4vw, 1.125rem); }
+  .x-imm-route h1 { font-size: var(--fs-h3); }
   .x-imm-top { gap: var(--sp-2); }
   .x-imm-top .x-button { padding-inline: var(--sp-2); }
   .x-imm-back { width: var(--ui-control-min); }
@@ -280,7 +285,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
   .x-imm-menu-grid .x-button, .x-ranking-tabs .x-button { padding-inline: var(--sp-1); }
   /* A readable compact list on small phones instead of ten tall two-column cards. */
   .x-dialog.town-overlay--awards { --menu-gap: var(--sp-2); --menu-pad: var(--sp-3); }
-  .town-overlay--awards .x-awards { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .town-overlay--awards .x-awards { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
   .town-overlay--awards .x-award {
     position: relative;
     padding: calc(.75 * var(--sp-1)) var(--sp-5) calc(.75 * var(--sp-1)) var(--sp-1);
@@ -310,6 +315,7 @@ html:has(.x-immersive), body:has(.x-immersive), #root:has(.x-immersive) {
     --x-bar-size: calc(var(--ui-control-min) + 2 * var(--x-bar-pad) + 1px);
   }
   .x-imm-route small { display: none; }
+  .x-imm-route h1 { font-size: var(--fs-h3); }
 }
 @media (max-height: 420px) {
   .x-dialog.town-overlay {

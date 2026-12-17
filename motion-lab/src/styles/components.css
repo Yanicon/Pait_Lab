@@ -21,7 +21,7 @@
   max-width: 100%;
   border: 1px solid var(--ui-edge);
   border-radius: var(--ui-control);
-  font: 635 .85rem/1.26 var(--font);
+  font: 400 var(--fs-body)/1.26 var(--font);
   padding: .62rem var(--sp-4);
   transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
   white-space: normal;
@@ -46,7 +46,7 @@
 .btn-danger { background: var(--ui-error-bg); color: var(--ui-error); border-color: var(--ui-error-edge); }
 .btn-danger:not(:disabled):hover { background: var(--ui-error); color: var(--ui-surface); }
 .btn-lg { min-height: 48px; padding-inline: var(--sp-5); }
-.btn-sm { font-size: .79rem; padding-inline: var(--sp-3); }
+.btn-sm { font-size: var(--fs-body); padding-inline: var(--sp-3); }
 
 .btn .btn-spinner {
   width: 16px;
@@ -142,7 +142,7 @@
   gap: var(--sp-1);
   border-radius: var(--ui-tag);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: var(--fs-small);
   font-weight: 500;
   padding: 5px 10px;
   letter-spacing: var(--track-caps);
