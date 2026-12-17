@@ -13,6 +13,8 @@ export type ColorSenseProps = {
 type Feedback = { index: number; correct: boolean; until: number };
 const now = () => performance.now();
 const PRACTICE_GOAL = 10;
+const BONUS = `+${LIMITS.correct / 1000} с`;
+const PENALTY = `−${LIMITS.wrong / 1000} с`;
 
 export default function ColorSense({ best, onFinish, reducedMotion, sound = true, paused = false }: ColorSenseProps) {
   const [practice,setPractice] = useState(false);
@@ -113,7 +115,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
     active.current = run;
     if (sound) audio.current?.play(correct ? 'confirm' : 'error');
     if(!practiceRun.current)setTime(run.deadline - t); setTally(run.score);
-    setStatus(practiceRun.current?(correct?'Верно':'Попробуй ещё'):(correct ? '+5 с · верно' : '−3 с · промах'));
+    setStatus(practiceRun.current?(correct?'Верно':'Попробуй ещё'):(correct ? BONUS+' · верно' : PENALTY+' · промах'));
     if(practiceRun.current&&run.score>=PRACTICE_GOAL){finish(run);return;}
     if (t >= run.deadline) { finish(run); return; }
     const f = { index, correct, until: t + (reducedMotion ? 100 : 180) };
@@ -130,7 +132,6 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
   }
   const whole = Math.max(0, Math.ceil(time / 1000));
   const recentBest = practice ? displayBest : Math.max(displayBest,tally);
-  const maxLevel = LIMITS.maxGrid - 1;
   return <section className="x-csense" data-active={running} data-motion={!reducedMotion} data-practice={practice}
     onPointerUpCapture={armAudio} onClickCapture={armAudio} onKeyDownCapture={armAudio}>
     {!running ? <div className="x-csense-card play-dock play-surface">
@@ -141,7 +142,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
         <p>Точность <strong>{result.score + result.wrong ? Math.round(100 * result.score / (result.score + result.wrong)) : 0}%</strong> · рекорд <strong>{recentBest}</strong></p>
       </> : <>
         <QuickRules rules={[
-          ['Цель', 'Найди плитку другого оттенка.'],
+          ['Цель', 'Оттенки сближаются с каждым раундом.'],
           ['Как играть', <>Коснись плитки или выбери её стрелками и нажми <kbd>Enter</kbd>.</>],
           ['Время', <>Старт: <b>{LIMITS.start / 1000} с</b>. Верно: <b>+{LIMITS.correct / 1000} с</b>. Промах: <b>−{LIMITS.wrong / 1000} с</b>.</>],
         ]}/>
@@ -155,7 +156,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
       <header className="x-csense-hud play-surface">
         <dl className="x-csense-scores">
           <div className="x-csense-timer" data-hot={!practice&&whole <= 5}><dt>{practice?'Цель':'Время'}</dt><dd>{practice?PRACTICE_GOAL:<span role="timer" aria-label="Осталось секунд">{whole}<small> с</small></span>}</dd></div>
-          <div><dt>Уровень</dt><dd>{Math.min(maxLevel,board.size-1)}</dd></div>
+          <div><dt>Уровень</dt><dd>{board.level}</dd></div>
           <div><dt>Верно</dt><dd>{tally}</dd></div>
           <div><dt>Рекорд</dt><dd>{recentBest}</dd></div>
         </dl>
@@ -169,7 +170,7 @@ export default function ColorSense({ best, onFinish, reducedMotion, sound = true
             onFocus={() => setFocused(i)} onClick={() => pick(i)} onKeyDown={e => keys(e,i,board.size)}>{feedback?.index === i ? <span aria-hidden="true">{feedback.correct ? '✓' : '×'}</span> : practice&&i===board.odd?<span className="cs-practice-mark" aria-hidden="true">◈</span>:null}</button>)}
         </div>
       </div>
-      <p className="x-csense-footer play-surface"><span>{practice?'Тренировка · без рейтинга':board.size+' × '+board.size+' · другой оттенок'}</span><span role="status">{hold ? 'Пауза' : feedback && !practice ? (feedback.correct ? '+5 с · точно' : '−3 с · промах') : status}</span></p>
+      <p className="x-csense-footer play-surface"><span>{practice?'Тренировка · без рейтинга':board.size+' × '+board.size+' · другой оттенок'}</span><span role="status">{hold ? 'Пауза' : feedback && !practice ? (feedback.correct ? BONUS+' · точно' : PENALTY+' · промах') : status}</span></p>
     </>}
   </section>;
 }

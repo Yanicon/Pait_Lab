@@ -288,6 +288,7 @@
 .topic-lessons > li { display: flex; border-block-start: 1px solid var(--ui-line); }
 .lesson-row {
   display: grid;
+  min-block-size: max(var(--ui-control-min), 60px);
   grid-template-columns: 2ch minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-3);
