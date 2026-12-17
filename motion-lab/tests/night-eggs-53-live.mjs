@@ -18,16 +18,6 @@ try{
   const frame=()=>town.locator('.town-actors').evaluate(c=>c.toDataURL());
   const ids=['baubles','postcard','easing','type'];
   const egg=id=>town.locator('[data-easter="'+id+'"]');
-  const overflow=town.locator('.easter-compact');
-  const summary=overflow.locator('summary');
-  const closeOverflow=async()=>{if(await overflow.getAttribute('open').catch(()=>null)!==null)await summary.click();};
-  const show=async id=>{
-    const btn=egg(id);await btn.waitFor({state:'attached'});
-    if(await btn.getAttribute('data-easter-compact')!==null){
-      if(await overflow.getAttribute('open')===null)await summary.click();
-    }else if(await overflow.count()&&await overflow.getAttribute('open')!==null)await summary.click();
-    await btn.waitFor({state:'visible'});return btn;
-  };
   await town.locator('[data-easter]').first().waitFor({state:'attached'});
   await page.waitForFunction(()=>performance.getEntriesByName(new URL('christmas/night/night-station-53-wide.webp',document.baseURI).href).length>0);
   assert.equal(await town.locator('[data-easter]').count(),4,'Desktop still offers all four Easter actions');
@@ -40,9 +30,8 @@ try{
   await page.waitForTimeout(100);
 
   for(const [i,id] of ids.entries()){
-    const btn=await show(id);
-    if(await btn.getAttribute('data-easter-compact')===null)assert.equal(await btn.textContent(),'','No permanent label in the scene');
-    else assert.ok((await btn.textContent()).trim().length>0,'Overflow option has a visible label');
+    const btn=egg(id);
+    assert.equal(await btn.textContent(),'','No permanent label in the scene');
     assert.equal(await btn.getAttribute('title'),null);
     const before=await frame();
     if(i===0){await btn.focus();await btn.press('Enter');}
@@ -56,7 +45,6 @@ try{
     await page.waitForTimeout(65);
     assert.equal(await frame(),after,id+' static on pause');
   }
-  if(await overflow.count())await closeOverflow();
   assert.equal(await town.getAttribute('data-city-stars'),'0');
   if(process.env.PAIT_EGGS_SHOTS){
     await mkdir(process.env.PAIT_EGGS_SHOTS,{recursive:true});
@@ -71,26 +59,28 @@ try{
   await layoutPage.locator('.gate-form button[type=submit]').click();
   const layoutTown=layoutPage.locator('.winter-night[data-city-ready=yes]');
   await layoutTown.waitFor();
-  let workshopOnlyCount=0;
+  let directCount=0;
   for(const [width,height] of sizes){
     await layoutPage.setViewportSize({width,height});
     await layoutPage.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height]);
-    await layoutPage.waitForFunction(()=>document.querySelector('.winter-night[data-city-ready=yes]')?.querySelectorAll('[data-easter]').length>=3);
+    await layoutPage.waitForFunction(()=>document.querySelector('.winter-night[data-city-ready=yes]')?.querySelector('[data-easter=postcard]'));
     await layoutPage.waitForTimeout(170);
     const result=await layoutTown.evaluate(el=>{
-      const all=[...el.querySelectorAll('.town-pin,.market-stall,.easter-stall,.town-progress-panel,.easter-compact summary')],b=el.getBoundingClientRect();
+      const all=[...el.querySelectorAll('.town-pin,.market-stall,.easter-stall,.town-progress-panel')],b=el.getBoundingClientRect();
       const ids=[...el.querySelectorAll('[data-easter]')].map(e=>e.dataset.easter);
-      const world=[...el.querySelectorAll('.easter-stall')].map(e=>e.dataset.easter);
-      const menu=[...el.querySelectorAll('[data-easter-compact]')].map(e=>e.dataset.easter);
-      const hasMenu=Boolean(el.querySelector('.easter-compact'));
-      const other=['baubles','postcard','type'];
-      const expected=other.filter(id=>!world.includes(id));
+      const direct=[...el.querySelectorAll('[data-easter-marker]')].map(e=>e.dataset.easter);
+      // On very short and narrow maps the mail takes priority over optional
+      // decoration controls if there is not enough safe space for all three.
+      const other=b.width<=340&&b.height<=230?['postcard']:['baubles','postcard','type'];
       const p=all.map(n=>n.getBoundingClientRect()),errors=[];
       if(new Set(ids).size!==ids.length||other.some(id=>!ids.includes(id)))errors.push(['missing or duplicated action',ids]);
-      if(menu.includes('easing')||hasMenu!==(expected.length>0)||menu.join()!==expected.join())errors.push(['unexpected compact menu',menu,expected]);
+      if(direct.includes('easing')||el.querySelector('.easter-compact,[data-easter-compact],summary'))errors.push(['unexpected menu or workshop marker']);
+      for(const button of el.querySelectorAll('[data-easter-marker]')){
+        if(!button.getAttribute('aria-label')||!button.querySelector('svg'))errors.push(['unlabeled marker',button.dataset.easter]);
+      }
       for(let i=0;i<p.length;i++){
         const r=p[i];if(r.left<b.left-.5||r.top<b.top-.5||r.right>b.right+.5||r.bottom>b.bottom+.5)errors.push(['clipped',i]);
-        if(all[i].matches('.easter-stall,.market-stall,summary')){
+        if(all[i].matches('.easter-stall,.market-stall')){
           if(r.width<43.9||r.height<43.9)errors.push(['size',i]);
           if(!all[i].contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5)))errors.push(['occluded',i]);
         }
@@ -98,48 +88,30 @@ try{
           const s=p[j];if(r.left<s.right-.1&&s.left<r.right-.1&&r.top<s.bottom-.1&&s.top<r.bottom-.1)errors.push(['overlap',i,j]);
         }
       }
-      return {errors, workshopOnlyMissing:!world.includes('easing')&&expected.length===0};
+      return {errors,direct};
     });
     assert.deepEqual(result.errors,[],width+'×'+height+' hitboxes');
-    if(result.workshopOnlyMissing){
-      workshopOnlyCount++;
-      console.log(width+'×'+height+': workshop offscreen, no empty compact menu');
-      if(process.env.PAIT_EGGS_SHOTS)await layoutPage.screenshot({path:process.env.PAIT_EGGS_SHOTS+'/no-menu-'+width+'x'+height+'.png'});
-    }
+    directCount+=result.direct.length;
+    console.log(width+'×'+height+': '+(result.direct.join(', ')||'all available stops on the scene')+'; no menu');
   }
-  assert.ok(workshopOnlyCount>0,'An actual viewport lacks only the workshop and does not render a compact menu');
+  assert.ok(directCount>0,'Narrow layouts use the direct markers');
   await page.setViewportSize({width:390,height:844});
-  await page.waitForTimeout(180);
-  const palette=await show('baubles');
-  await palette.tap();assert.equal(await egg('baubles').getAttribute('aria-pressed'),'false');
-  if(await overflow.count())await closeOverflow();
+  const mail=egg('postcard');
+  await town.locator('[data-easter-marker][data-easter=postcard]').waitFor();
+  await mail.tap();
+  assert.equal(await mail.getAttribute('aria-pressed'),'false');
+  await mail.tap();
+  assert.equal(await mail.getAttribute('aria-pressed'),'true');
+  await town.getByRole('status').filter({hasText:'Пиксельная открытка доставлена на площадь'}).waitFor();
   for(const [width,height] of [[320,256],[530,266]]){
     await layoutPage.setViewportSize({width,height});
-    await layoutTown.locator('[data-easter-compact][data-easter=type]').waitFor({state:'attached'});
-    const trigger=layoutTown.locator('.easter-compact > summary');
-    await trigger.focus();
+    const direct=layoutTown.locator('[data-easter-marker][data-easter=postcard]');
+    await direct.waitFor();
+    await direct.focus();
+    await layoutPage.keyboard.press('Space');
+    assert.equal(await direct.getAttribute('aria-pressed'),'true');
     await layoutPage.keyboard.press('Enter');
-    const menu=layoutTown.locator('.easter-compact[open] > [role=group]');
-    await menu.waitFor();
-    assert.equal(await menu.evaluate(panel=>{
-      const r=panel.getBoundingClientRect(), map=panel.closest('.winter-town').getBoundingClientRect();
-      return r.left>=map.left&&r.right<=map.right&&r.top>=map.top&&r.bottom<=map.bottom&&panel.scrollHeight>panel.clientHeight;
-    }),true,width+'×'+height+' popup stays within map and scrolls inside');
-    await layoutPage.keyboard.press('Tab');
-    assert.equal(await menu.evaluate(el=>document.activeElement===el),true);
-    for(const action of await menu.getByRole('button').all()){
-      await layoutPage.keyboard.press('Tab');
-      assert.equal(await action.evaluate(el=>{
-        const r=el.getBoundingClientRect(),view=el.parentElement.getBoundingClientRect();
-        return document.activeElement===el&&r.top>=view.top-1&&r.bottom<=view.bottom+1&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-      }),true,width+'×'+height+' scrolled option is focused and clickable');
-      const before=await action.getAttribute('aria-pressed');
-      await layoutPage.keyboard.press('Space');
-      assert.notEqual(await action.getAttribute('aria-pressed'),before);
-    }
-    await layoutPage.keyboard.press('Escape');
-    await menu.waitFor({state:'hidden'});
-    assert.equal(await trigger.evaluate(el=>document.activeElement===el),true);
+    assert.equal(await direct.getAttribute('aria-pressed'),'false');
   }
   await layoutPage.close();
   await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
@@ -153,7 +125,7 @@ try{
     }));
   });
   assert.deepEqual(errors,[]);
-  console.log('World-only workshop and the other Easter actions, 19 hitbox layouts, pause/reduce and 0 stars verified. Hoof timeline has its own lifecycle test.');
+  console.log('World-only workshop and direct responsive markers, 19 hitbox layouts, touch/keyboard postcard, pause/reduce and 0 stars verified. Hoof timeline has its own lifecycle test.');
 }finally{
   await browser.close();await new Promise(r=>host.httpServer.close(r));
 }

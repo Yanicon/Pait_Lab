@@ -9,7 +9,7 @@ import { paintNightSnow } from './nightSnowfall';
 import { fetchTrainDepth, fetchVehicleDepth, trainDepthKey } from './trainDepth';
 import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
-import { compactEggEntries, compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
+import { easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
 import { sceneGeometry } from './easterArt';
 import { festivalLayout, marketTarget, marketUnit, stalls, type Market } from './festivalLife';
 import { useTownProgressClearance } from './useTownProgressClearance';
@@ -56,7 +56,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
   const [festivalReady,setFestivalReady]=useState(false);
   const [eggs,setEggs]=useState<Eggs>(initialEggs),[spots,setSpots]=useState<Spot[]>([]);
   const [notice,setNotice]=useState('');
-  const [compactControl,setCompactControl]=useState<{left:number;top:number}|null>(null);
   useEffect(()=>{
     if(!notice)return;
     const timeout=setTimeout(()=>setNotice(''),2450);
@@ -380,8 +379,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       refresh.current();
       const next=eggLayout(frame,widgetObstacles,projection.u);
       setSpots(before=>JSON.stringify(before)===JSON.stringify(next)?before:next);
-      const control=compactEggEntries(next).length?compactEggTarget(frame,widgetObstacles,next):null;
-      setCompactControl(before=>before?.left===control?.left&&before?.top===control?.top?before:control);
     };
     const layout=new ResizeObserver(measure);
     layout.observe(root);nodes.forEach(n=>layout.observe(n));
@@ -398,21 +395,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     lastTravel.current=t;onTravel(id);
   }
   const fair=festivalLayout(frame,navigationBounds);
-  const compactEntries=compactEggEntries(spots);
-  const compactMenu=compactControl&&(()=>{
-    // Match the style's 44px trigger and 4px gap; leave room for focus rings.
-    const trigger=44,gap=4,edge=4;
-    const {left,top}=compactControl;
-    const width=Math.min(192,frame.w-2*edge);
-    const above=top-edge-gap,below=frame.h-top-trigger-edge-gap;
-    const anchorLeft=left+trigger/2<frame.w/2?left:left+trigger-width;
-    const menuLeft=Math.max(edge,Math.min(anchorLeft,frame.w-edge-width));
-    return {
-      up:above>below,
-      style:{...compactControl,'--egg-menu-left':(menuLeft-left)+'px',
-        '--egg-menu-width':width+'px','--egg-menu-height':Math.max(0,above,below)+'px'} as CSSProperties,
-    };
-  })();
   const compact=frame.h<305;
   const railHud=shortRailControls(frame.w,frame.h);
   const floatingMidLandscape=!railHud&&frame.plate.width===1640&&frame.w>=680&&frame.w<1150;
@@ -524,23 +506,16 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         const item=easterSpots.find(p=>p.id===spot.id)!;
         return <button key={spot.id} type="button" className="easter-stall" data-easter={spot.id}
           aria-label={item.label} aria-pressed={eggs[spot.id].on} style={eggTarget(spot)}
-          onClick={()=>toggleEgg(spot.id)}/>;
+          data-easter-marker={spot.marker||undefined} onClick={()=>toggleEgg(spot.id)}>
+          {spot.marker&&<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none"
+            stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            {spot.id==='postcard'?<><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></>:
+              spot.id==='baubles'?<><circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3m-2-3V3m-5 12c3 0 5-1 7-3"/></>:
+              <path d="M5 6h14m-7 0v13m-4 0h8M5 6v3m14-3v3"/>}
+          </svg>}
+        </button>;
       })}
     </div>}
-    {festivalReady&&compactMenu&&compactEntries.length>0&&<details className="easter-compact"
-      data-side-y={compactMenu.up?'up':'down'} style={compactMenu.style} onKeyDown={event=>{
-        if(event.key!=='Escape'||!event.currentTarget.open)return;
-        event.preventDefault();event.stopPropagation();
-        event.currentTarget.open=false;
-        event.currentTarget.querySelector('summary')?.focus({preventScroll:true});
-      }}>
-      <summary aria-label="Секреты зимнего города">✧</summary>
-      <div role="group" aria-label="Секреты за краем карты" tabIndex={0}>
-        {compactEntries.map(p=>
-          <button key={p.id} type="button" data-easter={p.id} data-easter-compact aria-pressed={eggs[p.id].on}
-            onClick={()=>toggleEgg(p.id)}>{p.label}</button>)}
-      </div>
-    </details>}
     <div className="town-progress-panel">
       <div className="town-status-content">
         <span className="town-progress-name">{periods[stage]}</span>

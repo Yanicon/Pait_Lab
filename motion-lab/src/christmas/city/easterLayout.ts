@@ -9,13 +9,8 @@ export const easterSpots=[
 export type EggId=typeof easterSpots[number]['id'];
 export type Eggs=Record<EggId,{on:boolean;at:number}>;
 export type Rect={left:number;top:number;right:number;bottom:number};
-export type Spot={x:number;y:number;size:number;id:EggId};
+export type Spot={x:number;y:number;size:number;id:EggId;marker?:true};
 export const initialEggs=()=>Object.fromEntries(easterSpots.map(p=>[p.id,{on:false,at:0}])) as Eggs;
-// The workshop is a world-only interaction; it never creates an overflow row.
-export function compactEggEntries(spots: readonly Spot[]) {
-  return easterSpots.filter(({id})=>id!=='easing'&&!spots.some(spot=>spot.id===id));
-}
-
 const touches=(a:Rect,b:Rect,gap:number)=>a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
 export function eggLayout(f:NightFrame,forbidden:Rect[],scale:number):Spot[]{
   const result:Spot[]=[],obstacles=forbidden.slice();
@@ -30,20 +25,24 @@ export function eggLayout(f:NightFrame,forbidden:Rect[],scale:number):Spot[]{
       result.push({x,y,size,id});obstacles.push(rect);break;
     }
   }
+  // Clipped stations get a direct marker near their world position rather
+  // than a second menu. Keep the workshop discovery on the world only.
+  const half=22,edge=6;
+  for(const id of ['postcard','baubles','type'] as const){
+    if(result.some(spot=>spot.id===id))continue;
+    const [u,v]=scene.sites[id].at;
+    const idealX=Math.max(edge+half,Math.min(f.w-edge-half,f.left+u*f.s));
+    const idealY=Math.max(edge+half,Math.min(f.h-edge-half,f.top+v*f.s));
+    let best:Spot|undefined,bestRect:Rect|undefined,score=Infinity;
+    for(let y=edge+half;y+half<=f.h-edge;y+=4)for(let x=edge+half;x+half<=f.w-edge;x+=4){
+      const cost=(x-idealX)**2+(y-idealY)**2;
+      if(cost>=score)continue;
+      const rect={left:x-half,top:y-half,right:x+half,bottom:y+half};
+      if(obstacles.some(r=>touches(rect,r,4)))continue;
+      best={x,y,size:40,id,marker:true};bestRect=rect;score=cost;
+    }
+    if(best&&bestRect){result.push(best);obstacles.push(bestRect);}
+  }
   return result;
 }
 export function eggTarget(s:Spot){return {left:s.x,top:s.y,width:Math.max(44,s.size+4),height:Math.max(44,s.size+4)};}
-export function compactEggTarget(f:NightFrame,forbidden:Rect[],spots:Spot[]){
-  const obstacles=forbidden.concat(spots.map(s=>{
-    const t=eggTarget(s);
-    return {left:s.x-t.width/2,top:s.y-t.height/2,right:s.x+t.width/2,bottom:s.y+t.height/2};
-  }));
-  let best:{left:number;top:number}|null=null, score=Infinity;
-  for(let y=6;y+44<=f.h-6;y+=8)for(let x=6;x+44<=f.w-6;x+=8){
-    const r={left:x,top:y,right:x+44,bottom:y+44};
-    if(obstacles.some(o=>touches(r,o,2)))continue;
-    const cost=Math.hypot((f.w-50-x)*.74,y-6);
-    if(cost<score){score=cost;best={left:x,top:y};}
-  }
-  return best;
-}
