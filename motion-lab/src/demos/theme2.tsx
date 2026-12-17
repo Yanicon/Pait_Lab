@@ -1,6 +1,6 @@
 /* PAIT Lab — Кривые и скорость. График и пример читают одну шкалу времени. */
-import { useMemo, useState, type CSSProperties } from 'react';
-import { useClock } from './useClock';
+import { useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useClock, usePrefersReducedMotion } from './useClock';
 import { DemoCard, DemoStage, PlaybackBar, Param } from './ui';
 import { type CurvePreset, type EasingFn, getPreset, backPreset } from './motion';
 import './theme2.css';
@@ -104,83 +104,88 @@ function CurveExample({ lesson, progress }: { lesson: CurveId; progress: number 
   );
 }
 
-type FlowId = 'ease-in' | 'ease-out' | 'ease-in-out';
+type FlowId = 'ease-in-out';
+type SavePhase = 'idle' | 'enter' | 'hold' | 'exit';
+const SAVE_LEAD = 600;
+const SAVE_HOLD = 1100;
+const SAVE_TAIL = 650;
 type FlowPhase = 'before' | 'moving' | 'after';
 
 const FLOW_HOLDS: Record<FlowId, { before: number; after: number }> = {
-  'ease-in': { before: 1400, after: 850 },
-  'ease-out': { before: 620, after: 1080 },
   'ease-in-out': { before: 800, after: 950 },
 };
 
 function isFlow(id: CurveId): id is FlowId {
-  return id === 'ease-in' || id === 'ease-out' || id === 'ease-in-out';
+  return id === 'ease-in-out';
 }
 
-function FlowIcon({ name }: { name: 'link' | 'copy' | 'check' | 'more' | 'chevron' | 'file' }) {
+function FlowIcon({ name }: { name: 'check' | 'chevron' }) {
   return (
     <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor"
       strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {name === 'link' && <path d="M7 5.5 9 3.6a2.3 2.3 0 0 1 3.3 3.3l-2 2M9 10.5l-2 1.9a2.3 2.3 0 0 1-3.3-3.3l2-2M6.5 9.5l3-3" />}
-      {name === 'copy' && <><rect x="5" y="5" width="8" height="8" rx="1.5" /><path d="M10 3H4a1 1 0 0 0-1 1v6"/></>}
       {name === 'check' && <path d="m3.3 8 3.1 3.1 6.3-6.3"/>}
       {name === 'chevron' && <path d="m4 6 4 4 4-4"/>}
-      {name === 'file' && <><path d="M9 2.5H4.4A1.4 1.4 0 0 0 3 3.9v8.2a1.4 1.4 0 0 0 1.4 1.4h7.2a1.4 1.4 0 0 0 1.4-1.4V6.4z"/><path d="M9 2.5v4h4"/></>}
-      {name === 'more' && <path d="M4 8h.1M8 8h.1M12 8h.1" strokeWidth="2"/>}
     </svg>
   );
 }
 
-function InterfaceFlow({ id, progress, phase, setupMs }: {
-  id: FlowId;
+function SaveExample({ progress, phase, onSave }: {
+  progress: number;
+  phase: SavePhase;
+  onSave: () => void;
+}) {
+  const hiddenFraction = phase === 'enter' ? 1 - progress : phase === 'exit' ? progress : phase === 'idle' ? 1 : 0;
+  return (
+    <div className="curve-save-example" data-example-progress={progress} data-curve-phase={phase}>
+      <button type="button" className="curve-flow-button curve-save-button" onClick={onSave}>Сохранить</button>
+      <div className="curve-save-toast" data-curve-object hidden={phase === 'idle'}
+        style={{ transform: `translateY(calc(-${100 * hiddenFraction}% - ${12 * hiddenFraction}px))` }}>
+        <span className="curve-save-check"><FlowIcon name="check" /></span>
+        Успешно сохранено
+      </div>
+    </div>
+  );
+}
+
+function MenuExample({ open, progress, onToggle, onClose }: {
+  open: boolean;
+  progress: number;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeAndFocus = () => {
+    onClose();
+    trigger.current?.focus();
+  };
+  return (
+    <div className="curve-menu-example" data-example-progress={progress} onKeyDown={event => {
+      if (event.key === 'Escape' && open) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeAndFocus();
+      }
+    }}>
+      <button ref={trigger} type="button" className="curve-flow-button curve-save-button curve-menu-trigger"
+        aria-expanded={open} aria-controls={menuId} onClick={onToggle}>
+        Действия <FlowIcon name="chevron" />
+      </button>
+      <div id={menuId} className="curve-menu-dropdown" data-curve-object hidden={!open}
+        style={{ transform: `translateY(${12 * (progress - 1)}px)`, opacity: progress }}>
+        <button type="button" onClick={closeAndFocus}>Отправить</button>
+        <button type="button" onClick={closeAndFocus}>Скачать</button>
+      </div>
+    </div>
+  );
+}
+
+function InterfaceFlow({ progress, phase }: {
   progress: number;
   phase: FlowPhase;
-  setupMs: number;
 }) {
   const started = phase !== 'before';
   const after = phase === 'after';
-  if (id === 'ease-in') {
-    // Короткое подтверждение уже показано до выхода, только выход считается по Ease In.
-    const copied = started || setupMs >= 440;
-    return (
-      <div className="curve-example curve-flow curve-flow--copy" data-example-progress={progress} data-curve-phase={phase}>
-        <div className="curve-flow-top"><FlowIcon name="link" /><span>Доступ по ссылке</span></div>
-        <div className="curve-flow-copy-body">
-          <span className="curve-flow-muted">Ссылка на отчёт</span>
-          <div className="curve-flow-field">team.example/report</div>
-          <span className="curve-flow-button" data-activated={copied}>
-            <FlowIcon name={copied ? 'check' : 'copy'} /> {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
-          </span>
-        </div>
-        <div className="curve-flow-toast-slot">
-          <div className="curve-flow-toast" data-curve-object hidden={!copied || after}
-            style={{ transform: `translateX(${progress * 111}%)` }}>
-            <span className="curve-flow-toast-check"><FlowIcon name="check" /></span>
-            <div><b>Готово</b><span>Вставьте ссылку в чат</span></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (id === 'ease-out') {
-    return (
-      <div className="curve-example curve-flow curve-flow--menu" data-example-progress={progress} data-curve-phase={phase}>
-        <div className="curve-flow-top"><FlowIcon name="file" /><span>Документы</span></div>
-        <div className="curve-flow-document">
-          <div><b>Отчёт за декабрь</b><span>Обновлён сегодня</span></div>
-          <span className="curve-flow-button" data-activated={started}>
-            Действия <FlowIcon name="chevron" />
-          </span>
-        </div>
-        <div className="curve-flow-dropdown" data-curve-object hidden={!started}
-          style={{ transform: `translateY(${12 * (progress - 1)}px)`, opacity: progress }}>
-          <span>Переименовать</span>
-          <span>Скачать</span>
-          <span>Переместить</span>
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="curve-example curve-flow curve-flow--board" data-example-progress={progress} data-curve-phase={phase}>
       <div className="curve-flow-top">
@@ -202,8 +207,6 @@ function InterfaceFlow({ id, progress, phase, setupMs }: {
 }
 
 const FLOW_STATUS: Record<FlowId, Record<FlowPhase, string>> = {
-  'ease-in': { before: 'Копирование ссылки', moving: 'Уведомление уходит', after: 'Ссылка в буфере обмена' },
-  'ease-out': { before: 'Меню закрыто', moving: 'Меню открывается', after: 'Меню открыто: можно выбрать действие' },
   'ease-in-out': { before: 'Задача в работе', moving: 'Задача переходит в «Готово»', after: 'Задача выполнена' },
 };
 
@@ -216,15 +219,15 @@ const CURVE_LESSONS = {
   },
   'ease-in': {
     duration: 800,
-    label: 'Уход уведомления «Скопировано»',
+    label: 'Подтверждение сохранения',
     graphHint: 'В начале наклон небольшой. Ближе к концу линия становится круче: уведомление разгоняется.',
-    exampleHint: 'Копируем ссылку. Подтверждение успевает прочитаться, затем уведомление ускоряется и уходит за край. Кнопка сохраняет отметку «Ссылка скопирована».',
+    exampleHint: '',
   },
   'ease-out': {
     duration: 500,
     label: 'Появление меню под кнопкой',
     graphHint: 'Крутой подъём в начале даёт быстрый отклик. У цели линия выравнивается.',
-    exampleHint: 'После нажатия «Действия» меню сразу появляется под кнопкой. К концу оно почти не смещается, и пункты легко прочитать.',
+    exampleHint: '',
   },
   'ease-in-out': {
     duration: 800,
@@ -244,20 +247,51 @@ function CurveLab({ id }: { id: CurveId }) {
   const lesson = CURVE_LESSONS[id];
   const [duration, setDuration] = useState(lesson.duration);
   const [overshoot, setOvershoot] = useState(1.7);
+  const save = id === 'ease-in';
+  const menu = id === 'ease-out';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const reduced = usePrefersReducedMotion();
   const flow = isFlow(id);
   const holds = flow ? FLOW_HOLDS[id] : { before: 0, after: 0 };
-  const cycle = useClock(duration + holds.before + holds.after, { autoplay: true, loop: true });
-  const movementMs = Math.max(0, Math.min(duration, cycle.t - holds.before));
+  const exitStart = SAVE_LEAD + duration + SAVE_HOLD;
+  const cycleLength = save ? exitStart + duration + SAVE_TAIL : duration + holds.before + holds.after;
+  const cycle = useClock(cycleLength, { autoplay: !menu, loop: !menu });
+  const openMenu = () => {
+    setMenuOpen(true);
+    if (reduced) cycle.seek(duration);
+    else cycle.replay();
+  };
+  const closeMenu = () => {
+    setMenuOpen(false);
+    cycle.pause();
+    cycle.seek(0);
+  };
+  const savePhase: SavePhase = cycle.t < SAVE_LEAD ? 'idle'
+    : cycle.t < SAVE_LEAD + duration ? 'enter'
+    : cycle.t < exitStart ? 'hold'
+    : cycle.t < exitStart + duration ? 'exit' : 'idle';
+  const legStart = cycle.t >= exitStart ? exitStart : SAVE_LEAD;
+  const movementMs = Math.max(0, Math.min(duration, cycle.t - (save ? legStart : holds.before)));
   // seek() нормализует время; допуск не оставляет отметку 100% в фазе движения из-за округления.
   const phase: FlowPhase = cycle.t < holds.before - .001 ? 'before'
     : cycle.t >= holds.before + duration - .001 ? 'after' : 'moving';
   // Шкала показывает время именно перехода. Задержки контекста не входят в выбранную длительность.
-  const clock = flow ? {
+  const clock = save || flow ? {
     ...cycle,
     t: movementMs,
     duration,
     progress: movementMs / duration,
-    seek: (ms: number) => cycle.seek(holds.before + ms),
+    seek: (ms: number) => cycle.seek((save ? legStart : holds.before) + ms),
+  } : menu ? {
+    ...cycle,
+    toggle: () => {
+      if (!menuOpen) openMenu();
+      else cycle.toggle();
+    },
+    seek: (ms: number) => {
+      if (ms > 0) setMenuOpen(true);
+      cycle.seek(ms);
+    },
   } : cycle;
   const preset = useMemo(() => id === 'spring' ? backPreset(overshoot) : getPreset(id), [id, overshoot]);
   const progress = preset.fn(clock.progress);
@@ -266,7 +300,7 @@ function CurveLab({ id }: { id: CurveId }) {
 
   return (
     <DemoCard>
-      <div className="curve-panels">
+      <div className="curve-panels" data-curve-menu={menu || undefined}>
         <DemoStage
           caption="Кривая"
           label={`График ${preset.label}`}
@@ -280,10 +314,13 @@ function CurveLab({ id }: { id: CurveId }) {
           caption="Пример"
           label={lesson.label}
           hint={lesson.exampleHint}
-          status={exampleStatus}
+          status={save || menu ? undefined : exampleStatus}
           className="curve-panel"
         >
-          {flow ? <InterfaceFlow id={id} progress={progress} phase={phase} setupMs={cycle.t} />
+          {save ? <SaveExample progress={progress} phase={savePhase}
+            onSave={() => cycle.seek(cycle.playing ? SAVE_LEAD : SAVE_LEAD + duration)} />
+            : menu ? <MenuExample open={menuOpen} progress={progress} onToggle={menuOpen ? closeMenu : openMenu} onClose={closeMenu} />
+            : flow ? <InterfaceFlow progress={progress} phase={phase} />
             : <CurveExample lesson={id} progress={progress} />}
         </DemoStage>
       </div>
