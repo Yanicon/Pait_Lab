@@ -17,11 +17,14 @@ try{
   await page.waitForFunction(()=>Number(document.querySelector('.winter-night')?.dataset.cityFrames)>=8);
   const a=await frame();await page.waitForTimeout(380);
   assert.notEqual(await frame(),a,'live train and village effects are moving');
-  await page.getByRole('button',{name:'Приостановить анимацию города'}).click();
+  assert.equal(await town.getByRole('button').count(),4);
+  assert.equal(await town.getByRole('progressbar').count(),1);
+  assert.equal(await page.getByRole('button',{name:'Меню',exact:true}).count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await town.and(page.locator('[data-city-motion=reduced]')).waitFor();
   await page.waitForTimeout(110);
   const frozen=await frame();await page.waitForTimeout(400);assert.equal(await frame(),frozen,'pause stops live overlays');
-  await page.getByRole('button',{name:'Возобновить анимацию города'}).click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.waitForTimeout(300);assert.notEqual(await frame(),frozen);
   const counter=await page.getByLabel('0 из 120 звёзд').textContent();
   for(const [name,slug] of [['Дом Санты','santa-house'],['Color Sense','color-sense'],['Color Gessr','color-gessr'],['Figma Airlines','figma-airlines']]){
@@ -35,7 +38,11 @@ try{
       await cabin.evaluate(image=>image.decode());
       assert.match(await cabin.evaluate(image=>image.currentSrc),/santa\/(?:poster|room-cycles)\.webp$/);
     }
-    await page.getByRole('link',{name:'К карте',exact:true}).click();
+    if(slug==='figma-airlines')await page.getByRole('dialog',{name:'Перед вылетом'}).press('Escape');
+    else {
+      await page.getByRole('button',{name:'Меню',exact:true}).waitFor();
+      await page.getByRole('link',{name:'К карте',exact:true}).click();
+    }
     await town.waitFor();
   }
   assert.equal(await page.getByLabel('0 из 120 звёзд').textContent(),counter,'entering the cabin does not alter progress');
@@ -53,5 +60,5 @@ try{
   await page.waitForTimeout(110);
   const reduced=await frame();await page.waitForTimeout(380);assert.equal(await frame(),reduced);
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  console.log('Night plate, Blender train, pause and reduced-motion behavior, portrait plate, four destinations and the responsive Cycles Santa greeting all verified.');
+  console.log('Minimal map, Blender train, system reduced-motion behavior, portrait plate, four destinations and the responsive Cycles Santa greeting all verified.');
 }finally{await b.close();await new Promise(r=>host.httpServer.close(r));}

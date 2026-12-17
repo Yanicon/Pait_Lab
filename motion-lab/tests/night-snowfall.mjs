@@ -31,7 +31,6 @@ try {
     for(let i=3;i<pix.length;i+=4){if(pix[i]>8)lit++;checksum=(checksum+pix[i]*i)%1000000007;}
     return {lit,checksum,coverage:lit/(c.width*c.height),size:c.width*c.height};
   });
-  const control=labels=>page.getByRole('button',{name:labels,exact:true});
   for(const [width,height] of [[320,568],[390,844],[568,320],[768,1024],[980,700],[1440,900],[2048,1080]]){
     await page.setViewportSize({width,height});await page.waitForTimeout(180);
     const a=await sample();await page.waitForTimeout(150);const b=await sample();
@@ -58,10 +57,7 @@ try {
   await page.waitForTimeout(140);
   assert.notEqual((await sample()).checksum,concealed.checksum);
   await page.setViewportSize({width:1440,height:900});
-  const pause=control('Приостановить анимацию города'),resume=control('Возобновить анимацию города');
-  await pause.click();await resume.waitFor();await page.waitForTimeout(100);
-  const held=await sample();await page.waitForTimeout(300);assert.deepEqual(await sample(),held);
-  await resume.click();await pause.waitFor();await page.waitForTimeout(200);assert.notEqual((await sample()).checksum,held.checksum);
+  assert.equal(await town.locator('.town-pause').count(),0);
   await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>document.querySelector('.winter-night')?.dataset.cityMotion==='reduced');
   assert.equal((await sample()).lit,0);
   await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForFunction(()=>document.querySelector('.winter-night')?.dataset.cityMotion==='animated');assert.ok((await sample()).lit>=8);
@@ -70,5 +66,5 @@ try {
   await page.getByRole('link',{name:'К карте',exact:true}).click();await town.waitFor();
   assert.ok((await sample()).lit>=8);
   assert.deepEqual(errors,[]);
-  console.log('Snowfall: drifting at 7 viewports, stable pause and hidden-tab guard, immediate system reduced motion, no intercepted clicks, back restores snow.');
+  console.log('Snowfall: drifting at 7 viewports, hidden-tab guard, immediate system reduced motion, no intercepted clicks, back restores snow.');
 }finally{await browser.close();await new Promise(r=>host.httpServer.close(r));}

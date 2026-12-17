@@ -16,41 +16,13 @@ try{
   await page.locator('.gate-form input').fill('Village QA');
   await page.locator('.gate-form button[type=submit]').click();
   const town=page.locator('.winter-night[data-city-ready=yes][data-train-art=blender]');
-  const cocoa=town.getByRole('button',{name:'Ларёк «Какао»'});
-  const gifts=town.getByRole('button',{name:'Ларёк «Подарки»'});
-  await cocoa.waitFor();
-  await town.getByRole('button',{name:'Figma Airlines',exact:true}).focus();
-  await page.keyboard.press('Tab');
-  assert.ok(await cocoa.evaluate(node=>document.activeElement===node&&getComputedStyle(node).outlineStyle==='solid'),'Tab must show a visible focus ring');
-  for (const stall of [cocoa,gifts]) {
-    assert.equal(await stall.textContent(),'','No kiosk label belongs on the map');
-    assert.equal(await stall.getAttribute('title'),null,'No tooltip belongs on the map');
-    assert.equal(await stall.evaluate(node=>node.childElementCount),0);
-  }
-  assert.equal(await town.locator('.town-market').getByRole('status').evaluate(node=>node.offsetWidth),1,'Status announcements must not create visible map labels');
+  await town.waitFor();
+  assert.equal(await town.locator('.town-market,.market-stall').count(),0,'The market is now scenery, not part of the map UI');
   const frame=()=>town.locator('.town-actors').evaluate(c=>c.toDataURL());
-  await town.getByRole('button',{name:'Приостановить анимацию города'}).click();
   await page.waitForTimeout(300);
   const closed=await frame();
-  await cocoa.press('Enter');
-  await page.waitForTimeout(100);
-  const drinks=await frame();
-  assert.ok(drinks!==closed,'Serving cocoa must change the canvas independently of the clock');
-  assert.equal(await cocoa.getAttribute('aria-pressed'),'true');
-  await gifts.tap();
-  await page.waitForTimeout(120);
-  const parcels=await frame();
-  assert.ok(parcels!==drinks,'Opening gifts must add parcels while paused');
-  await page.waitForTimeout(400);
-  assert.ok(await frame()===parcels,'The festival must respect pause');
-  await cocoa.click();
-  await gifts.press('Space');
-  await page.waitForTimeout(120);
-  assert.ok(await frame()===closed,'Both counters can be closed without changing the map clock');
-  assert.equal(await town.getAttribute('data-city-stars'),'0');
-  await town.getByRole('button',{name:'Возобновить анимацию города'}).click();
   await page.waitForTimeout(300);
-  assert.ok(await frame()!==closed);
+  assert.notEqual(await frame(),closed,'Decorative scenes continue to animate without buttons');
   // Paint several phases of just the festivities, not train/snow, with the
   // production renderer and decoded game atlas. Compare bounded play areas.
   const {outputFiles}=await build({
@@ -103,16 +75,15 @@ try{
   for(const [width,height] of sizes){
     await page.setViewportSize({width,height});
     await page.waitForTimeout(160);
-    await cocoa.waitFor();
+    await town.waitFor();
     const failures=await town.evaluate(el=>{
-      const controls=[...el.querySelectorAll('.town-pin,.market-stall,.town-progress-panel')];
+      const controls=[...el.querySelectorAll('.town-pin,.town-progress-panel')];
       const bounds=el.getBoundingClientRect();
       const rects=controls.map(n=>n.getBoundingClientRect());
       const problems=[];
       for(const [i,r] of rects.entries()){
         if(r.left<bounds.left-.5||r.top<bounds.top-.5||r.right>bounds.right+.5||r.bottom>bounds.bottom+.5) problems.push(['clipped',i]);
-        if(controls[i].matches('.market-stall')){
-          if(r.width<44-.1||r.height<44-.1)problems.push(['target too small',i]);
+        if(controls[i].matches('.town-pin')){
           const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
           if(!controls[i].contains(hit))problems.push(['obscured',i]);
         }
@@ -127,23 +98,22 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
   await town.and(page.locator('[data-city-motion=reduced]')).waitFor();
-  await gifts.tap();
-  await cocoa.tap();
   await page.waitForTimeout(200);
   const still=await frame();
   await page.waitForTimeout(340);
   assert.ok(await frame()===still);
-  assert.equal(await town.locator('.market-stall[aria-pressed=true]').count(),2);
+  assert.equal(await town.locator('.market-stall').count(),0);
   assert.equal(await town.getAttribute('data-city-stars'),'0');
   for(const name of ['Дом Санты','Color Sense','Color Gessr','Figma Airlines']){
     await town.getByRole('button',{name,exact:true}).tap();
     await page.getByRole('heading',{name,exact:true,level:1}).waitFor();
-    await page.getByRole('link',{name:'К карте',exact:true}).tap();
-    await cocoa.waitFor();
+    if(name==='Figma Airlines')await page.getByRole('dialog',{name:'Перед вылетом'}).press('Escape');
+    else await page.getByRole('link',{name:'К карте',exact:true}).tap();
+    await town.waitFor();
   }
   assert.equal(await town.getAttribute('data-city-stars'),'0');
   assert.deepEqual(errors,[]);
-  console.log('Market keyboard/touch, reversible activity, pauses, isolated animation regions, '+sizes.length+' viewports and all four mobile routes verified.',result);
+  console.log('Decorative market without controls, reduced motion, isolated animation regions, '+sizes.length+' viewports and all four mobile routes verified.',result);
 } finally {
   await browser.close();
   await new Promise(resolve=>host.httpServer.close(resolve));

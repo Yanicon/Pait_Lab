@@ -1,6 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { GameButton } from '../kit';
 import { winterMaterial } from '../materialAssets';
 import { LAP_SECONDS } from './railPath';
 import { actorCount, lifeStage, paintLife } from './animation';
@@ -37,7 +36,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
   useTownProgressClearance(panel);
   const clock=useRef(0), travelLock=useRef(-Infinity);
   const enabled=useRef(sound);enabled.current=sound;
-  const [canvas,setCanvas]=useState(false), [viewport,setViewport]=useState(()=>metric(1000,620)), [paused,setPaused]=useState(false);
+  const [canvas,setCanvas]=useState(false), [viewport,setViewport]=useState(()=>metric(1000,620));
   const [plazaReady,setPlazaReady]=useState(false);
   const usePlaza=canvas&&plazaReady&&!lowGraphics;
   const earned=limit(stars), stage=lifeStage(earned), next=milestone[stage];
@@ -62,7 +61,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
       paintBase(c,m,earned,lowGraphics,usePlaza,snow);
       if(snow.complete&&snow.naturalWidth>0)view.dataset.snowMaterial='polyhaven';
     };
-    const still=()=>reducedMotion||media.matches||paused;
+    const still=()=>reducedMotion||media.matches;
     const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;last=0;lastPaint=-Infinity;};
     const start=()=>{ if(done||document.hidden||!visible||!c||!ctx||frame)return;frame=requestAnimationFrame(tick); };
     const closeSound=()=>{if(audio?.state==='running')void audio.suspend().catch(()=>{});};
@@ -135,7 +134,7 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
       snow.onload=null;for(const art of Object.values(assets))art.onload=null;
       if(audio)void audio.close().catch(()=>{});
     };
-  },[earned,reducedMotion,paused,lowGraphics,usePlaza]);
+  },[earned,reducedMotion,lowGraphics,usePlaza]);
 
   function travel(d:Destination){
     const now=performance.now();
@@ -147,11 +146,11 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
   return <section ref={panel} className="winter-town" aria-label="Новогодний город" data-city-renderer={canvas?'canvas-iso':'raster'} data-city-stage={stage}
     data-city-startup="partial"
     data-city-landscape="valley" data-city-plaza={usePlaza?'three':'fallback'} data-city-actors={actorCount(stage)} data-city-stars={earned} data-city-roads="4" data-train-carriages={lowGraphics?2:3}
-    data-quality={lowGraphics?'low':'full'} data-city-motion={reducedMotion||paused?'reduced':'animated'}
+    data-quality={lowGraphics?'low':'full'} data-city-motion={reducedMotion?'reduced':'animated'}
     style={{'--town-fallback':scenery('valley-'+raster.name),'--town-raster-size':raster.width+'px '+raster.height+'px',
       '--town-raster-start':raster.left+'px '+raster.top+'px'} as CSSProperties}>
     <canvas ref={base} className="town-ground" aria-hidden="true"/>
-    {canvas&&!lowGraphics&&<PlazaFallback onFail={()=>setPlazaReady(false)}><Suspense><Plaza3D metric={viewport} stage={stage} animate={!reducedMotion&&!paused} onReady={setPlazaReady}/></Suspense></PlazaFallback>}
+    {canvas&&!lowGraphics&&<PlazaFallback onFail={()=>setPlazaReady(false)}><Suspense><Plaza3D metric={viewport} stage={stage} animate={!reducedMotion} onReady={setPlazaReady}/></Suspense></PlazaFallback>}
     <canvas ref={actors} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
     <div className="town-destinations">
       {points.map((id,i)=>{
@@ -178,12 +177,6 @@ export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,
         </svg>
         <span>{earned}<small> / 120</small></span>
       </strong>
-      {canvas&&!reducedMotion&&<GameButton iconOnly className="town-pause"
-        aria-label={paused?'Возобновить анимацию города':'Приостановить анимацию города'}
-        onClick={()=>setPaused(v=>!v)} aria-pressed={paused}
-        icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={paused?'M7 4v16l13-8Z':'M6 4h4v16H6zM14 4h4v16h-4z'}/>
-        </svg>} />}
       <ProgressBar className="town-progress-bar" value={earned} max={120} isLabelHidden label="Украшение главной ёлки"/>
     </div>
   </section>;

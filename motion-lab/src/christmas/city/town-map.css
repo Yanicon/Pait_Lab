@@ -104,7 +104,6 @@
   border-radius: var(--ui-card);
   box-shadow: var(--ui-overlay-shadow);
 }
-.town-progress-panel:has(.town-pause) { grid-template-columns: minmax(0, 1fr) auto auto; }
 .town-status-content { display: grid; gap: var(--sp-1); }
 .town-progress-name { font: 650 var(--fs-body)/1.2 var(--font); }
 .town-next-star { color: var(--ui-muted); font-size: var(--fs-micro); line-height: 1.2; }
@@ -143,14 +142,14 @@
   .town-progress-panel { bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
 }
 @media (max-height: 380px) {
-  .town-pin, .town-progress-panel .town-pause { min-height: 36px; }
+  .town-pin { min-height: 36px; }
   .town-pin { --pin-width: min(158px, 39vw); }
   .town-place small, .town-pin .town-pin-arrow { display: none; }
   .town-progress-panel { gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
 }
 @media (max-height: 310px) {
   .town-next-star { display: none; }
-  .town-progress-panel .town-pause, .town-pin { min-height: 32px; height: 32px; }
+  .town-pin { min-height: 32px; height: 32px; }
   .town-progress-name { font-size: var(--fs-micro); }
 }
 @media (max-width: 360px) {

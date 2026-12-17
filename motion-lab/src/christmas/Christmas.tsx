@@ -264,11 +264,11 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
         }}><span className="x-back-label">{game?'К карте':'PAIT Lab'}</span></Button>
       <div className="x-imm-route"><small>{scene?.site??'PAIT Lab · Зимний сезон'}</small>
         <h1 id="x-page-title" tabIndex={-1} ref={title}>{scene?.title??'Зимний город'}</h1></div>
-      <nav className="x-imm-top-actions" aria-label="Игровая навигация">
+      {game&&<nav className="x-imm-top-actions" aria-label="Игровая навигация">
         {game==='santa'&&<div id="santa-room-shortcuts"/>}
         {game&&game!=='santa'&&<span className="x-imm-star" aria-label={summary.stars+' из '+TOWN_MAX+' звёзд'} title={toast||'Украшения города'} data-earned={Boolean(toast)}>★ {summary.stars}<span>{toast?' · '+toast.split(' ')[0]:' / '+TOWN_MAX}</span></span>}
         <GameButton primary className="x-menu-toggle" aria-haspopup="dialog" aria-expanded={Boolean(overlay)} onClick={()=>{play('select');setOverlay('menu');}}>Меню</GameButton>
-      </nav>
+      </nav>}
     </header>
     <div className="x-imm-arena" data-mode={game?'game':'town'} inert={!sceneReady}>
       <div className="x-game-wrap" key={game??'town'}><GameError onSettled={showScene}><Suspense fallback={null}>
@@ -282,7 +282,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
       </Suspense></GameError></div>
     </div>
     {toast&&<span className="x-sr" role="status">{toast}</span>}
-    {overlay&&<GameDialog scrollContent className={'x-imm-overlay town-overlay'+(overlay==='awards'?' town-overlay--awards':'')} title={titles[overlay]} onClose={()=>setOverlay(null)}
+    {game&&overlay&&<GameDialog scrollContent className={'x-imm-overlay town-overlay'+(overlay==='awards'?' town-overlay--awards':'')} title={titles[overlay]} onClose={()=>setOverlay(null)}
       onBack={overlay==='menu'?undefined:()=>setOverlay('menu')}>
       {overlay==='menu'&&<><p className="x-imm-menu-info"><strong>{name}</strong><span>★ {summary.stars} / {TOWN_MAX}</span></p>
         <div className="x-imm-menu-grid">

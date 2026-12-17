@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { preload } from 'react-dom';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { GameButton } from '../kit';
 import type { Destination } from './model';
 import { nightFrame, nightProject, plateArea, shortRailControls, southRailTop, townLots } from './nightProjection';
 import { nightStage, NIGHT_LAP, paintNight, type NightSprites } from './nightLife';
@@ -9,9 +8,9 @@ import { paintNightSnow } from './nightSnowfall';
 import { fetchTrainDepth, fetchVehicleDepth, trainDepthKey } from './trainDepth';
 import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
-import { easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
+import { initialEggs } from './easterLayout';
 import { sceneGeometry } from './easterArt';
-import { festivalLayout, marketTarget, marketUnit, stalls, type Market } from './festivalLife';
+import { festivalLayout, type Market } from './festivalLife';
 import { useTownProgressClearance } from './useTownProgressClearance';
 import './town-map.css';
 import './night-town.css';
@@ -22,6 +21,9 @@ const destinationOrder=['santa','first','second','flight'] as const;
 const nightAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/night/'+file;
 const artAsset=(file:string)=>import.meta.env.BASE_URL+'christmas/art/'+file+'.webp';
 const trainAtlas='train-night-64.webp', fairAtlas='festival-atlas.webp', vehicleDepth='train-vehicle-depth.bin.gz';
+// Stalls still live in the scene, without interactive map controls.
+const decorativeStalls:Market={cocoa:false,gifts:false};
+const inactiveEggs=initialEggs();
 const PLATE_FAILURE_MS=12000;
 const STARTUP_GRACE_MS=6500;
 type StartupFrame={file:string;status:'ready'|'partial'};
@@ -52,23 +54,15 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
   const plateImage=useRef<HTMLImageElement>(null);
   const visitorBounds=useRef<readonly VisitorBounds[]>([]);
   const [navigationBounds,setNavigationBounds]=useState<readonly VisitorBounds[]>([]);
-  const [shops,setShops]=useState<Market>({cocoa:false,gifts:false});
   const [festivalReady,setFestivalReady]=useState(false);
-  const [eggs,setEggs]=useState<Eggs>(initialEggs),[spots,setSpots]=useState<Spot[]>([]);
-  const [notice,setNotice]=useState('');
-  useEffect(()=>{
-    if(!notice)return;
-    const timeout=setTimeout(()=>setNotice(''),2450);
-    return ()=>clearTimeout(timeout);
-  },[notice]);
-  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion,shops,eggs,spots,paused:false});
+  const elapsed=useRef(0),lastTravel=useRef(-Infinity),refresh=useRef<()=>void>(()=>{}),inputRef=useRef({stars,sound,lowGraphics,reducedMotion});
   const [frame,setFrame]=useState(()=>typeof window==='undefined'?nightFrame(960,600):nightFrame(window.innerWidth,window.innerHeight));
-  const [loaded,setLoaded]=useState(''),[paused,setPaused]=useState(false);
+  const [loaded,setLoaded]=useState('');
   const [canvasAvailable,setCanvasAvailable]=useState<boolean|null>(null);
   const [startup,setStartup]=useState<StartupFrame>();
   const [prefersReduced,setPrefersReduced]=useState(()=>typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced,paused,shops,eggs,spots};
-  const held=reducedMotion||prefersReduced||paused;
+  inputRef.current={stars,sound,lowGraphics,reducedMotion:reducedMotion||prefersReduced};
+  const held=reducedMotion||prefersReduced;
   const earned=Math.min(120,Math.max(0,Number.isFinite(stars)?Math.floor(stars):0)),stage=nightStage(earned),next=milestones[stage];
   const [unavailablePlates,setUnavailablePlates]=useState<string[]>([]);
   const preferred=nightPlate(frame,stage);
@@ -155,7 +149,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       if(mapView.dataset.trainOcclusion!==status)mapView.dataset.trainOcclusion=status;
     }
     const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=0;stamp=0;lastPaint=-Infinity;};
-    const held=()=>inputRef.current.paused||inputRef.current.reducedMotion;
+    const held=()=>inputRef.current.reducedMotion;
     const queue=()=>{if(!raf&&c&&!closed&&inside&&!document.hidden)raf=requestAnimationFrame(tick);};
     const pauseAudio=()=>{
       whistle?.disconnect();whistle=undefined;
@@ -163,8 +157,8 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     };
     const paint=()=>{
       syncTrainVisibility();
-      const {stars,lowGraphics,shops,spots,eggs,reducedMotion}=inputRef.current;
-      if(c)paintNight(c,f,assets,elapsed.current,stars,held(),lowGraphics,shops,spots,eggs,visitorBounds.current,trainOffset);
+      const {stars,lowGraphics,reducedMotion}=inputRef.current;
+      if(c)paintNight(c,f,assets,elapsed.current,stars,held(),lowGraphics,decorativeStalls,undefined,inactiveEggs,visitorBounds.current,trainOffset);
       if(snowContext)paintNightSnow(snowContext,f.w,f.h,elapsed.current,lowGraphics,reducedMotion);
       const active=activePlate.current, image=plateImage.current;
       if(c&&composedPlate!==active&&assets.trainReady&&festivalSettled&&image?.complete&&image.naturalWidth&&
@@ -265,7 +259,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       view.addEventListener(type,unlockWhistle,{passive:true,signal:loadWhistle.signal});
     const tiles={flybyTeam:'santa-flyby-team.webp',flybyGifts:'santa-flyby-gifts.webp',
       hoofWide:'night-hoof-53-wide.webp',hoofTall:'night-hoof-53-tall.webp',
-      stationWide:'night-station-53-wide.webp',stationTall:'night-station-53-tall.webp',
       snowWide:'snow-play-wide.webp?v=rolls-3',snowCompact:'snow-play-compact.webp?v=rolls-3'} as const;
     type ImageKey=keyof typeof tiles|'train'|'festival'|'elf'|'courier';
     const artByKey:Partial<Record<ImageKey,HTMLImageElement>>={};
@@ -326,7 +319,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         // both the exact image and first real train are available.
         loadArt('elf');loadArt('courier');
         loadArt(phone?'hoofTall':'hoofWide');
-        loadArt(phone?'stationTall':'stationWide');
         loadArt(festivalLayout(f).openLawns?'snowWide':'snowCompact');
         if(!inputRef.current.reducedMotion){loadArt('flybyTeam');loadArt('flybyGifts');}
       }
@@ -359,7 +351,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       refresh.current=()=>{};
     };
   },[]);
-  useEffect(()=>refresh.current(),[paused,lowGraphics,reducedMotion,prefersReduced,stars,sound,shops,eggs,spots,loaded]);
+  useEffect(()=>refresh.current(),[lowGraphics,reducedMotion,prefersReduced,stars,sound,loaded]);
   useLayoutEffect(()=>{
     const root=town.current;if(!root||!festivalReady)return;
     const nodes=[...root.querySelectorAll('.town-pin,.town-progress-panel')];
@@ -368,28 +360,12 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       const obstacle=nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left-area.left,top:r.top-area.top,right:r.right-area.left,bottom:r.bottom-area.top};});
       visitorBounds.current=obstacle;
       setNavigationBounds(old=>JSON.stringify(old)===JSON.stringify(obstacle)?old:obstacle);
-      const projection=festivalLayout(frame,obstacle);
-      const widgetObstacles=obstacle.slice();
-      // The hit rectangles for the two market stalls are known before
-      // transitions settle; don't sample stale DOM geometry during a resize.
-      for(const shop of stalls){
-        const {left,top,width,height}=marketTarget(projection[shop],marketUnit(projection,shop));
-        widgetObstacles.push({left:left-width/2,top:top-height/2,right:left+width/2,bottom:top+height/2});
-      }
       refresh.current();
-      const next=eggLayout(frame,widgetObstacles,projection.u);
-      setSpots(before=>JSON.stringify(before)===JSON.stringify(next)?before:next);
     };
     const layout=new ResizeObserver(measure);
     layout.observe(root);nodes.forEach(n=>layout.observe(n));
     measure();return ()=>layout.disconnect();
   },[festivalReady,frame]);
-  function toggleEgg(id:EggId){
-    const target=easterSpots.find(p=>p.id===id);if(!target)return;
-    setEggs(before=>({...before,[id]:{on:!before[id].on,at:elapsed.current}}));
-    setNotice(eggs[id].on?target.off:target.on);
-  }
-
   function travel(id:Destination){
     const t=performance.now();if(t-lastTravel.current<325)return;
     lastTravel.current=t;onTravel(id);
@@ -488,34 +464,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         </button>;
       })}
     </nav>
-    {festivalReady && <div className="town-market" role="group" aria-label="Рождественская ярмарка">
-      {stalls.map(id => {
-        const name = id === 'cocoa' ? 'Какао' : 'Подарки';
-        const target = marketTarget(fair[id],marketUnit(fair,id));
-        return <button key={id} type="button" className="market-stall" data-stall={id}
-          aria-label={'Ларёк «'+name+'»'} aria-pressed={shops[id]} style={target}
-          onClick={()=>{
-            setShops(previous=>({...previous,[id]:!previous[id]}));
-            setNotice(shops[id] ? 'Ларёк «'+name+'» закрыт' : id==='cocoa' ? 'Эльфы угощают ребят горячим какао' : 'Под ёлкой появились подарки');
-          }}/>;
-      })}
-      <span className="visually-hidden" role="status">{notice}</span>
-    </div>}
-    {spots.length>0&&<div className="town-eggs" role="group" aria-label="Секреты зимнего города">
-      {spots.map(spot=>{
-        const item=easterSpots.find(p=>p.id===spot.id)!;
-        return <button key={spot.id} type="button" className="easter-stall" data-easter={spot.id}
-          aria-label={item.label} aria-pressed={eggs[spot.id].on} style={eggTarget(spot)}
-          data-easter-marker={spot.marker||undefined} onClick={()=>toggleEgg(spot.id)}>
-          {spot.marker&&<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none"
-            stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            {spot.id==='postcard'?<><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></>:
-              spot.id==='baubles'?<><circle cx="12" cy="14" r="6"/><path d="M10 8V5h4v3m-2-3V3m-5 12c3 0 5-1 7-3"/></>:
-              <path d="M5 6h14m-7 0v13m-4 0h8M5 6v3m14-3v3"/>}
-          </svg>}
-        </button>;
-      })}
-    </div>}
     <div className="town-progress-panel">
       <div className="town-status-content">
         <span className="town-progress-name">{periods[stage]}</span>
@@ -525,9 +473,6 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
         <svg className="town-star-badge" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3 6.43 7.15.93-5.22 4.93 1.38 7.05-6.3-3.52-6.32 3.52 1.38-7.05-5.23-4.93L9 8.23z"/></svg>
         <span>{earned}<small> / 120</small></span>
       </strong>
-      {!reducedMotion&&!prefersReduced&&<GameButton iconOnly className="town-pause"
-        aria-label={paused?'Возобновить анимацию города':'Приостановить анимацию города'} onClick={()=>setPaused(v=>!v)} aria-pressed={paused}
-        icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={paused?'M7 4v16l13-8Z':'M6 4h4v16H6zM14 4h4v16h-4z'}/></svg>}/>}
       <ProgressBar className="town-progress-bar" value={earned} max={120} isLabelHidden label="Украшение главной ёлки"/>
     </div>
   </section>;
