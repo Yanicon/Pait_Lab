@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { createPortal } from 'react-dom';
 import { gameURL } from '../../games/winterRoutes';
 import { GameButton } from '../kit';
-import { beginSantaVisit, endSantaVisit, santaAsset, type SantaGreeting } from './greetings';
+import { beginSantaDelivery, openSantaDelivery, readSantaDelivery, santaAsset, santaDeliveryStorageKey, type SantaDelivery } from './greetings';
 import { releaseSantaRoomAudio, santaRoomMuted, storeSantaRoomMute, takeSantaRoomAudio } from './roomAudio';
 import timing from './welcome-timing.json';
 import './santa-house.css';
@@ -12,6 +12,7 @@ const ROOM = gameURL('santa');
 const POSTER = santaAsset('room-cycles.webp');
 const WELCOME = santaAsset('welcome-user.mp4');
 const LOOP = santaAsset('milk-cookie-loop.mp4');
+const ENVELOPE_NOTE = 'Не забудь поделиться своей открыткой с коллегами, чтобы посмотреть всех козлят';
 const visitKey = (profile:string) => 'santa-welcome-complete-v2:'+encodeURIComponent(profile);
 function welcomeComplete(profile:string) {
   try {return sessionStorage.getItem(visitKey(profile)) === '1';} catch {return false;}
@@ -40,7 +41,12 @@ interface SantaHouseProps {
 }
 
 export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}: SantaHouseProps) {
-  const [greeting, setGreeting] = useState<SantaGreeting>();
+  const [delivery, setDelivery] = useState<SantaDelivery>();
+  const [opening, setOpening] = useState(false);
+  const [prefersReduced, setPrefersReduced] = useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const focusCard = useRef(false);
+  const cardHeading = useRef<HTMLHeadingElement>(null);
+  const greeting = delivery?.greeting;
   const [shortcuts, setShortcuts] = useState<HTMLElement|null>(null);
   const [postcard, setPostcard] = useState(true);
   const [stopped, setStopped] = useState(false);
@@ -67,16 +73,25 @@ export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}
 
   useLayoutEffect(()=>{
     setShortcuts(document.getElementById('santa-room-shortcuts'));
-    setGreeting(beginSantaVisit(profile));
+    setDelivery(beginSantaDelivery(profile));
+    setOpening(false);
+    const key=santaDeliveryStorageKey(profile);
+    const syncDelivery=(event: StorageEvent)=>{
+      if(event.key!==key)return;
+      const saved=readSantaDelivery(profile);
+      if(saved?.opened)setDelivery(saved);
+    };
+    window.addEventListener('storage',syncDelivery);
     const room=takeSantaRoomAudio(profile);
     engine.current=room; room.subscribe(setAudioState);
     const visibility=()=>setHidden(document.hidden);
     document.addEventListener('visibilitychange',visibility);
     return ()=>{
       document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('storage',syncDelivery);
       releaseSantaRoomAudio(room);
       if(engine.current===room)engine.current=null;
-      if(window.location.hash.replace(/\/+$/, '')!==ROOM) {markWelcome(profile,false);endSantaVisit(profile);}
+      if(window.location.hash.replace(/\/+$/, '')!==ROOM)markWelcome(profile,false);
     };
   },[profile]);
 
@@ -93,6 +108,46 @@ export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}
     timeline.current.voiced=maySpeak&&audioState.voice==='ready';
     setPhase('intro');
   },[phase,running,soundEnabled,silent,audioState.ready,audioState.voice]);
+
+  // If a gesture cannot unlock audio, leave a silent route to the gift.
+  useEffect(()=>{
+    if(phase!=='waiting'||!running||showSilent)return;
+    const timeout=window.setTimeout(()=>setShowSilent(true),3500);
+    return ()=>window.clearTimeout(timeout);
+  },[phase,running,showSilent]);
+
+  useEffect(()=>{
+    const preference=matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange=()=>setPrefersReduced(preference.matches);
+    preference.addEventListener('change',onChange);
+    return ()=>preference.removeEventListener('change',onChange);
+  },[]);
+
+  const greetingDone=phase==='loop'&&(!audioState.speaking||!soundEnabled||silent);
+  const giftState=delivery?.opened ? (opening?'opening':'received') : greetingDone?'sealed':'waiting';
+  useEffect(()=>{
+    if(!opening)return;
+    if(prefersReduced||!motion||!running){setOpening(false);return;}
+    // Backstop for animation cancellation (e.g. background tab or layout change).
+    const timer=window.setTimeout(()=>setOpening(false),900);
+    return ()=>window.clearTimeout(timer);
+  },[opening,prefersReduced,motion,running]);
+  useEffect(()=>{
+    if(giftState!=='received'||!focusCard.current)return;
+    const frame=window.requestAnimationFrame(()=>{
+      focusCard.current=false;
+      cardHeading.current?.focus({preventScroll:true});
+    });
+    return ()=>window.cancelAnimationFrame(frame);
+  },[giftState]);
+  const openEnvelope=(keyboard: boolean)=>{
+    if(giftState!=='sealed'||paused)return;
+    focusCard.current=keyboard;
+    const next=openSantaDelivery(profile);
+    setPostcard(true);
+    setOpening(next.first&&motion&&running&&!prefersReduced);
+    setDelivery(next.delivery);
+  };
 
   const finishIntro=useCallback(()=>{
     if(timeline.current.playedThrough)return;
@@ -205,9 +260,9 @@ export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}
     {(motion||phase==='waiting') && <GameButton iconOnly icon={<Icon kind={stopped||phase==='waiting'?'play':'pause'}/>} aria-label={motionLabel} title={motionLabel} onClick={toggleMotion} disabled={paused}/>}
     <GameButton className="santa-room-sound" iconOnly icon={<Icon kind={soundEnabled && audioState.ready ? 'voice':'muted'}/>} aria-label={voiceLabel} aria-pressed={soundEnabled&&audioState.ready} onClick={toggleVoice} disabled={!sound || paused}
       title={!sound ? 'Игровые звуки отключены в настройках' : voiceLabel}/>
-    {phase==='waiting'&&showSilent&&<GameButton onClick={()=>setSilent(true)} disabled={paused}>Без звука</GameButton>}
-    <GameButton iconOnly icon={<Icon kind="letter"/>} aria-label={postcardLabel} aria-expanded={postcard} aria-controls="santa-room-card"
-      title={postcardLabel} onClick={()=>setPostcard(value=>!value)} disabled={paused}/>
+    {phase==='waiting'&&showSilent&&<GameButton className="santa-room-silent" onClick={()=>setSilent(true)} disabled={paused}>Без звука</GameButton>}
+    {giftState==='received'&&<GameButton iconOnly icon={<Icon kind="letter"/>} aria-label={postcardLabel} aria-expanded={!!delivery?.opened&&postcard} aria-controls="santa-room-card"
+      title={postcardLabel} onClick={()=>setPostcard(value=>!value)} disabled={paused}/>}
   </div>;
 
   return <section className="santa-house" aria-label="Гостиная Санты" data-room-motion={moving && !paused}
@@ -236,17 +291,31 @@ export default function SantaHouse({profile,motion,sound,paused,gesture,onReady}
         </div>
         <figcaption className="x-sr" id="santa-room-scene-title">У камина. Реплика Санты: {LINE}</figcaption>
       </figure>
-      {greeting && <article className="santa-room-card" id="santa-room-card" hidden={!postcard} data-greeting={greeting.id} aria-labelledby="santa-greeting-title">
-        <div className="santa-card-art">
-          <img src={greeting.image} alt={greeting.art} width="640" height="640" decoding="async" />
-        </div>
-        <div className="santa-card-letter">
-          <p className="santa-card-kicker">Открытка из Зимнего города · 2027</p>
-          <h2 id="santa-greeting-title">{greeting.title}</h2>
-          <p className="santa-card-greeting">{greeting.greeting}</p>
-          <p className="santa-card-signature">С теплом, Санта</p>
-        </div>
-      </article>}
+      {greeting && <div className="santa-postcard-slot" data-santa-delivery={giftState} hidden={giftState==='received'&&!postcard}>
+        <article className="santa-room-card" id="santa-room-card" data-greeting={greeting.id}
+          aria-hidden={giftState!=='received'||!postcard} inert={giftState!=='received'} aria-labelledby="santa-greeting-title"
+          onAnimationEnd={event=>{if(event.target===event.currentTarget&&event.animationName==='santa-card-out-of-envelope')setOpening(false);}}>
+          <div className="santa-card-art">
+            <img src={greeting.image} alt={greeting.art} width="640" height="640" decoding="async" />
+          </div>
+          <div className="santa-card-letter">
+            <p className="santa-card-kicker">Открытка из Зимнего города · 2027</p>
+            <h2 ref={cardHeading} tabIndex={-1} id="santa-greeting-title">{greeting.title}</h2>
+            <p className="santa-card-greeting">{greeting.greeting}</p>
+            <p className="santa-card-signature">С теплом, Санта</p>
+          </div>
+        </article>
+        {(giftState==='sealed'||giftState==='opening')&&<div className="santa-envelope-reveal" aria-hidden={opening}>
+          <button type="button" className="santa-envelope" onClick={event=>openEnvelope(event.detail===0)} aria-label="Открыть конверт"
+            aria-describedby="santa-envelope-note" disabled={paused||opening}>
+            <span className="santa-envelope-pocket" aria-hidden="true"/>
+            <span className="santa-envelope-flap" aria-hidden="true"/>
+            <span className="santa-envelope-seal" aria-hidden="true"><Icon kind="letter"/></span>
+            <span id="santa-envelope-note" className="santa-envelope-note">{ENVELOPE_NOTE}</span>
+            <span className="santa-envelope-action">Открыть конверт</span>
+          </button>
+        </div>}
+      </div>}
     </div>
   </section>;
 }

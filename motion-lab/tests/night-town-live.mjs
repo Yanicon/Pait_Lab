@@ -32,7 +32,7 @@ try{
     await page.getByRole('heading',{name,level:1,exact:true}).waitFor();
     assert.ok(new URL(page.url()).hash.endsWith('/'+slug));
     if(slug==='santa-house'){
-      await page.locator('.santa-room-card').waitFor();
+      await page.locator('.santa-room-card').waitFor({state:'attached'});
       assert.equal(await page.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
       const cabin=page.locator('.santa-room-screen[data-renderer=blender-cycles] .santa-room-poster');
       await cabin.evaluate(image=>image.decode());
@@ -52,7 +52,7 @@ try{
   const portrait=page.locator('.santa-room-poster');
   await portrait.evaluate(image=>image.decode());
   assert.match(await portrait.evaluate(image=>image.currentSrc),/santa\/(?:poster|room-cycles)\.webp$/);
-  await page.locator('.santa-room-card').waitFor();
+  await page.locator('.santa-room-card').waitFor({state:'attached'});
   await page.getByRole('link',{name:'К карте',exact:true}).click();
   await town.waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});

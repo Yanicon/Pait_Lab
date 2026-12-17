@@ -126,7 +126,7 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
       </section>
 
       <div className="outline-body" ref={bodyRef}>
-        {TOPICS.map((topic, ti) => {
+        {TOPICS.map((topic) => {
           const lessons = lessonsByTopic(topic.id);
           const isOpen = openTopics.has(topic.id);
           return (
@@ -137,9 +137,6 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
                 onClick={() => toggleTopic(topic.id)}
                 aria-expanded={isOpen}
               >
-                <span className="outline-acc-index" aria-hidden="true">
-                  {String(ti + 1).padStart(2, '0')}
-                </span>
                 <span className="outline-acc-title">{topic.title}</span>
                 <motion.span
                   className="outline-acc-chevron"

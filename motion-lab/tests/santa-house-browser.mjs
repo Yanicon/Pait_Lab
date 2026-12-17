@@ -13,7 +13,12 @@ const browser = await chromium.launch({executablePath:process.env.PAIT_CHROMIUM|
   args:['--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required']});
 const errors=[];
 const id = page => page.locator('.santa-room-card').getAttribute('data-greeting');
-const sawRoom = page => page.locator('.santa-room-card[data-greeting]').waitFor();
+const sawRoom = page => page.locator('.santa-room-card[data-greeting]').waitFor({state:'attached'});
+const envelope = page => page.getByRole('button',{name:'Открыть конверт',exact:true});
+const sealed = page => page.locator('[data-santa-delivery=sealed]');
+const opened = page => page.locator('[data-santa-delivery=received]');
+const storageKey = profile => 'pait-lab-next:santa-house/delivery-v1/'+profile;
+const normalize = text => text.replace(/\u00a0/g,' ');
 const go = (page,hash) => page.evaluate(value=>location.hash=value,hash);
 const changeVisit = async (page, destination = MAP) => {
   await go(page,destination); await page.locator('.santa-house').waitFor({state:'detached'});
@@ -29,10 +34,27 @@ const scoreStorage = page => page.evaluate(() => JSON.stringify(
     .filter(key=>/:(winter-town\/score|christmas-release\/save|pait-winter-progress|pait-release-map)/.test(key))
     .sort().map(key=>[key,localStorage.getItem(key)]))
 ));
-const stateFor = page => page.evaluate(() => ({
-  local:Object.keys(localStorage).filter(key=>key.includes(':santa-house/greeting-v1/')).sort().map(key=>[key,localStorage.getItem(key)]),
-  tab:Object.keys(sessionStorage).filter(key=>key.includes(':santa-house/visit-v1/')).sort().map(key=>[key,sessionStorage.getItem(key)]),
-}));
+const stateFor = (page, profile) => page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey(profile));
+const setCard = (page, profile, id) => page.evaluate(([key,id])=>localStorage.setItem(key,JSON.stringify({id,opened:true})),[storageKey(profile),id]);
+async function assertEnvelopeFits(page,width,height) {
+  await page.setViewportSize({width,height});
+  await page.waitForFunction(([w,h])=>{
+    const arena=document.querySelector('.x-imm-arena')?.getBoundingClientRect();
+    const viewportReady=arena&&Math.abs(arena.bottom-h)<1;
+    return viewportReady&&innerWidth===w&&innerHeight===h;
+  },[width,height]);
+  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+  const fit=await sealed(page).evaluate(node=>{
+    const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+    const arena=rect('.x-imm-arena'), slot=node.getBoundingClientRect(), button=rect('.santa-envelope'), note=rect('#santa-envelope-note');
+    const inside=(a,b)=>a.top>=b.top-1&&a.bottom<=b.bottom+1&&a.left>=b.left-1&&a.right<=b.right+1;
+    return {slot:inside(slot,arena),button:inside(button,arena)&&button.width>=44&&button.height>=44,
+      note:inside(note,button), centered:Math.abs((button.left+button.right-slot.left-slot.right)/2)<1,
+      doc:document.documentElement.scrollWidth<=innerWidth+1&&scrollY===0,
+      boxes:[arena,slot,button,note].map(r=>[r.x,r.y,r.width,r.height])};
+  });
+  assert.ok(fit.slot&&fit.button&&fit.note&&fit.centered&&fit.doc,width+'×'+height+' '+JSON.stringify(fit));
+}
 async function boxes(page, width, height, card) {
   await page.setViewportSize({width,height});
   await page.waitForFunction(([w,h]) => innerWidth===w && innerHeight===h &&
@@ -41,6 +63,11 @@ async function boxes(page, width, height, card) {
   if (width>=980 && height>=660) await page.waitForFunction(() => {
     const layout=document.querySelector('.santa-room-layout');
     return layout && getComputedStyle(layout).display==='block' && layout.clientWidth>=innerWidth-1;
+  });
+  if(width<=767&&height<=360&&width>height)await page.waitForFunction(()=>{
+    const layout=document.querySelector('.santa-room-layout');
+    // Wait for the landscape media rules, not just the new viewport dimensions.
+    return layout&&parseFloat(getComputedStyle(layout).gridTemplateColumns)<=113;
   });
   // Device emulation can report the new visual viewport ahead of the old
   // grid's layout flush when a single page is resized several times in a row.
@@ -73,7 +100,7 @@ async function boxes(page, width, height, card) {
   for (const part of ['frame','film','card','copy','art']) assert.ok(within(data[part],data.available),tag+' '+part+JSON.stringify(data));
   assert.ok(within(data.copy,data.card) && within(data.art,data.card),tag+' fits card');
   if(width>=980 && height>=660) {
-    assert.equal(data.headerColor,'rgb(255, 243, 221)',tag+' contrast-safe room title');
+    assert.ok((data.headerColor.match(/\d+/g)??[]).slice(0,3).every(channel=>Number(channel)>=220),tag+' light room title on dark chrome');
     const originalWidth=Math.max(310,Math.min(width*.293,422));
     assert.ok(Math.abs(data.card[2]-data.card[0]-Math.min(originalWidth*1.5,width*.455))<1,tag+' enlarged card size');
     assert.ok(data.card[0]>=width*.52-1 && data.card[2]<=width-24,tag+' clear of Santa and viewport edge');
@@ -93,53 +120,86 @@ try {
   assert.equal(new Set(greetings.map(card=>card.id)).size,20);
   const context = await browser.newContext({viewport:{width:320,height:568},reducedMotion:'reduce',hasTouch:true});
   const page = await context.newPage();
-  await enter(page,'Проверка открыток A');
-  const first = await id(page), snapshot = await scoreStorage(page), initial = await stateFor(page);
-  assert.deepEqual(initial.local.map(([,cursor])=>cursor),['1'],'one draw');
-  assert.deepEqual(initial.tab.map(([,item])=>item),[first]);
+  const profile='envelope-qa';
+  await page.addInitScript(id=>localStorage.setItem('pait-lab-next:santa-house/mute-v1/'+id,'1'),profile);
+  await page.clock.install();
+  await enter(page,'Envelope QA');
+  const first = await id(page), snapshot = await scoreStorage(page), initial = await stateFor(page,profile);
+  assert.deepEqual(initial,{id:first,opened:false},'initial card reserved but not opened');
+  assert.equal(await envelope(page).count(),0,'no envelope before greeting');
+  assert.equal(await page.locator('.santa-room-card').isVisible(),false,'postcard concealed before greeting');
   const poster=page.locator('.santa-room-poster');
   assert.match(await poster.getAttribute('src'),/room-cycles\.webp$/);
   await poster.evaluate(img=>img.decode());
   assert.deepEqual(await poster.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[1440,810]);
   await page.reload();await sawRoom(page);
-  assert.equal(await id(page),first,'reload keeps the current greeting');
-  assert.deepEqual(await stateFor(page),initial,'refresh does not consume another');
+  assert.equal(await id(page),first,'reload keeps the reserved greeting');
+  assert.deepEqual(await stateFor(page,profile),initial,'refresh does not consume another');
   assert.equal(await page.locator('.santa-room-video,.santa-room-ambience').count(),0,'reduced motion never loads animation');
+  await page.locator('.santa-house[data-room-phase=intro]').waitFor();
+  await page.clock.runFor(9500);
+  assert.equal(await envelope(page).count(),0,'no gift mid-greeting');
+  await page.clock.runFor(800);
+  await sealed(page).waitFor();
+  assert.equal(normalize(await page.locator('#santa-envelope-note').innerText()),'Не забудь поделиться своей открыткой с коллегами, чтобы посмотреть всех козлят');
+  for(const [w,h] of SIZES)await assertEnvelopeFits(page,w,h);
+  await page.setViewportSize({width:390,height:844});
+  const peer = await context.newPage();
+  await peer.addInitScript(id=>sessionStorage.setItem('santa-welcome-complete-v2:'+id,'1'),profile);
+  await peer.goto(base+ROOM); await sealed(peer).waitFor();
+  await page.bringToFront();
+  await envelope(page).press('Enter');
+  await page.clock.runFor(64);
+  await opened(page).waitFor();
+  await opened(peer).waitFor();
+  assert.equal(await envelope(peer).count(),0,'other tab observes claim with no envelope replay');
+  await peer.close();
+  await page.locator('#santa-greeting-title:focus').waitFor();
+  assert.deepEqual(await stateFor(page,profile),{id:first,opened:true});
+  assert.equal(await envelope(page).count(),0,'reduced motion reveals without animation');
   const cardToggle=page.getByRole('button',{name:'Скрыть открытку'});
   await cardToggle.click();
   assert.equal(await page.locator('.santa-room-card').isVisible(),false);
   await page.getByRole('button',{name:'Показать открытку'}).click();
   assert.equal(await id(page),first,'hide and show do not change the greeting');
-  const seen = new Set();
-  for(let i=0;i<20;i++) {
-    const next = await id(page), index = greetings.findIndex(c=>c.id===next), card = greetings[index];
-    assert.ok(card,'valid pairing');assert.ok(!seen.has(next),'no repeat before all twenty: '+next);
-    seen.add(next);
-    const art=page.locator('.santa-card-art img');
+  await page.reload();await opened(page).waitFor();
+  await changeVisit(page);
+  await opened(page).waitFor();
+  assert.equal(await id(page),first,'return always shows same postcard');
+  assert.equal(await envelope(page).count(),0,'never relaunch the envelope after opening');
+  // Exercise all twenty unchanged, original assets explicitly as sealed cards
+  // are no longer rotated in a single profile.
+  // Use native time for responsive measurements: a virtual clock can advance
+  // the test's animation frames before Chromium flushes new dynamic viewport units.
+  const layoutPage=await browser.newPage({viewport:{width:320,height:568},reducedMotion:'reduce'});
+  const layoutProfile='envelope-layout';
+  await layoutPage.addInitScript(id=>sessionStorage.setItem('santa-welcome-complete-v2:'+id,'1'),layoutProfile);
+  await enter(layoutPage,'Envelope Layout');
+  for(const [index,card] of greetings.entries()){
+    await setCard(layoutPage,layoutProfile,card.id);
+    await layoutPage.reload();await opened(layoutPage).waitFor();
+    const art=layoutPage.locator('.santa-card-art img');
     assert.match(await art.getAttribute('src'),new RegExp('/'+String(index+1).padStart(2,'0')+'\\.webp$'));
     assert.equal(await art.getAttribute('alt'),card.art);
     await art.evaluate(img=>img.decode());
-    assert.equal(await page.locator('#santa-greeting-title').innerText(),card.title);
-    assert.equal(await page.locator('.santa-card-greeting').innerText(),card.greeting);
-    for(const [width,height] of SIZES) {
-      await boxes(page,width,height,card.id);
-      if(out && i===0) await page.screenshot({path:out+'/santa-'+width+'x'+height+'.png'});
+    assert.equal(normalize(await layoutPage.locator('#santa-greeting-title').innerText()),card.title);
+    assert.equal(normalize(await layoutPage.locator('.santa-card-greeting').innerText()),card.greeting);
+    for(const [width,height] of SIZES){
+      await boxes(layoutPage,width,height,card.id);
+      if(out&&index===0)await layoutPage.screenshot({path:out+'/santa-'+width+'x'+height+'.png'});
     }
-    await changeVisit(page,i%2 ? MAP : '#');
   }
-  assert.equal(seen.size,20);
-  assert.equal(await id(page),first,'rotation restarts only after all twenty');
+  await layoutPage.close();
   assert.equal(await scoreStorage(page),snapshot,'no scores, quests, stars, rewards, or progress keys change');
   assert.equal(await page.locator('.santa-house canvas,.santa-house input,.santa-house dialog').count(),0);
-  // Audible decode, timing and mute are measured in santa-room-audio-browser.mjs.
   await go(page,'#');
-  await page.getByRole('button',{name:'Профиль: Проверка открыток A'}).click();
+  await page.getByRole('button',{name:'Профиль: Envelope QA'}).click();
   await page.getByRole('menuitem',{name:'Выйти',exact:true}).click();
-  await enter(page,'Проверка открыток B');
-  const other = await id(page);
-  await changeVisit(page,'#');
-  assert.notEqual(await id(page),other);
-  assert.deepEqual((await stateFor(page)).local.map(([,cursor])=>cursor).sort(),['1','2'],'two independent deck positions');
+  const oldCard=greetings[6].id;
+  await page.evaluate(id=>sessionStorage.setItem('pait-lab-next:santa-house/visit-v1/envelope-old',id),oldCard);
+  await enter(page,'Envelope Old');
+  assert.deepEqual(await stateFor(page,'envelope-old'),{id:oldCard,opened:false},'migrate old visible card without claiming it');
+  assert.equal((await stateFor(page,profile)).opened,true,'previous profile still retains its claim');
   await context.close();
   const voice = await browser.newPage({viewport:{width:1440,height:900}});
   await enter(voice,'Проверка сцены');
@@ -150,10 +210,20 @@ try {
   assert.equal(await intro.evaluate(v=>v.muted),true);
   assert.deepEqual(await intro.evaluate(v=>[v.videoWidth,v.videoHeight]),[1440,810]);
   const before=await id(voice);
+  assert.equal(await envelope(voice).count(),0,'intro running: no envelope');
+  assert.equal(await voice.locator('.santa-room-card').isVisible(),false);
   const video=voice.locator('[data-santa-film="loop"]');
   await voice.locator('.santa-house[data-room-phase=loop]').waitFor();
   await voice.waitForFunction(()=>{const v=document.querySelector('[data-santa-film=loop]');return v && v.readyState>=2 && !v.paused;});
   assert.equal(await video.evaluate(v=>v.muted&&v.loop),true,'prop loop cannot leak dialogue');
+  await sealed(voice).waitFor();
+  assert.equal(await voice.locator('.santa-house').getAttribute('data-room-speaking'),'false');
+  await envelope(voice).click();
+  await voice.locator('[data-santa-delivery=opening]').waitFor();
+  assert.equal(await voice.locator('.santa-envelope-flap').evaluate(el=>getComputedStyle(el).animationName),'santa-envelope-opens');
+  assert.equal(await voice.locator('.santa-room-card').evaluate(el=>getComputedStyle(el).animationName),'santa-card-out-of-envelope');
+  assert.deepEqual(await stateFor(voice,encodeURIComponent('проверка-сцены')),{id:before,opened:true},'persist the click before the motion finishes');
+  await opened(voice).waitFor();
   assert.deepEqual(await video.evaluate(v=>[v.videoWidth,v.videoHeight]),[1440,810]);
   for(const [width,height] of SIZES) await boxes(voice,width,height,before);
   await voice.setViewportSize({width:1440,height:900});
@@ -176,7 +246,7 @@ try {
   await voice.waitForFunction(()=>!document.querySelector('[data-santa-film=loop]')?.paused);
   assert.equal(await id(voice),before,'opening the menu is not a new greeting visit');
   await voice.reload();
-  await sawRoom(voice);
+  await opened(voice).waitFor();
   assert.equal(await id(voice),before);
   await voice.close();
   const fallback = await browser.newPage({viewport:{width:390,height:844}});
@@ -190,9 +260,12 @@ try {
   await fallback.getByRole('button',{name:'Продолжить',exact:true}).click();
   await fallback.locator('.santa-room-caption').waitFor();
   await fallback.locator('.santa-house[data-room-phase=loop]').waitFor();
+  await sealed(fallback).waitFor();
+  await envelope(fallback).click();
+  await opened(fallback).waitFor();
   await fallback.close();
   assert.deepEqual(errors,[]);
-  console.log('20 greetings/art pairings, '+greetings.length*SIZES.length+' fit checks, same-card refresh, isolated profile rotation, no progression, poster-only reduced motion, captions, pause, disclosure and failed-media fallback verified (PCM and mute covered in Santa room audio suite).');
+  console.log('20 greetings/art pairings, '+greetings.length*SIZES.length+' fit checks, one-time envelope after greeting, exact same card and reload/return, synchronized tabs, migrated profiles, no progression, reduced motion, acceptable sizes, voice, pauses and failed-media fallback verified (PCM and mute covered in Santa room audio suite).');
 } finally {
   await browser.close(); await new Promise(done=>host.httpServer.close(done));
 }

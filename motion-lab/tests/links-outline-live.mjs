@@ -36,6 +36,8 @@ async function run(width,height){
    await page.goto(base+'#/resources');
    await page.locator('.resource-link').first().waitFor();
    done+=await audit(page.locator('.studio'));
+   const cells = await page.locator('.resource-links li').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).borderTopWidth));
+   assert(cells.length>0&&cells.every(w=>w==='0px'));
    await page.goto(base+'#/lesson/blocks-3');
    await page.getByText('Подробнее',{exact:true}).waitFor();
    assert.equal(await page.getByText('Подробнее',{exact:true}).evaluate(e=>getComputedStyle(e).textDecorationLine),'none');
@@ -46,7 +48,9 @@ async function run(width,height){
    const outline=page.locator('.outline-separated:visible');
    await outline.waitFor();
    assert.equal(await outline.locator('.outline-acc-count').count(),0);
-   assert.equal(await outline.locator('.outline-acc-index').count(),6);
+   assert.equal(await outline.locator('.outline-acc-index').count(),0);
+   assert((await outline.locator('.outline-num').count())>0,'lesson numbers are retained');
+   assert.equal(await outline.locator('.outline-body').evaluate(e=>getComputedStyle(e).scrollbarWidth),'none');
    assert.equal(await outline.getByRole('progressbar').count(),1);
    assert.deepEqual(await outline.locator('.outline-acc-title').evaluateAll(nodes=>nodes.map(e=>getComputedStyle(e).fontWeight)),Array(6).fill('500'));
    const names=await outline.locator('.outline-acc-head').evaluateAll(nodes=>nodes.map(e=>e.scrollWidth-e.clientWidth));

@@ -16,23 +16,26 @@ export const GREETINGS: readonly SantaGreeting[] = source.map((card, index) => (
   image: santaAsset('cards/' + String(index + 1).padStart(2, '0') + '.webp'),
 }));
 
-const cursorKey = (profile: string) => 'santa-house/greeting-v1/' + encodeURIComponent(profile);
-const visitKey = (profile: string) => storageKey('santa-house/visit-v1/' + encodeURIComponent(profile));
-const memoryVisits = new Map<string, string>();
+const priorCursorKey = (profile: string) => 'santa-house/greeting-v1/' + encodeURIComponent(profile);
+const priorVisitKey = (profile: string) => storageKey('santa-house/visit-v1/' + encodeURIComponent(profile));
+const deliveryKey = (profile: string) => 'santa-house/delivery-v1/' + encodeURIComponent(profile);
+export const santaDeliveryStorageKey = (profile: string) => storageKey(deliveryKey(profile));
 
-function getVisit(profile: string) {
-  try { return window.sessionStorage.getItem(visitKey(profile)); }
-  catch { return memoryVisits.get(profile) ?? null; }
+export interface SantaDelivery {
+  greeting: SantaGreeting;
+  opened: boolean;
 }
 
-function saveVisit(profile: string, id: string) {
-  try { window.sessionStorage.setItem(visitKey(profile), id); }
-  catch { memoryVisits.set(profile, id); }
+export function readSantaDelivery(profile: string): SantaDelivery | undefined {
+  try {
+    const raw = JSON.parse(storage.getItem(deliveryKey(profile)) ?? 'null');
+    const greeting = GREETINGS.find(card => card.id === raw?.id);
+    if (greeting && typeof raw.opened === 'boolean') return { greeting, opened: raw.opened };
+  } catch { /* Invalid previous save. */ }
 }
 
-export function endSantaVisit(profile: string) {
-  try { window.sessionStorage.removeItem(visitKey(profile)); }
-  catch { memoryVisits.delete(profile); }
+function saveDelivery(profile: string, delivery: SantaDelivery) {
+  storage.setItem(deliveryKey(profile), JSON.stringify({ id: delivery.greeting.id, opened: delivery.opened }));
 }
 
 export function santaDeck(profile: string): readonly SantaGreeting[] {
@@ -50,17 +53,29 @@ export function santaDeck(profile: string): readonly SantaGreeting[] {
   return order;
 }
 
-/** One draw per room visit. Reload and StrictMode must not consume extra cards.
- *  This cursor lives outside the score and quest records. */
-export function beginSantaVisit(profile: string): SantaGreeting {
-  const active = getVisit(profile);
-  const drawn = GREETINGS.find(card => card.id === active);
-  if (drawn) return drawn;
+/** Reserve one profile-specific postcard. The previous flow displayed cards
+ * automatically, so reuse the last card without claiming the envelope was opened. */
+export function beginSantaDelivery(profile: string): SantaDelivery {
+  const saved = readSantaDelivery(profile);
+  if (saved) return saved;
+  let previous: string | null = null;
+  try { previous = window.sessionStorage.getItem(priorVisitKey(profile)); }
+  catch { /* Disabled session storage. */ }
   const order = santaDeck(profile);
-  const raw = Number(storage.getItem(cursorKey(profile)) ?? 0);
-  const cursor = Number.isSafeInteger(raw) && raw >= 0 ? raw % order.length : 0;
-  const card = order[cursor];
-  storage.setItem(cursorKey(profile), String((cursor + 1) % order.length));
-  saveVisit(profile, card.id);
-  return card;
+  const cursor = storage.getItem(priorCursorKey(profile));
+  const index = Number(cursor);
+  const last = cursor !== null && Number.isSafeInteger(index) && index >= 0
+    ? order[((index % order.length) + order.length - 1) % order.length]
+    : order[0];
+  const delivery = { greeting: GREETINGS.find(card => card.id === previous) ?? last, opened: false };
+  saveDelivery(profile, delivery);
+  return delivery;
+}
+
+export function openSantaDelivery(profile: string): { delivery: SantaDelivery; first: boolean } {
+  const current = beginSantaDelivery(profile);
+  if (current.opened) return { delivery: current, first: false };
+  const delivery = { ...current, opened: true };
+  saveDelivery(profile, delivery);
+  return { delivery, first: true };
 }

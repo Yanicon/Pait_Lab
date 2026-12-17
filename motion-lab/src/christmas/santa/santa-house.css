@@ -103,7 +103,18 @@
 }
 .santa-room-controls .x-button:hover { background: #3a4159; }
 .santa-room-controls .x-button:focus-visible { outline: 2px solid #fff3da; outline-offset: 2px; }
+.santa-postcard-slot {
+  display:grid;
+  min-width:0;
+  min-height:0;
+  max-height:100%;
+  grid-template-areas:'mail';
+  grid-template-rows:minmax(0,auto);
+  isolation:isolate;
+}
+.santa-postcard-slot[hidden] { display:none; }
 .santa-room-card {
+  grid-area:mail;
   display: grid;
   isolation: isolate;
   gap: 0;
@@ -255,7 +266,8 @@
 .x-immersive[data-game=santa] .x-imm-top .x-imm-top-actions { gap:8px; }
 .santa-room-controls { display:flex; flex-wrap:nowrap; gap:8px; }
 .santa-room-controls .x-button { height:44px; width:44px; min-width:44px; padding:0; }
-.santa-room-card[hidden] { display:none; }
+.santa-room-controls .santa-room-silent.x-button { width:auto; padding-inline:var(--sp-2); }
+
 .santa-room-layout { position:relative; }
 .santa-room-haze {
   position:absolute; inset:-24px; z-index:-1;
@@ -315,7 +327,7 @@
     overflow:visible; background:transparent;
   }
   .santa-room-plate { overflow:hidden; }
-  .santa-room-card {
+  .santa-postcard-slot {
     /* Grow toward the centre until the edge clears Santa’s right mitten. */
     --card-width:min(45.5vw,clamp(465px,43.95vw,633px));
     position:absolute; z-index:2; top:calc(50% + 30px);
@@ -325,6 +337,7 @@
     max-height:calc(100% - var(--x-chrome) - 48px);
     box-sizing:border-box;
   }
+  .santa-room-card { max-height:calc(100dvh - var(--x-chrome) - 48px); }
   .santa-card-art { height:clamp(12rem,min(32.775vw,52.35dvh),471px); }
   .santa-card-letter { padding:clamp(16px,1.7vw,24px); }
   .santa-card-letter h2 { font-size:var(--fs-h1); }
@@ -352,10 +365,8 @@
     left:0; right:auto; height:auto; bottom:0; top:auto;
     aspect-ratio:16/9;
   }
-  .santa-room-card {
-    width:calc(100% - 24px); margin:0 12px;
-    max-height:min(53dvh,470px);
-  }
+  .santa-postcard-slot { width:calc(100% - 24px); margin:0 12px; max-height:min(53dvh,470px); }
+  .santa-room-card { max-height:min(53dvh,470px); }
   .santa-card-art { height:clamp(105px,24dvh,207px); border:0; border-bottom:1px solid #c9ab7f; }
   .santa-card-letter { padding:var(--sp-2) var(--sp-3); }
   .santa-card-greeting { line-height:1.25; }
@@ -375,4 +386,131 @@
     width:auto; left:0; right:auto; height:100%; top:0; bottom:0;
     mask-image:linear-gradient(180deg,transparent 0,#000 7%,#000 94%,transparent 100%);
   }
+}
+
+/* The envelope lives in the exact existing postcard slot. A hidden card keeps
+   the film's framing stable; the film and published postcard are unchanged. */
+.santa-postcard-slot:is([data-santa-delivery=waiting],[data-santa-delivery=sealed]) .santa-room-card {
+  visibility:hidden;
+  pointer-events:none;
+  animation:none;
+}
+.santa-postcard-slot[data-santa-delivery=received] .santa-room-card { animation:none; }
+.santa-envelope-reveal {
+  grid-area:mail;
+  z-index:1;
+  place-self:center;
+  display:grid;
+  justify-items:center;
+  width:min(92%,420px);
+  gap:clamp(6px,1.5dvh,12px);
+  color:#fff1d8;
+  text-align:center;
+}
+/* A readable address label attached directly to the front of the envelope. */
+.santa-envelope-note {
+  z-index:1;
+  max-width:32ch;
+  padding:6px 11px;
+  color:#452b23;
+  background:#fff3dc;
+  border:1px solid #dcb987;
+  border-radius:8px;
+  font:400 var(--fs-body)/1.25 var(--font);
+}
+.santa-envelope {
+  position:relative;
+  display:grid;
+  align-content:space-between;
+  justify-items:center;
+  gap:20px;
+  aspect-ratio:1.75;
+  width:min(100%,328px);
+  min-height:44px;
+  padding:clamp(10px,2.4dvh,24px) 18px clamp(8px,2dvh,19px);
+  border:0;
+  border-radius:var(--ui-min-radius,16px);
+  appearance:none;
+  background:linear-gradient(150deg,#fff1d5,#eec991);
+  box-shadow:0 12px 30px #12090985,inset 0 0 0 1px #f8e2bb;
+  color:#39231e;
+  cursor:pointer;
+  font:400 var(--fs-body)/1.1 var(--font);
+  perspective:700px;
+  isolation:isolate;
+}
+.santa-envelope:focus-visible { outline:2px solid #fff4d8; outline-offset:4px; }
+.santa-envelope:disabled { cursor:default; }
+.santa-envelope-pocket,.santa-envelope-flap,.santa-envelope-seal { position:absolute; pointer-events:none; }
+.santa-envelope-pocket {
+  inset:1px;
+  border-radius:inherit;
+  background:linear-gradient(25deg,#f8e6c6 0%,#f8e6c6 49.5%,#ca9c64 50%,transparent 50.5%) left bottom/51% 100% no-repeat,
+             linear-gradient(-25deg,#eed7ad 0%,#eed7ad 49.5%,#ca9c64 50%,transparent 50.5%) right bottom/51% 100% no-repeat;
+}
+.santa-envelope-flap {
+  inset:0 0 auto;
+  height:68%;
+  border-radius:var(--ui-min-radius,16px) var(--ui-min-radius,16px) 0 0;
+  background:linear-gradient(#fff4dc,#f1d3a5 95%,#c99762);
+  clip-path:polygon(0 0,100% 0,100% 11%,50% 100%,0 11%);
+  transform-origin:center top;
+}
+.santa-envelope-seal {
+  display:grid;
+  place-items:center;
+  top:68%;
+  left:50%;
+  width:clamp(28px,5dvh,40px);
+  aspect-ratio:1;
+  border:1px solid #ffd3b58a;
+  border-radius:50%;
+  transform:translate(-50%,-55%);
+  background:radial-gradient(circle at 30% 20%,#c43e49,#8c273b);
+  color:#ffe2ae;
+  box-shadow:0 2px 6px #3a031e70,inset 0 0 0 2px #db847646;
+}
+.santa-envelope-action {
+  z-index:1;
+  border-radius:var(--ui-min-radius,16px);
+  background:#fff0d6ed;
+  padding:5px 10px;
+}
+.santa-house[data-room-motion=true] [data-santa-delivery=sealed] .santa-envelope-reveal {
+  animation:santa-envelope-arrives .46s cubic-bezier(.17,.8,.29,1) both;
+}
+.santa-postcard-slot[data-santa-delivery=opening] .santa-envelope-flap {
+  animation:santa-envelope-opens .34s cubic-bezier(.3,.03,.18,1) both;
+}
+.santa-postcard-slot[data-santa-delivery=opening] .santa-envelope-seal { opacity:0; transition:opacity .15s ease-out; }
+.santa-postcard-slot[data-santa-delivery=opening] .santa-envelope-reveal { animation:santa-envelope-exits .44s .28s ease-in both; }
+.santa-postcard-slot[data-santa-delivery=opening] .santa-room-card {
+  z-index:2;
+  pointer-events:none;
+  animation:santa-card-out-of-envelope .54s .23s cubic-bezier(.16,.76,.27,1) both;
+}
+@keyframes santa-envelope-arrives {
+  from { opacity:0; transform:translateY(16px) scale(.94); }
+  to { opacity:1; transform:none; }
+}
+@keyframes santa-envelope-opens {
+  to { transform:rotateX(170deg); }
+}
+@keyframes santa-envelope-exits {
+  to { opacity:0; transform:translateY(12px) scale(.95); }
+}
+@keyframes santa-card-out-of-envelope {
+  0% { opacity:0; transform:translateY(38%) scale(.36) rotate(-5deg); clip-path:inset(0 0 36% 0); }
+  24% { opacity:1; }
+  100% { opacity:1; transform:none; clip-path:inset(0); }
+}
+@media (max-height:450px) {
+  .santa-envelope { width:min(100%,236px); aspect-ratio:2.25; padding:7px 8px 6px; gap:8px; }
+  .santa-envelope-action { padding:3px 8px; }
+  .santa-envelope-note { font-size:var(--fs-small); padding:3px 6px; }
+  .santa-envelope-seal { width:23px; left:15%; }
+  .santa-envelope-seal svg { width:15px; height:15px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .santa-postcard-slot :is(.santa-room-card,.santa-envelope-reveal,.santa-envelope-flap) { animation:none!important; transition:none!important; }
 }

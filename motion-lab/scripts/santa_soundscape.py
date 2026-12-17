@@ -49,18 +49,21 @@ def fireplace():
         end = rng.uniform(.033, .115) if rare else rng.uniform(.012, .047)
         size = max(300, round(end * RATE))
         t = np.arange(size) / RATE
-        hi = rng.uniform(3200, 7500) if rare else rng.uniform(2200, 7800)
+        hi = rng.uniform(1900, 3650) if rare else rng.uniform(1400, 4200)
         lo = rng.uniform(370, 980)
         noise = band(rng, size, lo, hi)
         # One dry snap and a smaller follow-up snap from the same split.
-        env = (1 - np.exp(-t / .0008)) * np.exp(-t / (end * .22))
+        env = (1 - np.exp(-t / .0019)) * np.exp(-t / (end * .22))
         thump = band(rng, size, 90, 460) * np.exp(-t / (end * .56))
         gain = rng.uniform(.57, 1.15) if rare else rng.uniform(.17, .67)
         burst = (noise * env * 1.42 + thump * .32) * gain
         idx = round(at * RATE) + np.arange(size)
         np.add.at(output, idx % N, burst)
         if rare: np.add.at(output, (idx + round(.027 * RATE)) % N, burst * .28)
-    return level(taper_loop(output), -29.8, .21)
+    # Roll off the dry hiss and cap the rare sharpest pops. Keep the
+    # low ember bed and irregular snaps, without UI-like high transients.
+    warm = signal.butter(2, 2850, btype="lowpass", fs=RATE, output="sos")
+    return level(taper_loop(signal.sosfilt(warm, output)), -31.4, .103)
 
 def cat_purr():
     rng = np.random.default_rng(2026121502)

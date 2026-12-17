@@ -133,7 +133,7 @@ h2 { font-size: var(--fs-h2); }
 #root .pait-badge,
 #root .pait-badge > span,
 #root .demo-controls :is(.param-head b, .playback-time, .demo-extra-count),
-#root .studio :is(.topbar-progress, .lesson-row-num, .outline-num, .outline-count, .outline-acc-index, .task-num, .task-step-num, .explain-num) {
+#root .studio :is(.topbar-progress, .lesson-row-num, .outline-num, .outline-count, .task-num, .task-step-num, .explain-num) {
   font-size: var(--fs-small);
   font-weight: 400;
   font-variant-numeric: tabular-nums;

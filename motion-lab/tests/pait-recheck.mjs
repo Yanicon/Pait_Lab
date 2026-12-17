@@ -82,12 +82,12 @@ try{
   const go=async path=>p.evaluate(v=>{location.hash='#/games/'+v;},path);
   await go('santa-house');
   const card=p.locator('.santa-room-card');
-  await card.waitFor();
+  await card.waitFor({state:'attached'});
   const greeting=await card.getAttribute('data-greeting');
   assert.equal(await p.locator('.santa-house input,.santa-house dialog,.santa-house canvas').count(),0);
   await p.getByRole('button',{name:'Послушать Санту'}).waitFor();
   await p.reload();
-  await card.waitFor();
+  await card.waitFor({state:'attached'});
   assert.equal(await card.getAttribute('data-greeting'),greeting);
   await p.setViewportSize({width:320,height:256});
   await go('color-gessr');

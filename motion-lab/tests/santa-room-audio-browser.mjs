@@ -161,7 +161,7 @@ try {
   const captions=new Set();
   while(await phase(direct.page,'intro').count()){
     const current=await direct.page.locator('.santa-room-caption').allTextContents();
-    current.forEach(text=>captions.add(text));
+    current.forEach(text=>captions.add(text.replace(/\s+/g,' ')));
     await direct.page.waitForTimeout(105);
   }
   for(const cue of ['Хо-хо-хо!','Здравствуй, дорогой друг!','Ты был отличным дизайнером в этом году,','поэтому вот тебе открытка.','С Новым годом!'])assert.ok(captions.has(cue),JSON.stringify([...captions]));
@@ -180,6 +180,7 @@ try {
     return Object.fromEntries(Object.entries(energy).map(([stem,value])=>[stem,Math.sqrt(value/30)]));
   });
   assert.ok(speaker.cat>.002 && speaker.cat>speaker.fire*.52, 'Purr must remain present on a 250 Hz high-pass speaker model: '+JSON.stringify(speaker));
+  assert.ok(speaker.fire>.001 && speaker.fire<speaker.cat*.55, 'Fireplace should stay a quiet bed without masking the purr: '+JSON.stringify(speaker));
   console.log('Post-gain room PCM above 250 Hz:',speaker);
 
   assert.equal(await voiceCount(direct.page),1);

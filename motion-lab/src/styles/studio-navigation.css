@@ -65,11 +65,12 @@
 }
 .resource-group-title { padding: var(--sp-4); }
 .resource-links {
+  display: grid;
+  gap: var(--sp-1);
   list-style: none;
   margin: 0;
   padding: 0 var(--sp-2) var(--sp-2);
 }
-.resource-links li + li { border-top: 1px solid var(--ui-line); }
 .resources-view a.resource-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
