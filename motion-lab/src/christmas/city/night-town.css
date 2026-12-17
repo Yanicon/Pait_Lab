@@ -42,7 +42,8 @@
 
 .winter-night[data-compact-rail-hud=yes] .town-pin {
   --pin-width: min(144px, calc(25vw - 9px));
-  top: calc(var(--town-y) + var(--sp-1));
+  --town-pin-inset: var(--sp-1);
+  --town-pin-row: 0px;
   min-height: 36px;
   max-height: 36px;
   padding: var(--sp-1) var(--sp-2);

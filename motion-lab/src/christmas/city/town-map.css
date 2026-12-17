@@ -47,7 +47,11 @@
   position: absolute;
   --pin-width: min(196px, 30vw);
   left: clamp(calc(var(--pin-width) / 2 + 5px), var(--town-x), calc(100% - var(--pin-width) / 2 - 5px));
-  top: calc(var(--town-y) + var(--sp-2));
+  --town-pin-inset: var(--sp-2);
+  --town-pin-clearance: var(--sp-2);
+  top: clamp(0px,
+    calc(var(--town-y) + var(--town-pin-inset)),
+    calc(var(--town-progress-top, 100%) - var(--town-pin-block, 56px) - var(--town-pin-clearance) - var(--town-pin-row, 0px)));
   transform: translateX(-50%);
   min-height: var(--ui-control-min);
   width: var(--pin-width);
@@ -60,6 +64,9 @@
   font: 400 var(--fs-body)/1.2 var(--font);
   transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out;
   cursor: pointer;
+}
+.town-pin:nth-child(-n + 2) {
+  --town-pin-row: calc(var(--town-pin-block, 56px) + var(--town-pin-clearance));
 }
 .town-pin:hover { background: var(--ui-paper); border-color: transparent; }
 .town-pin:active { background: var(--ui-accent); }
@@ -89,9 +96,9 @@
   gap: var(--sp-2) var(--sp-3);
   align-items: center;
   width: min(380px, calc(100% - 2 * var(--sp-4)));
-  --x-town-inset: var(--sp-3);
+  --x-town-inset: 28px;
   --x-control-radius: max(var(--ui-min-radius, 16px), calc(var(--ui-card) - var(--x-town-inset)));
-  padding: var(--x-town-inset) var(--sp-4);
+  padding: var(--x-town-inset);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-card);
@@ -117,35 +124,32 @@
     padding: var(--sp-1) var(--sp-2);
     gap: var(--sp-1);
     --pin-width: min(164px, 39vw);
-    top: calc(var(--town-y) + var(--sp-1));
+    --town-pin-inset: var(--sp-1);
   }
   .town-pin .town-pin-arrow { display: none; }
   .town-pin-dot { width: 22px; }
-  .town-progress-panel { gap: var(--sp-2); padding: var(--sp-3); }
+  .town-progress-panel { gap: var(--sp-2); }
 }
 @media (max-width: 430px) {
   .town-pin { --pin-width: 41vw; }
   .town-pin-dot { display: none; }
   .town-progress-panel {
     width: calc(100% - 2 * var(--sp-2));
-    --x-town-inset: var(--sp-2);
-    padding: var(--x-town-inset);
     bottom: max(var(--sp-2), env(safe-area-inset-bottom));
   }
 }
 @media (max-height: 490px) {
-  .town-pin { top: calc(var(--town-y) + var(--sp-1)); padding-block: var(--sp-1); }
-  .town-progress-panel { --x-town-inset: var(--sp-2); padding: var(--x-town-inset); bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
+  .town-pin { --town-pin-inset: var(--sp-1); padding-block: var(--sp-1); }
+  .town-progress-panel { bottom: max(var(--sp-2), env(safe-area-inset-bottom)); }
 }
 @media (max-height: 380px) {
   .town-pin, .town-progress-panel .town-pause { min-height: 36px; }
   .town-pin { --pin-width: min(158px, 39vw); }
   .town-place small, .town-pin .town-pin-arrow { display: none; }
-  .town-progress-panel { --x-town-inset: var(--sp-1); padding: var(--x-town-inset) var(--sp-2); gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
+  .town-progress-panel { gap: var(--sp-1) var(--sp-2); bottom: var(--sp-1); }
 }
 @media (max-height: 310px) {
   .town-next-star { display: none; }
-  .town-progress-panel { --x-town-inset: 0px; }
   .town-progress-panel .town-pause, .town-pin { min-height: 32px; height: 32px; }
   .town-progress-name { font-size: var(--fs-micro); }
 }

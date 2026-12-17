@@ -310,6 +310,12 @@
   .topbar-logo:hover,
   .user-chip:hover,
   .lesson-row:hover { background: var(--ui-well); }
+  /* The hovered row owns the top separator; the next row owns the bottom.
+     Preserve border width so moving the pointer cannot shift the list. */
+  .topic-lessons > li:has(> .lesson-row:hover),
+  .topic-lessons > li:has(> .lesson-row:hover) + li {
+    border-block-start-color: transparent;
+  }
 }
 
 @media (max-width: 1120px) {

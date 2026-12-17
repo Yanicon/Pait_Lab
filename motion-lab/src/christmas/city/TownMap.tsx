@@ -12,6 +12,7 @@ import { milestones, nightPlate, progressDetails, type VisitorBounds } from './n
 import { compactEggTarget, easterSpots, eggLayout, eggTarget, initialEggs, type Eggs, type Spot, type EggId } from './easterLayout';
 import { sceneGeometry } from './easterArt';
 import { festivalLayout, marketTarget, marketUnit, stalls, type Market } from './festivalLife';
+import { useTownProgressClearance } from './useTownProgressClearance';
 import './town-map.css';
 import './night-town.css';
 
@@ -47,6 +48,7 @@ export default function TownMap(props:Props){
 
 function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
+  useTownProgressClearance(town);
   const plateImage=useRef<HTMLImageElement>(null);
   const visitorBounds=useRef<readonly VisitorBounds[]>([]);
   const [navigationBounds,setNavigationBounds]=useState<readonly VisitorBounds[]>([]);
@@ -473,7 +475,10 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
           // A short landscape still has a protected central band between
           // the deer at camera-left and the letterbox on the right.
           const half=frame.h<=327?Math.min(68,frame.w*.1125):frame.h<430?Math.min(73,frame.w*.135):Math.min(75,frame.w*.20);
-          x=frame.w*.5+sign*(half+4);
+          // A very short two-column map needs the central strip for the
+          // compact stall targets once the padded progress panel lifts the pins.
+          const narrowLandscape=frame.w>=480&&frame.w<535&&frame.h<230;
+          x=narrowLandscape ? frame.w*(sign<0?.16:.84) : frame.w*.5+sign*(half+4);
           if(frame.h>=305)y=onUpperRow?Math.min(v,fair.toss.y-64):Math.min(v,frame.h-140);
         }
         if(floatingMidLandscape)y=Math.max(8,Math.min(y,lowerPinLimit-(onUpperRow?57:0)));

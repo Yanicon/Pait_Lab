@@ -6,6 +6,7 @@ import { LAP_SECONDS } from './railPath';
 import { actorCount, lifeStage, paintLife } from './animation';
 import { lots, metric, paintBase, project, type Assets, type Destination, type Metric } from './model';
 import { rasterFrame } from './isometric';
+import { useTownProgressClearance } from './useTownProgressClearance';
 import './town-map.css';
 const Plaza3D=lazy(()=>import('./Plaza3D'));
 const milestone=[1,12,30,60,90,120];
@@ -33,6 +34,7 @@ const limit=(n:number)=>Math.min(120,Math.max(0,Number.isFinite(n)?Math.floor(n)
 
 export default function TownMap({stars,onTravel,reducedMotion=false,sound=false,lowGraphics=false,gameNames}:Props) {
   const panel=useRef<HTMLDivElement>(null),base=useRef<HTMLCanvasElement>(null),actors=useRef<HTMLCanvasElement>(null);
+  useTownProgressClearance(panel);
   const clock=useRef(0), travelLock=useRef(-Infinity);
   const enabled=useRef(sound);enabled.current=sound;
   const [canvas,setCanvas]=useState(false), [viewport,setViewport]=useState(()=>metric(1000,620)), [paused,setPaused]=useState(false);
