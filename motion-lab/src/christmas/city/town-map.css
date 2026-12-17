@@ -153,4 +153,9 @@
   .town-progress-panel .town-pause, .town-pin { min-height: 32px; height: 32px; }
   .town-progress-name { font-size: var(--fs-micro); }
 }
+@media (max-width: 360px) {
+  /* Make room for the longest unbroken stage name without reducing the 28px inset. */
+  .town-progress-panel { column-gap: var(--sp-1); }
+  .town-progress-panel .town-star-badge { width: 16px; height: 16px; }
+}
 .winter-town[data-city-motion=reduced] .town-pin { transition: none; }
