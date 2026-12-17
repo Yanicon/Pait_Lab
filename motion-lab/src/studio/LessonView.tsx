@@ -51,6 +51,31 @@ function SectionHeading({ title, id }: { title: string; id?: string }) {
   return <Heading className="lesson-section-head" level={2} id={id}>{title}</Heading>;
 }
 
+
+const GOOD_PARAMETERS_TITLE = 'Какие параметры настроены для хорошей анимации';
+
+function DemoComparison({ comparison }: { comparison: NonNullable<Lesson['comparison']> }) {
+  return (
+    <section className="demo-comparison" aria-labelledby="demo-comparison-heading">
+      <Heading id="demo-comparison-heading" level={3}>Чем отличаются варианты</Heading>
+      <dl className="demo-comparison-variants">
+        <div>
+          <dt>Хороший</dt>
+          <dd>{comparison.good.text}</dd>
+        </div>
+        <div>
+          <dt>Перебор</dt>
+          <dd className="comparison-reason">{comparison.bad.text}</dd>
+        </div>
+        <div>
+          <dt>Без анимации</dt>
+          <dd>Итоговое состояние появляется сразу. Можно сравнить, помогает ли движение заметить изменение.</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 interface LessonViewProps {
   lesson: Lesson;
   /** Открыть другой урок (меню программы, переходы между уроками) */
@@ -134,7 +159,7 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
       </motion.header>
 
       {/* Демонстрация */}
-      <motion.section variants={item} className="editorial-demonstration" aria-labelledby="demo-heading">
+      <motion.section variants={item} className="editorial-demonstration" data-demo-id={lesson.demoId} aria-labelledby="demo-heading">
         <Card className="lesson-demo-panel">
           <header className="lesson-demo-header">
             <SectionHeading id="demo-heading" title="Демонстрация" />
@@ -147,6 +172,9 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </Suspense>
             </DemoBoundary>
           ) : <p className="muted">Демонстрация временно недоступна.</p>}
+          {Demo && lesson.comparison && lesson.topicId !== 'curves' && lesson.topicId !== 'buttons' && (
+            <DemoComparison comparison={lesson.comparison} />
+          )}
         </Card>
       </motion.section>
 
@@ -167,24 +195,10 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
           </div>
         </Card>
 
-        {lesson.comparison && (
-          <section className="compare-grid" aria-label="Сравнение хорошего и плохого варианта">
-            <Card className="compare-card is-bad">
-              <Badge tone="error">Неудачно</Badge>
-              <Heading level={3}>{lesson.comparison.bad.title}</Heading>
-              <p className="comparison-reason"><b>Почему не стоит так делать.</b> {story.comparison ?? lesson.comparison.bad.text}</p>
-            </Card>
-            <Card className="compare-card is-good">
-              <Badge tone="success">Лучше</Badge>
-              <Heading level={3}>{lesson.comparison.good.title}</Heading>
-              <p>{lesson.comparison.good.text}</p>
-            </Card>
-          </section>
-        )}
       </motion.section>
 
-      <motion.section variants={item} className="spec-strip-wrap" aria-label="Параметры движения">
-        <SectionHeading title="Параметры движения" />
+      <motion.section variants={item} className="spec-strip-wrap" aria-labelledby="good-parameters-heading">
+        <SectionHeading id="good-parameters-heading" title={GOOD_PARAMETERS_TITLE} />
         <div className="spec-strip">
           {lesson.specs.map((s, i) => (
             <Card key={i} className="spec-chip">

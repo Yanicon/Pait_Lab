@@ -16,14 +16,18 @@ async function verify(width,reduce){
   page.setDefaultTimeout(10000);
   page.on('pageerror',err=>errors.push(err.message));
   const card=page.locator('.editorial-demonstration .demo-card').first();
-  const scene=card.locator('.demo-scene');
+  const scene=card.locator('.demo-scene').first();
   const control=card.locator(':scope > .demo-controls');
-  const status=card.locator('.stage-status');
+  const status=card.locator('.stage-status').first();
   const button=scene.locator('button').first();
-  const seek=async ms=>card.locator('.scrub').evaluate((input,ms)=>{
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(ms));
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-  },ms);
+  const seek=async ms=>{
+    const pause=card.getByRole('button',{name:'Пауза',exact:true});
+    if (await pause.count()) await pause.click();
+    await card.locator('.scrub').evaluate((input,ms)=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(ms));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    },ms);
+  };
   const text=async loc=>(await loc.innerText()).replace(/\s+/g,' ');
   const jump=async (idx,key)=>control.locator('.param input').nth(idx).press(key);
   const mode=async name=>control.getByRole('radio',{name,exact:true}).click();
@@ -34,7 +38,7 @@ async function verify(width,reduce){
 
   const choose=async name=>scene.getByRole('button',{name,exact:true}).click();
   async function mark(ms){
-    await card.getByRole('button',{name:'Остановить на отметке '+ms+' мс',exact:true}).click();
+    await seek(ms);
     assert.equal(await card.locator('.scrub').inputValue(),String(ms));
     assert.match(await text(card.locator('.playback-time')),new RegExp('^'+ms+' /'));
   }
@@ -69,7 +73,7 @@ async function verify(width,reduce){
         await jump(0,'End');
         assert.equal(await box.evaluate(e=>e.style.left),'80%');
       } else if(n===3) {
-        const delay=control.locator('.param input');
+        const delay=control.getByRole('slider',{name:/Задержка/});
         await delay.evaluate(e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'400');e.dispatchEvent(new Event('input',{bubbles:true}))});
         await mark(800);
         const p=await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(e=>parseFloat(e.style.left)));
@@ -77,15 +81,18 @@ async function verify(width,reduce){
       } else if(n===4) {
         await jump(0,'End');
         assert.match(await text(scene),/240 px/);
-        await control.locator('.play-btn').click();
-        await page.waitForFunction(()=>[...document.querySelectorAll(".demo-scene .stage-box")].every(e=>e.style.opacity==="1"));
-        const [left,right]=await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().top));
-        assert.ok(Math.abs(left-right)<1);
+        await seek(Number(await card.locator('.scrub').getAttribute('max')));
+        assert.deepEqual(await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(el=>el.style.opacity)),['1','1']);
+        const offsets=await scene.locator('.stage-box').evaluateAll(nodes=>nodes.map(el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
+        assert.ok(offsets.every(offset=>Math.abs(offset)<1));
       } else if(n>=6 && n<=10) {
-        const [moment,expected]=[[250,25],[200,9],[250,68],[400,50],[400,110]][n-6];
+        const [moment,expected]=[[250,.25],[200,.09346],[250,.68464],[400,.5],[400,1.0993]][n-6];
         await mark(moment);
-        const progress=Number((await text(status)).match(/(\d+)%/)?.[1]);
-        assert.ok(Math.abs(progress-expected)<=1,'progress: '+progress);
+        const marker=card.locator('.curve-marker');
+        const example=card.locator('.curve-example');
+        const progress=Number(await marker.getAttribute('data-curve-progress'));
+        assert.ok(Math.abs(progress-expected)<.003,'progress: '+progress);
+        assert.equal(Number(await example.getAttribute('data-example-progress')), progress);
         if(n===10){
           const path=scene.locator('.curve-path');
           const start=await path.getAttribute('d');
@@ -93,8 +100,8 @@ async function verify(width,reduce){
           assert.notEqual(await path.getAttribute('d'),start);
         }
       } else if(n===11) {
-        await jump(0,'End');
-        await button.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+        const input = scene.getByRole('textbox',{name:'Поле ввода',exact:true});
+        await button.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
         await settleDemo();
         const b=await rect(button);
         const stageBefore=await rect(scene);
@@ -103,15 +110,24 @@ async function verify(width,reduce){
         const after=await rect(button);
         const stageAfter=await rect(scene);
         assert.ok(Math.abs((b.y-stageBefore.y)-(after.y-stageAfter.y))<.5,'hover moved hit area within stage');
+        const states=scene.locator('.t3-state-example .t3-state-list [data-active=true]');
+        assert.match(await states.first().innerText(),/Наведение/);
         await page.mouse.down();
-        assert.match(await text(status),/96%/);
+        assert.match(await states.first().innerText(),/Нажатие/);
         await page.mouse.up();
         await page.mouse.move(0,0);
+        await button.focus();
+        await page.keyboard.press('Tab');
+        assert.equal(await input.evaluate(el=>document.activeElement===el),true);
+        assert.match(await states.last().innerText(),/Фокус/);
+        await input.fill('Текст');
+        assert.equal(await input.inputValue(),'Текст');
       } else if(n===12) {
         await button.click();
-        await mode('Пульс');
+        if (!reduce) await mode('Пульс');
+        else assert.equal(await card.getByRole('radio',{name:'Пульс',exact:true}).count(),0,'system setting suppresses motion-only choices');
         await button.press('Enter');
-        await mode('Без отклика');
+        await mode('Без анимации');
         await button.click();
         assert.match(await text(scene),/Нажатий: 3/);
       } else if(n===13) {
@@ -142,7 +158,7 @@ async function verify(width,reduce){
       } else if(n===16) {
         await button.click();
         assert.equal(await button.getAttribute('aria-expanded'),'true');
-        await control.locator('.stage-reset').click();
+        await button.click();
         assert.equal(await button.getAttribute('aria-expanded'),'false');
       } else if(n===17) {
         await mark(744);
@@ -167,7 +183,7 @@ async function verify(width,reduce){
         await seek(160);
         const smoothOpacity=await scene.locator('.stage-box').evaluate(e=>Number(e.style.opacity));
         assert.ok(smoothOpacity>0.6);
-        await mode('Рывок');
+        await mode('Перебор');
         await seek(0);
         assert.match(await text(status),/16 px/);
         await seek(160);
@@ -184,7 +200,7 @@ async function verify(width,reduce){
         assert.equal(new Set(rows).size,1);
       } else if(n===23) {
         assert.match(await text(scene),/Кнопка \+240/);
-        await mode('Кнопка раньше товара');
+        await mode('Перебор');
         assert.match(await text(scene),/Кнопка \+0/);
       } else if(n===24) {
         const labels=scene.locator('button[aria-expanded]');
@@ -194,10 +210,12 @@ async function verify(width,reduce){
         const grid=scene.locator('.flip-grid');
         const read=()=>grid.locator('.stage-card').evaluateAll(nodes=>nodes.map(e=>e.firstChild.textContent).join(''));
         const original=await read();
-        await control.locator('.demo-action').click();
+        const shuffle=control.locator('.demo-action');
+        await shuffle.click();
         assert.notEqual(await read(),original);
-        await control.locator('.stage-reset').click();
-        assert.equal(await read(),original);
+        await mode('Без анимации');
+        for (let i=0; i<10 && await read()!==original; i++) await shuffle.click();
+        assert.equal(await read(),original,'permutation cycle returns to original');
         assert.equal(await grid.evaluate(e=>e.getAnimations({subtree:true}).filter(a=>a.playState==='running').length),0);
       } else if(n===28) {
         await button.click();

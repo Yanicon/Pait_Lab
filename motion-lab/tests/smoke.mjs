@@ -46,8 +46,8 @@ try {
     assert.equal(await page.locator('.project-bridge dd').count(), 2);
     assert.ok(await page.locator('.project-bridge').getByText(`Шаг ${i + 1} из 30`, { exact: true }).isVisible());
     assert.ok(await page.getByRole('button', { name: 'Показать подсказку', exact: true }).isVisible());
-    const replay = page.getByRole('button', { name: 'Повторить с начала' });
-    if (await replay.count() === 1 && await replay.isEnabled()) await replay.click();
+    assert.equal(await page.getByRole('heading', { name: 'Какие параметры настроены для хорошей анимации', exact: true }).count(), 1);
+    assert.equal(await page.locator('.playback-replay, .playback-marks').count(), 0);
     if (i === 0) {
       await page.getByRole('button', { name: 'Да, завершить урок', exact: true }).click();
       await page.waitForFunction(() => {

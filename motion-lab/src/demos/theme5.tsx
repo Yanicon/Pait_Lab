@@ -8,35 +8,35 @@ import './lesson-stability.css';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, itemProgress, easeOut } from './motion';
 
 /* ---------- 5.1 Появление карточки (t5-appear) ---------- */
 
-type AppearMode = 'opacity' | 'translate' | 'both' | 'snap';
+type AppearMode = 'opacity' | 'translate' | 'both' | 'snap' | 'instant';
 
 export function DemoT5CardAppear() {
-  const reduced = usePrefersReducedMotion();
   const [mode, setMode] = useState<AppearMode>('both');
   const [distance, setDistance] = useState(16);
   const [duration, setDuration] = useState(320);
-  const clock = useClock(duration + 400, { autoplay: true, loop: false, poster: 1 });
+  const clock = useClock(mode === 'instant' ? 900 : duration + 400, { autoplay: true, loop: true, poster: 1 });
 
   const isSnap = mode === 'snap';
-  const p = clamp01(clock.t / duration);
+  const instant = mode === 'instant';
+  const p = instant ? Number(clock.t >= 240) : clamp01(clock.t / duration);
   const e = isSnap ? p ** 8 : easeOut(p);
 
   const opacity = mode === 'translate' ? 1 : e;
-  const ty = mode === 'opacity' ? 0 : (1 - e) * distance;
+  const ty = mode === 'opacity' || instant ? 0 : (1 - e) * distance;
 
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Появление карточки"
-        hint="Пунктир отмечает точку остановки. При «Рывке» карточка почти не меняется до конца, а затем резко появляется."
+        hint="Пунктир отмечает конечное положение карточки."
         status={`Сдвиг ${Math.round(ty)} px · видимость ${Math.round(opacity * 100)}%`}
       >
-        <div style={{ position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', width: '100%', minHeight: 260, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
           <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-card)', border: '1px dashed rgba(244,241,235,0.28)' }} />
           <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px)` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
@@ -55,37 +55,39 @@ export function DemoT5CardAppear() {
           options={[
             { value: 'opacity', label: 'Только проявление' },
             { value: 'translate', label: 'Только подъём' },
-            { value: 'both', label: 'Оба свойства' },
-            { value: 'snap', label: 'Рывок' },
+            { value: 'both', label: 'Хороший' },
+            { value: 'snap', label: 'Перебор' },
+            { value: 'instant', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={value => {
             setMode(value);
-            if (reduced) { clock.pause(); clock.seek(duration / 2); }
-            else clock.replay();
+            if (clock.playing) clock.replay();
+            else clock.seek(duration / 2);
           }}
         />
           <Param
             label="Дистанция"
-            disabled={mode === 'opacity'}
-            value={mode === 'opacity' ? 0 : distance}
-            min={mode === 'opacity' ? 0 : 4}
+            disabled={mode === 'opacity' || instant}
+            value={mode === 'opacity' || instant ? 0 : distance}
+            min={mode === 'opacity' || instant ? 0 : 4}
             max={120}
             step={1}
-            onChange={(v) => { setDistance(v); if (!reduced) clock.replay(); }}
+            onChange={(v) => { setDistance(v); if (!clock.playing && p >= 1) clock.seek(duration / 3); }}
             format={(v) => `${Math.round(v)} px`}
           />
         <Param
           label="Длительность"
-          value={duration}
-          min={150}
+            value={instant ? 0 : duration}
+            min={instant ? 0 : 150}
           max={1600}
           step={10}
-          onChange={(v) => { setDuration(v); if (!reduced) clock.replay(); }}
+            disabled={instant}
+            onChange={setDuration}
           format={(v) => `${Math.round(v)} мс`}
         />
         <p className="demo-note">
-          В обоих вариантах карточка проходит одинаковый путь. Разница в скорости: при плавном подъёме проще заметить начало движения и перевести взгляд на сводку.
+          Без анимации карточка сразу появляется на месте, поэтому дистанция и длительность не применяются.
         </p>
       </div>
     </DemoCard>
@@ -99,23 +101,24 @@ const STAGGER_ROWS = ['Профиль', 'Уведомления', 'Безопа�
 export function DemoT5Stagger() {
   const [customStagger, setStagger] = useState(60);
   const [customDuration, setItemDur] = useState(300);
-  const [rhythm, setRhythm] = useState<'overlap' | 'queued'>('overlap');
+  const [rhythm, setRhythm] = useState<'overlap' | 'queued' | 'instant'>('overlap');
   const waitInLine = rhythm === 'queued';
+  const instant = rhythm === 'instant';
   const [waveOn, setWaveOn] = useState(false);
-  const reduced = usePrefersReducedMotion();
   // Preserve the student's own timing for an immediate A/B comparison.
-  const stagger = waitInLine ? 300 : customStagger;
-  const itemDur = waitInLine ? 300 : customDuration;
-  const clock = useClock(itemDur + stagger * 4 + 600, { autoplay: true, loop: true, poster: 1 });
+  const stagger = instant ? 0 : waitInLine ? customDuration : customStagger;
+  const itemDur = instant ? 0 : customDuration;
+  const end = itemDur + stagger * 4;
+  const clock = useClock(end + (instant ? 900 : 600), { autoplay: true, loop: true, poster: 1 });
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="Подсветите волну и посмотрите, сколько строк движется одновременно. В плохом примере каждая ждёт, пока остановится предыдущая.">
+      <DemoStage className="stable-lesson-demo" caption="Волна появления списка" tall hint="Подсветите волну и посмотрите, сколько строк движется одновременно.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: 'min(520px, 90%)' }}>
           {STAGGER_ROWS.map((label, i) => {
             const delay = i * stagger;
-            const p = itemProgress(clock.t, delay, itemDur, easeOut);
-            const active = clock.t >= delay && clock.t < delay + itemDur;
+            const p = instant ? Number(clock.t >= 200) : itemProgress(clock.t, delay, itemDur, easeOut);
+            const active = !instant && clock.t >= delay && clock.t < delay + itemDur;
             return (
               <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span className="stage-readout" style={{ width: 70, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
@@ -130,7 +133,7 @@ export function DemoT5Stagger() {
                     alignItems: 'center',
                     gap: 10,
                     opacity: p,
-                    transform: `translateY(${(1 - p) * 14}px)`,
+                    transform: instant ? 'none' : `translateY(${(1 - p) * 14}px)`,
                     borderColor: waveOn && active ? 'rgba(41,151,255,0.8)' : undefined,
                     boxShadow: waveOn && active ? '0 0 18px rgba(41,151,255,0.35)' : undefined,
                   }}
@@ -142,30 +145,32 @@ export function DemoT5Stagger() {
             );
           })}
           <span className="stage-readout" style={{ marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
-            Интервал {stagger} мс · строка {itemDur} мс · весь список {stagger * 4 + itemDur} мс
+            {instant ? 'Все пять строк появляются одновременно' : `Интервал ${stagger} мс · строка ${itemDur} мс · список ${end} мс`}
           </span>
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} checkpoints={[stagger * 4]} />
+        <PlaybackBar clock={clock} />
         <Segmented
           ariaLabel="Ритм списка"
           options={[
-            { value: 'overlap', label: 'Хороший пример' },
-            { value: 'queued', label: 'Плохой пример' },
+            { value: 'overlap', label: 'Хороший' },
+            { value: 'queued', label: 'Перебор' },
+            { value: 'instant', label: 'Без анимации' },
           ]}
           value={rhythm}
           onChange={value => {
             setRhythm(value);
-            if (reduced) { clock.pause(); clock.seek(240); }
-            else clock.replay();
+            if (clock.playing) clock.replay();
+            else clock.seek(240);
           }}
         />
-        <StageChip on={waveOn} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
+        <StageChip disabled={instant} on={waveOn && !instant} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
           Показать волну
         </StageChip>
-        <Param label="Интервал между строками" disabled={waitInLine} value={stagger} min={0} max={400} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
-        <Param label="Длительность элемента" disabled={waitInLine} value={itemDur} min={150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Интервал между строками" disabled={waitInLine || instant} value={stagger} min={0} max={Math.max(stagger, 400)} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность элемента" disabled={instant} value={itemDur} min={instant ? 0 : 150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        <p className="demo-note">В режиме «Перебор» интервал равен длительности строки: изменить очередь можно, изменив длительность. Без анимации все пять строк видны сразу, без подсказки сверху вниз.</p>
       </div>
     </DemoCard>
   );
@@ -173,22 +178,24 @@ export function DemoT5Stagger() {
 
 /* ---------- 5.3 Hierarchy и staging (t5-hierarchy) ---------- */
 
-type OrderMode = 'main-last' | 'main-first' | 'all-at-once';
+type OrderMode = 'main-last' | 'main-first' | 'all-at-once' | 'instant';
 
 export function DemoT5Hierarchy() {
   const [mode, setMode] = useState<OrderMode>('main-last');
-  const reduced = usePrefersReducedMotion();
   const [step, setStep] = useState(80);
   const [itemDur, setItemDur] = useState(260);
-  const base = mode === 'all-at-once' ? 0 : step;
+  const instant = mode === 'instant';
+  const together = mode === 'all-at-once';
+  const base = together || instant ? 0 : step;
   const delays =
     mode === 'main-first'
       ? { title: base, image: base * 2, cta: 0, link: base * 3 }
       : { title: 0, image: base, cta: base * 3, link: base * 2 };
   const lastDelay = Math.max(delays.title, delays.image, delays.cta, delays.link);
-  const clock = useClock(lastDelay + itemDur + 500, { autoplay: true, loop: true, poster: 1 });
+  const clock = useClock(instant ? 900 : lastDelay + itemDur + 500, { autoplay: true, loop: true, poster: 1 });
 
   const anim = (delay: number, expressive: boolean) => {
+    if (instant) return { opacity: Number(clock.t >= 200), transform: 'none' };
     const p = itemProgress(clock.t, delay, itemDur, easeOut);
     const scale = expressive ? 0.94 + 0.06 * p : 1;
     return {
@@ -238,8 +245,10 @@ export function DemoT5Hierarchy() {
             </div>
           </div>
           <div className="stage-readout staged-delays" aria-label="Задержки в миллисекундах">
-            <span>Текст +{delays.title}</span><span>Фото +{delays.image}</span>
-            <span>Ссылка +{delays.link}</span><span>Кнопка +{delays.cta}</span>
+            {instant ? <span>Все элементы появляются сразу</span> : <>
+              <span>Текст +{delays.title}</span><span>Фото +{delays.image}</span>
+              <span>Ссылка +{delays.link}</span><span>Кнопка +{delays.cta}</span>
+            </>}
           </div>
         </div>
       </DemoStage>
@@ -248,19 +257,21 @@ export function DemoT5Hierarchy() {
         <Segmented
           ariaLabel="Порядок появления"
           options={[
-            { value: 'main-last', label: 'Главное последним' },
-            { value: 'main-first', label: 'Кнопка раньше товара' },
+            { value: 'main-last', label: 'Хороший' },
+            { value: 'main-first', label: 'Перебор' },
             { value: 'all-at-once', label: 'Всё сразу' },
+            { value: 'instant', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={value => {
             setMode(value);
-            if (reduced) { clock.pause(); clock.seek(step / 2); }
-            else clock.replay();
+            if (clock.playing) clock.replay();
+            else clock.seek(220);
           }}
         />
-        <Param label="Базовый интервал" value={step} min={40} max={500} step={5} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
-        <Param label="Длительность элемента" value={itemDur} min={150} max={1100} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Базовый интервал" value={base} min={together || instant ? 0 : 40} max={500} step={5} disabled={together || instant} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
+        <Param label="Длительность элемента" value={instant ? 0 : itemDur} min={instant ? 0 : 150} max={1100} step={10} disabled={instant} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        <p className="demo-note">В режиме «Всё сразу» элементы проявляются одновременно. В режиме «Без анимации» они уже видны в конечном состоянии без подъёма или проявления.</p>
       </div>
     </DemoCard>
   );
@@ -375,15 +386,15 @@ export function DemoT5Accordion() {
         <Segmented
           ariaLabel="Скорость раскрытия"
           options={[
-            { value: 'animated', label: 'С анимацией' },
-            { value: 'lagged', label: 'Плохой пример' },
-            { value: 'instant', label: 'Мгновенно' },
+            { value: 'animated', label: 'Хороший' },
+            { value: 'lagged', label: 'Перебор' },
+            { value: 'instant', label: 'Без анимации' },
           ]}
           value={motion}
           onChange={setMotion}
         />
         <Param label="Длительность" value={dur} min={150} max={1400} step={10} onChange={setDur} disabled={motion !== 'animated'} format={(v) => `${Math.round(v)} мс`} />
-        <Segmented
+        {motion === 'animated' && <Segmented
           ariaLabel="Кривая раскрытия"
           options={[
             { value: 'ease', label: 'Ease' },
@@ -392,10 +403,9 @@ export function DemoT5Accordion() {
           ]}
           value={ease}
           onChange={setEase}
-        />
+        />}
         <p className="demo-note">
-          Кривая и длительность настраивают режим «С анимацией». В Figma поместите ответ во фрейм с Clip content.
-          В закрытом варианте уменьшите его высоту, в открытом покажите ответ полностью и поверните стрелку на 180°.
+          Без анимации и стрелка, и ответ меняются одновременно, но соседние строки сразу оказываются на новых местах. Кривая и длительность относятся к хорошему варианту.
         </p>
       </div>
     </DemoCard>
@@ -493,25 +503,16 @@ export function DemoT5Reorder() {
         <Segmented
           ariaLabel="Режим перестроения"
           options={[
-            { value: 'smooth', label: 'Плавно' },
-            { value: 'stutter', label: 'Плохой пример' },
-            { value: 'jump', label: 'Скачком' },
+            { value: 'smooth', label: 'Хороший' },
+            { value: 'stutter', label: 'Перебор' },
+            { value: 'jump', label: 'Без анимации' },
           ]}
           value={speed}
           onChange={setSpeed}
         />
-        <Param label="Длительность перехода" value={dur} min={200} max={1400} step={10} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
-        <StageReset
-          onClick={() => {
-            firstRects.current = null;
-            cancelTiles();
-            setPermIndex(0);
-          }}
-          label="В начало"
-        />
+        <Param label="Длительность перехода" value={speed === 'jump' ? 0 : dur} min={speed === 'jump' ? 0 : 200} max={1400} step={10} disabled={speed === 'jump'} onChange={setDur} format={(v) => `${Math.round(v)} мс`} />
         <p className="demo-note">
-          В Figma дублируйте фрейм и переставьте плитки, сохранив имена и вложенность слоёв.
-          Для плавного перехода выберите Smart Animate, Ease Out и {dur} мс. Для сравнения поставьте Instant.
+          Без анимации новый порядок виден сразу. Это быстрее, но одну плитку при перестановке приходится находить заново.
         </p>
       </div>
     </DemoCard>

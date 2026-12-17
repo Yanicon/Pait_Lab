@@ -10,7 +10,6 @@ export function anchorsFor(n) {
     ['Status lane','.stage-status',exact],
     ['Controls',':scope > .demo-controls','xyw'],
     ['Play','.play-btn',exact],
-    ['Replay','.playback-replay',exact],
     ['Time readout','.playback-time','ryh'],
     ['Scrubber','.scrub',exact],
     ['Mode selector','.seg','xyw'],

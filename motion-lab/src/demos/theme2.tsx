@@ -1,279 +1,220 @@
-/* ============================================================
-   PAIT Lab — Тема 2: Кривые и скорость. Демо-компоненты.
-   График и прикладной пример синхронизированы одной шкалой.
-   ============================================================ */
-
+/* PAIT Lab — Кривые и скорость. График и пример читают одну шкалу времени. */
 import { useMemo, useState } from 'react';
 import { useClock } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param } from './ui';
 import { type CurvePreset, type EasingFn, getPreset, backPreset } from './motion';
+import './theme2.css';
 
-/* ---------- Геометрия графика ---------- */
+const WIDTH = 352;
+const HEIGHT = 222;
+const PAD = { left: 57, right: 24, top: 23, bottom: 56 };
+const INNER_W = WIDTH - PAD.left - PAD.right;
+const INNER_H = HEIGHT - PAD.top - PAD.bottom;
+const AXIS_Y = HEIGHT - PAD.bottom;
+const xAt = (v: number) => PAD.left + v * INNER_W;
+const yAt = (v: number, max: number) => PAD.top + (1 - v / max) * INNER_H;
+const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-const GRAPH_W = 560;
-const GRAPH_H = 320;
-const PAD = { left: 78, right: 28, top: 32, bottom: 61 };
-const INNER_W = GRAPH_W - PAD.left - PAD.right;
-const INNER_H = GRAPH_H - PAD.top - PAD.bottom;
-
-/* Коэффициент «чрезмерного» bounce относительно умеренного overshoot */
-const EXCESSIVE_FACTOR = 2.6;
-type ExampleMode = 'good' | 'bad';
-const EXAMPLE_MODES: { value: ExampleMode; label: string }[] = [
-  { value: 'good', label: 'Хороший пример' },
-  { value: 'bad', label: 'Плохой пример' },
-];
-
-/* ---------- Помощники ---------- */
-
-/** Полилиния кривой в координатах SVG: x — время, y — прогресс */
-function buildCurvePath(fn: EasingFn, yMax: number): string {
-  const xAt = (x: number) => PAD.left + x * INNER_W;
-  const yAt = (y: number) => PAD.top + (1 - y / yMax) * INNER_H;
-  const pts: string[] = [];
-  for (let i = 0; i <= 88; i++) {
-    const x = i / 88;
-    pts.push(`${xAt(x).toFixed(2)},${yAt(fn(x)).toFixed(2)}`);
-  }
-  return `M ${pts.join(' L ')}`;
+function buildCurvePath(fn: EasingFn, yMax: number) {
+  return `M ${Array.from({ length: 97 }, (_, i) => {
+    const t = i / 96;
+    return `${xAt(t).toFixed(2)},${yAt(fn(t), yMax).toFixed(2)}`;
+  }).join(' L ')}`;
 }
 
-/* ---------- График кривой ---------- */
-
-interface CurveGraphProps {
-  preset: CurvePreset;
-  /** Текущее время 0..1 — маркер движется по оси X линейно */
-  time: number;
-  /** Пунктир показывает противоположный вариант на неизменной шкале. */
-  ghost?: CurvePreset;
-}
-
-function CurveGraph({ preset, time, ghost }: CurveGraphProps) {
-  const ghostFn = ghost?.fn;
-  // Верх шкалы: с запасом над пиком кривой и над вынесенными ручками безье
-  const yMax = useMemo(() => {
-    let max = 1.02;
-    const scan = (fn: EasingFn) => {
-      for (let i = 0; i <= 96; i++) {
-        const y = fn(i / 96);
-        if (y > max) max = y;
-      }
-    };
-    scan(preset.fn);
-    if (ghost) {
-      scan(ghost.fn);
-      max = Math.max(max, ghost.bezier[1], ghost.bezier[3]);
-    }
-    max = Math.max(max, preset.bezier[1], preset.bezier[3]);
-    return max + 0.08;
-  }, [preset, ghost]);
-
-  const mainPath = useMemo(() => buildCurvePath(preset.fn, yMax), [preset, yMax]);
-  const ghostPath = useMemo(() => (ghostFn ? buildCurvePath(ghostFn, yMax) : ''), [ghostFn, yMax]);
-
-  const xAt = (x: number) => PAD.left + x * INNER_W;
-  const yAt = (y: number) => PAD.top + (1 - y / yMax) * INNER_H;
-
+function CurveGraph({ preset, time, progress }: { preset: CurvePreset; time: number; progress: number }) {
+  // Достаточно места и для графика перелёта, и для управляющих точек Безье.
+  const yMax = preset.id === 'spring' ? 1.84 : 1.13;
+  const path = useMemo(() => buildCurvePath(preset.fn, yMax), [preset, yMax]);
+  const y = (v: number) => yAt(v, yMax);
   const [p1x, p1y, p2x, p2y] = preset.bezier;
-  const axisY = GRAPH_H - PAD.bottom;
   const mx = xAt(time);
-  const my = yAt(preset.fn(time));
-
-  // Горизонтальные деления: 0.5 и 1.5, если попадают в шкалу
-  const yGrid: number[] = [0.5, 1.5].filter((v) => v <= yMax);
-  const yLabels = [1, ...[1.5].filter((v) => v <= yMax)];
+  const my = y(progress);
+  const yTicks = preset.id === 'spring' ? [.5, 1, 1.5] : [.5, 1];
 
   return (
-    <svg
-      className="curve-graph"
-      viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
-      style={{ width: 'min(100%, 620px)', height: 'auto', display: 'block' }}
-      aria-hidden="true"
-    >
-      {/* сетка */}
-      {yGrid.map((v) => (
-        <line key={`gy${v}`} className="curve-grid" x1={PAD.left} y1={yAt(v)} x2={GRAPH_W - PAD.right} y2={yAt(v)} />
+    <svg className="curve-graph" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+      {yTicks.map(v => (
+        <line key={v} className={v === 1 ? 'curve-goal' : 'curve-grid'} x1={PAD.left} y1={y(v)} x2={xAt(1)} y2={y(v)} />
       ))}
-      {[0.25, 0.5, 0.75].map((v) => (
-        <line key={`gx${v}`} className="curve-grid" x1={xAt(v)} y1={PAD.top} x2={xAt(v)} y2={axisY} />
+      {[.25, .5, .75].map(v => (
+        <line key={v} className="curve-grid" x1={xAt(v)} y1={PAD.top} x2={xAt(v)} y2={AXIS_Y} />
       ))}
-      {/* линия цели: прогресс 100% */}
-      <line
-        x1={PAD.left}
-        y1={yAt(1)}
-        x2={GRAPH_W - PAD.right}
-        y2={yAt(1)}
-        stroke="rgba(244,241,235,0.3)"
-        strokeWidth="1.2"
-        strokeDasharray="6 5"
-      />
-      <text x={GRAPH_W - PAD.right} y={yAt(1) + (ghostFn ? 36 : -11)} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
-        цель · 100%
-      </text>
-      {/* оси */}
-      <line className="curve-axis" x1={PAD.left} y1={axisY} x2={GRAPH_W - PAD.right} y2={axisY} />
-      <line className="curve-axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={axisY} />
-      {/* ручки безье: P1 из старта, P2 из финиша */}
-      <line x1={xAt(0)} y1={yAt(0)} x2={xAt(p1x)} y2={yAt(p1y)} stroke="rgba(244,241,235,0.35)" strokeDasharray="3 3" />
-      <line x1={xAt(1)} y1={yAt(1)} x2={xAt(p2x)} y2={yAt(p2y)} stroke="rgba(244,241,235,0.35)" strokeDasharray="3 3" />
-      <circle className="curve-handle" cx={xAt(p1x)} cy={yAt(p1y)} r={4.5} />
-      <circle className="curve-handle" cx={xAt(p2x)} cy={yAt(p2y)} r={4.5} />
-      {/* кривая сравнения (пунктир) и основная кривая */}
-      {ghostPath && (
-        <path d={ghostPath} fill="none" stroke="rgba(244,241,235,0.42)" strokeWidth={1.6} strokeDasharray="5 5" strokeLinecap="round" />
+      <line className="curve-axis" x1={PAD.left} y1={AXIS_Y} x2={xAt(1)} y2={AXIS_Y} />
+      <line className="curve-axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={AXIS_Y} />
+      {preset.id !== 'linear' && (
+        <g>
+          <line className="curve-construction" x1={xAt(0)} y1={y(0)} x2={xAt(p1x)} y2={y(p1y)} />
+          <line className="curve-construction" x1={xAt(1)} y1={y(1)} x2={xAt(p2x)} y2={y(p2y)} />
+          <circle className="curve-handle" cx={xAt(p1x)} cy={y(p1y)} r={3.5} />
+          <circle className="curve-handle" cx={xAt(p2x)} cy={y(p2y)} r={3.5} />
+        </g>
       )}
-      <path d={mainPath} className="curve-path" />
-      {/* проекции маркера на оси */}
-      <line x1={mx} y1={axisY} x2={mx} y2={my} stroke="rgba(244,241,235,0.28)" strokeDasharray="3 3" />
-      <line x1={PAD.left} y1={my} x2={mx} y2={my} stroke="rgba(244,241,235,0.28)" strokeDasharray="3 3" />
-      {/* маркер на кривой */}
-      <circle className="curve-marker" cx={mx} cy={my} r={6} />
-      {/* подписи значений */}
-      {[0, 0.5, 1].map((v) => (
-        <text key={`xl${v}`} x={xAt(v)} y={axisY + 24} textAnchor="middle" fontSize={11} fill="rgba(244,241,235,0.78)">
-          {v === 0 ? '0' : v === 1 ? '1' : '0.5'}
-        </text>
+      <path d={path} className="curve-path" />
+      <line className="curve-projection" x1={mx} y1={AXIS_Y} x2={mx} y2={my} />
+      <line className="curve-projection" x1={PAD.left} y1={my} x2={mx} y2={my} />
+      <circle className="curve-marker" cx={mx} cy={my} r={5} data-curve-time={time} data-curve-progress={progress} />
+      {[0, .5, 1].map(v => (
+        <text key={v} x={xAt(v)} y={AXIS_Y + 23} textAnchor="middle">{pct(v)}</text>
       ))}
-      {yLabels.map((v) => (
-        <text key={`yl${v}`} x={PAD.left - 9} y={yAt(v) + 4} textAnchor="end" fontSize={11} fill="rgba(244,241,235,0.78)">
-          {v}
-        </text>
+      {yTicks.map(v => (
+        <text key={v} x={PAD.left - 7} y={y(v) + 4} textAnchor="end">{pct(v)}</text>
       ))}
-      {/* названия осей */}
-      <text x={(PAD.left + GRAPH_W - PAD.right) / 2} y={GRAPH_H - 8} textAnchor="middle" fontSize={11.5} fill="rgba(244,241,235,0.85)">
-        Время
-      </text>
-      <text
-        transform={`rotate(-90 24 ${PAD.top + INNER_H / 2})`}
-        x={24}
-        y={PAD.top + INNER_H / 2}
-        textAnchor="middle"
-        fontSize={11.5}
-        fill="rgba(244,241,235,0.85)"
-      >
+      <text x={(PAD.left + xAt(1)) / 2} y={HEIGHT - 8} textAnchor="middle">Время</text>
+      <text transform={`rotate(-90 14 ${PAD.top + INNER_H / 2})`} x="14" y={PAD.top + INNER_H / 2} textAnchor="middle">
         Прогресс
       </text>
     </svg>
   );
 }
 
-// The application keeps its own anchors. Only the plotted progress changes.
-function CurveExample({ lesson, progress }: { lesson: string; progress: number }) {
-  const origin = 8;
-  const travel = 154;
+type CurveId = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'spring';
+
+/* Прикладные сцены используют ровно высоту маркера, p(t), без второй анимации. */
+function CurveExample({ lesson, progress }: { lesson: CurveId; progress: number }) {
   return (
     <svg
       className="curve-example"
       aria-hidden="true"
-      viewBox="0 0 240 40"
-      style={{ display: 'block', width: 'min(100%, 240px)', flexShrink: 0 }}
-      fill="var(--stage-text)"
+      viewBox="0 0 320 178"
+      data-example-progress={progress}
     >
-      {lesson === 'linear' ? (
+      {lesson === 'linear' && (
         <>
-          <rect x={origin} y="16" width="224" height="8" rx="4" fill="var(--stage-border)" />
-          <rect x={origin} y="16" width={224 * progress} height="8" rx="4" />
-          <line x1="120" y1="8" x2="120" y2="32" stroke="var(--stage-accent)" strokeWidth="2" />
+          <rect className="curve-ui-surface" x="23" y="46" width="274" height="88" rx="12" />
+          <text x="40" y="76" className="curve-ui-title">Воспроизведение</text>
+          <text x="280" y="76" textAnchor="end" className="curve-ui-muted">{pct(progress)}</text>
+          <rect className="curve-ui-track" x="40" y="101" width="240" height="6" rx="3" />
+          <rect className="curve-ui-accent" x="40" y="101" width={240 * progress} height="6" rx="3" data-curve-object />
+          <circle className="curve-ui-accent" cx={40 + 240 * progress} cy="104" r="6" />
         </>
-      ) : lesson === 'ease-in-out' ? (
+      )}
+      {lesson === 'ease-in' && (
         <>
-          {[origin, origin + travel].map(x => (
-            <rect key={x} x={x} y="4" width="70" height="32" rx="6" fill="none" stroke="var(--stage-muted)" strokeDasharray="3 3" />
-          ))}
-          <g transform={`translate(${origin + travel * progress} 4)`}>
-            <rect width="70" height="32" rx="6" />
-            <path d="M8 11h49 M8 20h28" stroke="var(--stage-bg)" strokeWidth="3" />
+          <rect className="curve-ui-surface" x="25" y="31" width="270" height="116" rx="12" />
+          <text x="42" y="62" className="curve-ui-muted">Документ</text>
+          <path className="curve-ui-track" d="M42 74h104v4H42z M42 87h72v4H42z M42 100h100v4H42z" />
+          <svg x="30" y="36" width="260" height="106" viewBox="0 0 260 106" overflow="hidden">
+            <g transform={`translate(${132 + 132 * progress} 60)`} data-curve-object>
+              <rect className="curve-ui-accent" width="116" height="31" rx="7" />
+              <path className="curve-ui-tick" d="m12 16 3 3 6-7" />
+              <text className="curve-ui-on-accent" x="29" y="20">Скопировано</text>
+            </g>
+          </svg>
+        </>
+      )}
+      {lesson === 'ease-out' && (
+        <>
+          <rect className="curve-ui-surface" x="25" y="22" width="270" height="134" rx="12" />
+          <text x="42" y="49" className="curve-ui-muted">Параметры</text>
+          <path className="curve-ui-track" d="M42 66h72v4H42z M42 79h84v4H42z M42 92h56v4H42z" />
+          <g transform={`translate(152 ${31 + 24 * progress})`} opacity={progress} data-curve-object>
+            <rect className="curve-ui-floater" width="127" height="86" rx="8" />
+            <text className="curve-ui-title curve-ui-small" x="12" y="23">Редактировать</text>
+            <path className="curve-ui-track" d="M12 32h103v1H12z" />
+            <text className="curve-ui-title curve-ui-small" x="12" y="52">Дублировать</text>
+            <text className="curve-ui-muted curve-ui-small" x="12" y="73">Удалить</text>
+          </g>
+          <rect className="curve-ui-accent" x="207" y="31" width="72" height="25" rx="7" />
+          <text x="243" y="48" textAnchor="middle" className="curve-ui-on-accent">Меню</text>
+        </>
+      )}
+      {lesson === 'ease-in-out' && (
+        <>
+          <rect className="curve-ui-surface" x="19" y="31" width="133" height="116" rx="10" />
+          <rect className="curve-ui-surface" x="168" y="31" width="133" height="116" rx="10" />
+          <text x="33" y="59" className="curve-ui-muted">В работе</text>
+          <text x="182" y="59" className="curve-ui-muted">Готово</text>
+          <rect className="curve-ui-placeholder" x="30" y="78" width="111" height="48" rx="7" />
+          <rect className="curve-ui-placeholder" x="179" y="78" width="111" height="48" rx="7" />
+          <g transform={`translate(${30 + 149 * progress} 78)`} data-curve-object>
+            <rect className="curve-ui-accent" width="111" height="48" rx="7" />
+            <text className="curve-ui-on-accent" x="12" y="20">Карточка</text>
+            <path className="curve-ui-on-accent-line" d="M12 31h58v3H12z" />
           </g>
         </>
-      ) : lesson === 'spring' ? (
+      )}
+      {lesson === 'spring' && (
         <>
-          <g transform={`translate(120 20) scale(${0.5 + 0.5 * progress})`}>
-            <circle r="15" />
-            <path d="M-6 0l4 4 8-8" fill="none" stroke="var(--stage-bg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <rect className="curve-ui-surface" x="57" y="23" width="206" height="132" rx="12" />
+          <circle cx="160" cy="79" r="28" className="curve-ui-placeholder" />
+          <g transform={`translate(160 79) scale(${.5 + .5 * progress})`} data-curve-object>
+            <circle r="24" className="curve-ui-accent" />
+            <path d="m-9 0 6 6L10-7" className="curve-ui-tick curve-ui-tick-large" />
           </g>
-          <circle cx="120" cy="20" r="17" fill="none" stroke="var(--stage-accent)" />
+          <text x="160" y="133" textAnchor="middle" className="curve-ui-title">Сохранено</text>
         </>
-      ) : (
-        <g transform={`translate(${(lesson === 'ease-in' ? progress : 1 - progress) * 150} 0)`}>
-          <rect x="90" y="3" width="142" height="34" rx="8" />
-          <text x="161" y="24" fill="var(--stage-bg)" textAnchor="middle" fontSize="13" fontWeight="600">
-            {lesson === 'ease-in' ? 'Скопировано' : 'Меню'}
-          </text>
-        </g>
       )}
     </svg>
   );
 }
 
-/* ---------- Лаборатория кривых ---------- */
+const CURVE_LESSONS = {
+  linear: {
+    duration: 1000,
+    label: 'Полоса в проигрывателе',
+    graphHint: 'На прямой одинаковым промежуткам времени соответствуют одинаковые отрезки пути.',
+    exampleHint: 'На половине времени заполнена ровно половина полосы.',
+  },
+  'ease-in': {
+    duration: 800,
+    label: 'Уход уведомления «Скопировано»',
+    graphHint: 'В начале наклон небольшой. Ближе к концу линия становится круче: уведомление разгоняется.',
+    exampleHint: 'Уведомление медленно начинает уходить, а самое быстрое движение заканчивается уже за краем.',
+  },
+  'ease-out': {
+    duration: 500,
+    label: 'Появление меню под кнопкой',
+    graphHint: 'Крутой подъём в начале даёт быстрый отклик. У цели линия выравнивается.',
+    exampleHint: 'Меню сразу начинает появляться, затем мягко останавливается, не мешая читать пункты.',
+  },
+  'ease-in-out': {
+    duration: 800,
+    label: 'Перенос карточки между колонками',
+    graphHint: 'В середине S-кривой движение быстрее, чем на старте и у финиша.',
+    exampleHint: 'Карточка мягко покидает исходную ячейку и останавливается в соседней.',
+  },
+  spring: {
+    duration: 700,
+    label: 'Галочка сохранения',
+    graphHint: 'Кривая ненадолго проходит выше линии 100% и один раз возвращается к цели.',
+    exampleHint: 'Круг с галочкой становится чуть больше конечного размера и возвращается. Центр неподвижен.',
+  },
+} satisfies Record<CurveId, { duration: number; label: string; graphHint: string; exampleHint: string }>;
 
-interface CurveLabProps {
-  /** Пресет по умолчанию: id из CURVE_PRESETS */
-  defaultPresetId: string;
-  /** Длительность по умолчанию, мс */
-  defaultDuration: number;
-  /** Подпись сцены */
-  caption: string;
-  /** Подпись к графику (под сценой, на белом) */
-  hint: string;
-  /** aria-метка сцены */
-  stageLabel: string;
-  /** Режим пружины: пунктир чрезмерного bounce на том же графике */
-  springCompare?: boolean;
-}
-
-function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel, springCompare = false }: CurveLabProps) {
-  const [duration, setDuration] = useState(defaultDuration);
+function CurveLab({ id }: { id: CurveId }) {
+  const lesson = CURVE_LESSONS[id];
+  const [duration, setDuration] = useState(lesson.duration);
   const [overshoot, setOvershoot] = useState(1.7);
   const clock = useClock(duration, { autoplay: true, loop: true });
-  const [example, setExample] = useState<ExampleMode>('good');
-  const bad = example === 'bad';
-  const regular = useMemo(
-    () => springCompare ? backPreset(overshoot) : getPreset(defaultPresetId),
-    [springCompare, overshoot, defaultPresetId]
-  );
-  const unsuitable = useMemo(() => {
-    if (springCompare) return backPreset(overshoot * EXCESSIVE_FACTOR);
-    // Compare opposing timing for a timer, menu or in-place transfer.
-    return getPreset(defaultPresetId === 'ease-out' ? 'ease-in' : 'ease-out');
-  }, [defaultPresetId, overshoot, springCompare]);
-  const preset = bad ? unsuitable : regular;
-  const eased = preset.fn(clock.progress);
-  const fractions = defaultPresetId === 'linear' ? [0.25, 0.5, 0.75]
-    : defaultPresetId === 'ease-in-out' ? [0.2, 0.5, 0.8]
-    : defaultPresetId === 'ease-in' ? [0.25]
-    : springCompare ? [4 / 7] : [0.5];
-
-  const ghost = springCompare ? (bad ? regular : unsuitable) : undefined;
+  const preset = useMemo(() => id === 'spring' ? backPreset(overshoot) : getPreset(id), [id, overshoot]);
+  const progress = preset.fn(clock.progress);
+  const exampleStatus = id === 'spring' ? `${(24 + 24 * progress).toFixed(1).replace('.', ',')} px · диаметр` : `${pct(progress)} · прогресс`;
 
   return (
     <DemoCard>
-      <DemoStage
-        caption={caption}
-        hint={hint}
-        tall
-        label={stageLabel}
-        status={`${Math.round(clock.t)} мс · прогресс ${Math.round(eased * 100)}%`}
-      >
-        <div style={{ width: 'min(100%, 620px)', display: 'grid', justifyItems: 'center', gap: 'var(--sp-2)' }}>
-          <CurveGraph preset={preset} time={clock.progress} ghost={ghost} />
-          <CurveExample lesson={defaultPresetId} progress={eased} />
-        </div>
-      </DemoStage>
-      <div className="demo-controls" role="group" aria-label="Параметры лаборатории кривых">
-        <PlaybackBar clock={clock} checkpoints={fractions.map(position => position * duration)} />
-        <Segmented
-          ariaLabel="Вариант анимации"
-          options={EXAMPLE_MODES}
-          value={example}
-          onChange={next => {
-            setExample(next);
-            // Keep the same checkpoint, or show an informative still when paused at an endpoint.
-            if (!clock.playing && (clock.progress === 0 || clock.progress === 1)) {
-              clock.seek(duration * (springCompare ? 4 / 7 : defaultPresetId === 'ease-in' ? 0.25 : 0.5));
-            }
-          }}
-        />
+      <div className="curve-panels">
+        <DemoStage
+          caption="Кривая"
+          label={`График ${preset.label}`}
+          hint={lesson.graphHint}
+          status={`${preset.label} · ${pct(clock.progress)} времени`}
+          className="curve-panel"
+        >
+          <CurveGraph preset={preset} time={clock.progress} progress={progress} />
+        </DemoStage>
+        <DemoStage
+          caption="Пример"
+          label={lesson.label}
+          hint={lesson.exampleHint}
+          status={exampleStatus}
+          className="curve-panel"
+        >
+          <CurveExample lesson={id} progress={progress} />
+        </DemoStage>
+      </div>
+      <div className="demo-controls curve-controls" role="group" aria-label="Настройки кривой">
+        <PlaybackBar clock={clock} />
         <Param
           label="Длительность"
           value={duration}
@@ -281,96 +222,35 @@ function CurveLab({ defaultPresetId, defaultDuration, caption, hint, stageLabel,
           max={2400}
           step={10}
           onChange={setDuration}
-          format={(v) => `${Math.round(v)} мс`}
+          format={v => `${Math.round(v)} мс`}
         />
-        {springCompare && (
+        {id === 'spring' && (
           <Param
             label="Коэффициент перелёта"
             value={overshoot}
             min={1}
             max={2.2}
             step={0.05}
-            onChange={setOvershoot}
-            format={(v) => `×${v.toFixed(2)}`}
+            onChange={(v) => {
+              setOvershoot(v);
+              // При сравнении замороженных крайних кадров переводим обе сцены на пик.
+              if (!clock.playing && (clock.progress < .005 || clock.progress > .995)) {
+                clock.seek(duration * (1 - (2 * v) / (3 * (v + 1))));
+              }
+            }}
+            format={v => v.toFixed(2).replace('.', ',')}
           />
         )}
         <p className="demo-note">
-          {preset.label} · В Figma откройте Curve → Custom bezier. Координаты двух точек: {preset.bezier.map(value => Number(value.toFixed(3))).join(', ')}.
+          В Figma: Curve → Custom bezier. Координаты управляющих точек: {preset.bezier.map(value => Number(value.toFixed(3))).join(', ')}.
         </p>
       </div>
     </DemoCard>
   );
 }
 
-/* ---------- Экспорты темы 2 ---------- */
-
-/* 2.1 Linear — постоянная скорость */
-
-export function DemoT2Linear() {
-  return (
-    <CurveLab
-      defaultPresetId="linear"
-      defaultDuration={1000}
-      caption="Постоянная скорость · Linear"
-      hint="Отметка на полосе делит отсчёт пополам. В плохом примере Ease Out заполняет больше половины полосы уже к середине времени."
-      stageLabel="График линейной кривой: постоянная скорость движения"
-    />
-  );
-}
-
-/* 2.2 Ease In — разгон */
-
-export function DemoT2EaseIn() {
-  return (
-    <CurveLab
-      defaultPresetId="ease-in"
-      defaultDuration={800}
-      caption="Разгон · Ease In"
-      hint="С Ease In уведомление уходит с разгоном. С Ease Out оно слишком резко срывается с места и потом замедляется у края."
-      stageLabel="График ease-in: разгон движения"
-    />
-  );
-}
-
-/* 2.3 Ease Out — замедление к остановке */
-
-export function DemoT2EaseOut() {
-  return (
-    <CurveLab
-      defaultPresetId="ease-out"
-      defaultDuration={500}
-      caption="Мягкая остановка · Ease Out"
-      hint="Меню появляется с Ease Out. В плохом примере Ease In замедляет начало, а в конце разгоняет меню вместо мягкой остановки."
-      stageLabel="График ease-out: замедление к остановке"
-    />
-  );
-}
-
-/* 2.4 Ease In Out — плавный старт и финиш */
-
-export function DemoT2EaseInOut() {
-  return (
-    <CurveLab
-      defaultPresetId="ease-in-out"
-      defaultDuration={800}
-      caption="Плавный старт и финиш · Ease In Out"
-      hint="Карточка плавно покидает ячейку и останавливается в соседней. В плохом примере Ease Out слишком резко уводит её с места."
-      stageLabel="График ease-in-out: плавные старт и финиш"
-    />
-  );
-}
-
-/* 2.5 Spring — упругость и перелёт */
-
-export function DemoT2Spring() {
-  return (
-    <CurveLab
-      defaultPresetId="spring"
-      defaultDuration={700}
-      caption="Перелёт и возврат · Ease Out Back"
-      hint="Сплошная линия управляет размером галочки. В плохом примере коэффициент в 2,6 раза больше: значок перерастает рамку, не меняя положения."
-      stageLabel="График Ease Out Back: упругий перелёт цели и возврат"
-      springCompare
-    />
-  );
-}
+export function DemoT2Linear() { return <CurveLab id="linear" />; }
+export function DemoT2EaseIn() { return <CurveLab id="ease-in" />; }
+export function DemoT2EaseOut() { return <CurveLab id="ease-out" />; }
+export function DemoT2EaseInOut() { return <CurveLab id="ease-in-out" />; }
+export function DemoT2Spring() { return <CurveLab id="spring" />; }

@@ -3,23 +3,8 @@
   min-width: 13ch;
   text-align: end;
 }
-.playback-marks {
-  display: flex;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  order: 3;
-  gap: var(--sp-2);
-}
-.playback-marks button {
-  min-height: var(--ui-control-min);
-  min-width: 10ch;
-  padding-inline: var(--sp-2);
-  font-size: .8125rem;
-  font-variant-numeric: tabular-nums;
-}
 @container demo (max-width: 328px) {
   .playback-bar .playback-time { font-size: .72rem; }
-  .playback-marks button { flex: 1; min-width: 0; white-space: nowrap; }
 }
 
 /* Theme 4–6: readouts and controls have their own layout, independent of the animation. */
@@ -55,8 +40,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--sp-2);
+  /* Keep the same readout space when the instant variant has only one message. */
+  min-block-size: 2lh;
+  align-content: start;
 }
 .staged-delays span { white-space: nowrap; }
+.staged-delays > :only-child { grid-column: 1 / -1; white-space: normal; }
 
 .accordion-demo {
   display: grid;

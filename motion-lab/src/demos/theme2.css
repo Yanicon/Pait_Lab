@@ -1,0 +1,81 @@
+/* Two synchronized windows on wide layouts; on small viewports the graph leads. */
+.curve-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--sp-3);
+}
+@container demo (max-width: 640px) {
+  .curve-panels { grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); }
+}
+.curve-panel .demo-caption { margin: 0; }
+.curve-panel .demo-scene,
+.curve-panel .demo-scene:has(.curve-graph) {
+  box-sizing: border-box;
+  min-height: 0;
+  block-size: clamp(164px, 33cqw, 244px);
+  padding: var(--sp-2);
+}
+.curve-panel .demo-desc { margin: 0; }
+.curve-panel .stage-status { font-variant-numeric: tabular-nums; }
+.curve-panel .curve-graph,
+.curve-panel .curve-example {
+  display: block;
+  width: min(100%, 352px);
+  max-height: 100%;
+  flex: none;
+  overflow: hidden;
+}
+.curve-panel .curve-graph text {
+  fill: var(--stage-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.curve-panel .curve-goal {
+  stroke: var(--stage-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.curve-panel .curve-construction,
+.curve-panel .curve-projection {
+  stroke: var(--stage-muted);
+  opacity: .66;
+  stroke-dasharray: 3 3;
+}
+.curve-panel .curve-ui-surface {
+  fill: var(--stage-surface);
+  stroke: var(--stage-border);
+}
+.curve-panel .curve-ui-floater {
+  fill: var(--stage-bg);
+  stroke: var(--stage-muted);
+}
+.curve-panel .curve-ui-track { fill: var(--stage-border); }
+.curve-panel .curve-ui-placeholder {
+  fill: none;
+  stroke: var(--stage-muted);
+  stroke-dasharray: 3 3;
+}
+.curve-panel .curve-ui-title,
+.curve-panel .curve-ui-muted,
+.curve-panel .curve-ui-on-accent {
+  font-size: 13px;
+  font-weight: 650;
+}
+.curve-panel .curve-ui-title { fill: var(--stage-text); }
+.curve-panel .curve-ui-muted { fill: var(--stage-muted); }
+.curve-panel .curve-ui-small,
+.curve-panel .curve-ui-on-accent { font-size: 11px; }
+.curve-panel .curve-ui-accent { fill: var(--stage-accent); }
+.curve-panel .curve-ui-on-accent,
+.curve-panel .curve-ui-on-accent-line { fill: var(--stage-bg); }
+.curve-panel .curve-ui-on-accent-line { opacity: .46; }
+.curve-panel .curve-ui-tick {
+  stroke: var(--stage-bg);
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.curve-panel .curve-ui-tick-large { stroke-width: 3; }
+.curve-controls .demo-note { margin: 0; }

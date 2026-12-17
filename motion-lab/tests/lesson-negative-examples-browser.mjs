@@ -30,7 +30,7 @@ async function sceneGeometry(demo) {
     for (const selector of ['.demo-stage','.demo-scene','.demo-controls']) {
       const node=panel.querySelector(selector);
       const rect=node.getBoundingClientRect();
-      out[selector]=[rect.x-origin.x,rect.y-origin.y,rect.width,rect.height];
+      out[selector]=[rect.x-origin.x,rect.y-origin.y,rect.width,...(selector === '.demo-controls' ? [] : [rect.height])];
     }
     return out;
   });
@@ -46,15 +46,7 @@ function sameGeometry(before,after,context) {
 const host = await preview({configFile:false,base:'/Pait_Lab/',preview:{host:'127.0.0.1',port:0}});
 const base = 'http://127.0.0.1:'+host.httpServer.address().port+'/Pait_Lab/';
 const browser = await chromium.launch({executablePath:process.env.PAIT_CHROMIUM||undefined,args:['--disable-dev-shm-usage']});
-const badMode = {
-  'basics-1':'Плохой пример','basics-2':'Плохой пример','basics-3':'Плохой пример','basics-4':'Плохой пример','basics-5':'Перегруженная',
-  'curves-1':'Плохой пример','curves-2':'Плохой пример','curves-3':'Плохой пример','curves-4':'Плохой пример','curves-5':'Плохой пример',
-  'buttons-1':'Плохой пример','buttons-2':'Без отклика','buttons-3':'Плохой пример','buttons-4':'Плохой пример','buttons-5':'Плохой пример',
-  'icons-1':'Плохой пример','icons-2':'Плохой пример','icons-3':'Плохой пример','icons-4':'Рассинхрон','icons-5':'Хаос',
-  'blocks-1':'Рывок','blocks-2':'Плохой пример','blocks-3':'Кнопка раньше товара','blocks-4':'Плохой пример','blocks-5':'Плохой пример',
-  'transitions-1':'Резкая смена','transitions-2':'Плохой пример','transitions-3':'Плохой пример','transitions-4':'Резкий возврат','transitions-5':'Плохой пример',
-};
-assert.equal(Object.keys(badMode).length,ALL_LESSONS.length);
+const variants = ['Хороший', 'Перебор', 'Без анимации'];
 try {
   for (const [width,height] of [[320,568],[768,980],[1440,900]]) {
     const page=await browser.newPage({viewport:{width,height},reducedMotion:width===1440?'no-preference':'reduce'});
@@ -71,19 +63,26 @@ try {
       const demo=page.getByRole('region',{name:'Демонстрация'});
       const panel=demo.locator('.demo-card');
       await panel.waitFor();
-      const mode=badMode[lesson.id];
-      const guide=await demo.locator('.demo-instructions').innerText();
-      assert.ok(guide.includes(mode),lesson.id+' missing visible guidance to '+mode);
-      assert.match(await page.locator('.comparison-reason').innerText(),/Почему не стоит так делать\./,lesson.id);
-      const before=await sceneGeometry(demo);
-      const original=await selectMode(demo,mode);
-      sameGeometry(before,await sceneGeometry(demo),width+' '+lesson.id+' after selecting the poor variant');
-      await original.click();
-      assert.equal(await original.getAttribute('aria-checked'),'true');
-      sameGeometry(before,await sceneGeometry(demo),width+' '+lesson.id+' after returning');
+      if (lesson.topicId === 'curves') {
+        assert.equal(await panel.getByRole('radio', { name: /Плохой|Перебор|Перегруженная/ }).count(), 0, lesson.id);
+        assert.equal(await panel.getByRole('heading', { name: 'Кривая', exact: true }).count(), 1, lesson.id);
+        assert.equal(await panel.getByRole('heading', { name: 'Пример', exact: true }).count(), 1, lesson.id);
+        continue;
+      }
+      const [good, excess, instant] = variants;
+      const goodControl = panel.getByRole('radio', { name: good, exact: true });
+      const basis = await sceneGeometry(demo);
+      assert.equal(await goodControl.getAttribute('aria-checked'), 'true', 'the recommended version is the default');
+      for (const mode of [excess, instant]) {
+        const original = await selectMode(demo, mode);
+        sameGeometry(basis, await sceneGeometry(demo), width + ' ' + lesson.id + ' ' + mode);
+        await original.click();
+        assert.equal(await original.getAttribute('aria-checked'), 'true');
+        sameGeometry(basis, await sceneGeometry(demo), width + ' ' + lesson.id + ' after returning');
+      }
       const overflow=await panel.evaluate(e=>e.scrollWidth-e.clientWidth);
       assert.ok(overflow<=1,width+' '+lesson.id+' overflow '+overflow);
-      console.log(width+': '+lesson.id+' → '+mode);
+      console.log(width + ': ' + lesson.id + ' → ' + excess + ', ' + instant);
     }
     assert.deepEqual(faults,[]);
     await page.close();

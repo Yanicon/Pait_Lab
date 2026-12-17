@@ -7,18 +7,18 @@
    ============================================================ */
 
 import './lesson-stability.css';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
-import { Button } from '../components/ui/Kit';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, StageReset, PlayIcon } from './ui';
+import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeInOut, easeOut, itemProgress, type EasingFn } from './motion';
 
 /* ---------- 4.1 Morph — menu → close ---------- */
 
-type MotionExample = 'good' | 'bad';
+type MotionExample = 'good' | 'bad' | 'none';
 const MOTION_EXAMPLES: { value: MotionExample; label: string }[] = [
-  { value: 'good', label: 'Хороший пример' },
-  { value: 'bad', label: 'Плохой пример' },
+  { value: 'good', label: 'Хороший' },
+  { value: 'bad', label: 'Перебор' },
+  { value: 'none', label: 'Без анимации' },
 ];
 
 type MorphEasing = 'ease' | 'ease-out' | 'spring';
@@ -39,47 +39,28 @@ const MORPH_LINES = [
 export const DemoT4Morph: FC = () => {
   const [open, setOpen] = useState(false);
   const [example, setExample] = useState<MotionExample>('good');
-  const abrupt = example === 'bad';
   const [duration, setDuration] = useState(260);
   const [easing, setEasing] = useState<MorphEasing>('ease-out');
   const reduced = usePrefersReducedMotion();
-  const playTimer = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (playTimer.current !== null) window.clearTimeout(playTimer.current);
-    },
-    []
-  );
-
-  const transition = reduced || abrupt
-    ? 'none'
-    : `transform ${duration}ms ${MORPH_EASINGS[easing]}, opacity ${duration}ms ${MORPH_EASINGS[easing]}`;
-
-  const play = () => {
-    if (playTimer.current !== null) window.clearTimeout(playTimer.current);
-    setOpen((o) => !o);
-    playTimer.current = window.setTimeout(() => setOpen((o) => !o), duration + 260);
-  };
-
-  const reset = () => {
-    if (playTimer.current !== null) window.clearTimeout(playTimer.current);
-    playTimer.current = null;
-    setOpen(false);
-  };
+  const instant = reduced || example === 'none';
+  // Same start and end geometry. The counterexample gives the eye too little time.
+  const motionMs = instant ? 0 : example === 'bad' ? Math.round(duration * .28) : duration;
+  const transition = instant ? 'none'
+    : `transform ${motionMs}ms ${MORPH_EASINGS[easing]}, opacity ${motionMs}ms ${MORPH_EASINGS[easing]}`;
+  const reset = () => setOpen(false);
 
   return (
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Из меню в крестик"
-        hint="В обоих примерах крестик остаётся на месте меню. Проследите, видно ли превращение линий."
+        hint="Нажимайте на меню и крестик. Положение кнопки во всех режимах одинаковое; различается только смена формы."
         label="Демонстрация морфинга иконки меню в крестик"
-        status={`${open ? 'Крестик' : 'Меню'} · ${reduced || abrupt ? '0 мс' : `${duration} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
+        status={`${open ? 'Крестик' : 'Меню'} · ${instant ? '0 мс' : `${motionMs} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <button
             type="button"
-            onClick={() => { if (playTimer.current !== null) window.clearTimeout(playTimer.current); setOpen((o) => !o); }}
+            onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             style={{
@@ -121,12 +102,9 @@ export const DemoT4Morph: FC = () => {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented ariaLabel="Характер смены иконки" options={MOTION_EXAMPLES} value={example} onChange={(next) => { reset(); setExample(next); }} />
-        <Button className="demo-action" onClick={play} aria-label="Проиграть переход автоматически">
-          <span className="demo-button-label"><PlayIcon size={13} /> Проиграть</span>
-        </Button>
         <Param
           label="Длительность"
-          disabled={abrupt}
+          disabled={instant}
           value={duration}
           min={150}
           max={1200}
@@ -134,7 +112,7 @@ export const DemoT4Morph: FC = () => {
           onChange={setDuration}
           format={(v) => `${Math.round(v)} мс`}
         />
-        <Segmented
+        {!instant && <Segmented
           ariaLabel="Кривая перехода"
           options={[
             { value: 'ease', label: 'Ease' },
@@ -143,8 +121,7 @@ export const DemoT4Morph: FC = () => {
           ]}
           value={easing}
           onChange={setEasing}
-        />
-        <StageReset onClick={reset} />
+        />}
       </div>
     </DemoCard>
   );
@@ -161,7 +138,14 @@ export const DemoT4Stroke: FC = () => {
   const [lengths, setLengths] = useState<{ circle: number; check: number } | null>(null);
   const circleRef = useRef<SVGCircleElement | null>(null);
   const checkRef = useRef<SVGPathElement | null>(null);
-  const clock = useClock(duration, { autoplay: true, loop: false, poster: 1 });
+  const clock = useClock(duration, { autoplay: true, poster: 1 });
+  const instant = example === 'none';
+  const resumeOnAnimation = useRef(false);
+  const changeStroke = (next: MotionExample) => {
+    if (next === 'none') { resumeOnAnimation.current = clock.playing; clock.pause(); }
+    else if (instant && resumeOnAnimation.current) clock.play();
+    setExample(next);
+  };
 
   // Длину пути знает только браузер: измеряем после монтирования, до первой отрисовки
   useLayoutEffect(() => {
@@ -175,10 +159,10 @@ export const DemoT4Stroke: FC = () => {
 
   // Таймлайн: круг рисуется на первых 62% длительности, галочка — на оставшихся 38%
   const segStart = duration * 0.62;
-  const pCircle = easeInOut(clamp01(clock.t / Math.max(1, segStart)));
+  const pCircle = instant ? 1 : easeInOut(clamp01(clock.t / Math.max(1, segStart)));
   const checkProgress = clamp01((clock.t - segStart) / Math.max(1, duration - segStart));
   // Same final mark, but in the bad animation almost all of the second phase is dead time.
-  const pCheck = example === 'bad'
+  const pCheck = instant ? 1 : example === 'bad'
     ? clamp01(checkProgress * 20 - 19)
     : easeInOut(checkProgress);
   const lenC = lengths?.circle ?? 0;
@@ -197,7 +181,7 @@ export const DemoT4Stroke: FC = () => {
           gap: 16,
           width: 'min(92%, 380px)',
           opacity: focused ? 1 : 0.85,
-          transition: 'opacity 260ms ease',
+          transition: 'none',
         }}
       >
         <svg
@@ -250,7 +234,7 @@ export const DemoT4Stroke: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Сначала круг, затем галочка"
-        hint="Нажмите отметку под шкалой: круг уже замкнулся, а галочка только начинает появляться. Сравните направление штрихов в двух строках."
+        hint={instant ? "Круг и галочка видны сразу, без прорисовки." : "Поставьте на паузу и передвиньте бегунок к 62%: круг замкнулся, галочка начинает появляться. В двух строках штрихи идут в разных направлениях."}
         label="Появление значка подтверждения по частям"
       >
         <div
@@ -269,10 +253,11 @@ export const DemoT4Stroke: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <PlaybackBar clock={clock} checkpoints={[segStart]} />
-        <Segmented ariaLabel="Ритм прорисовки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
+        {!instant && <PlaybackBar clock={clock} />}
+        <Segmented ariaLabel="Ритм прорисовки" options={MOTION_EXAMPLES} value={example} onChange={changeStroke} />
         <Param
           label="Длительность"
+          disabled={instant}
           value={duration}
           min={400}
           max={2000}
@@ -281,7 +266,7 @@ export const DemoT4Stroke: FC = () => {
           format={(v) => `${Math.round(v)} мс`}
         />
         <Segmented
-          ariaLabel="Фокус прорисовки"
+          ariaLabel="Какое направление выделить"
           options={[
             { value: 'start', label: 'От начала' },
             { value: 'end', label: 'От конца' },
@@ -315,10 +300,7 @@ export const DemoT4Heart: FC = () => {
   const reduced = usePrefersReducedMotion();
   const burst = useClock(burstMs, { autoplay: false, loop: false });
 
-  useEffect(() => {
-    if (reduced) burst.seek(burstMs);
-  }, [burst.seek, burstMs, reduced]);
-
+  const instant = reduced || example === 'none';
   const variantColor = variant === 'heart' ? '#ff5c7a' : '#ffc757';
 
   // Два равных участка (по 310 мс при исходных настройках).
@@ -327,14 +309,14 @@ export const DemoT4Heart: FC = () => {
     if (example === 'bad') return p >= 1 ? 0 : easeOut(clamp01(p * 8));
     return p < 0.5 ? easeOut(p * 2) : 1 - easeInOut(clamp01(p * 2 - 1));
   };
-  const scale = liked && !reduced ? 1 + ((example === 'bad' ? 1.65 : pulse) - 1) * shape(burst.progress) : 1;
+  const scale = liked && !instant ? 1 + ((example === 'bad' ? 1.65 : pulse) - 1) * shape(burst.progress) : 1;
 
   const handleLike = () => {
     const next = !liked;
     setLiked(next);
     if (next) {
       setCount((c) => c + 1);
-      if (!reduced) burst.replay();
+      if (!instant) burst.replay();
     } else {
       setCount((c) => Math.max(0, c - 1));
       burst.pause();
@@ -360,7 +342,7 @@ export const DemoT4Heart: FC = () => {
           }}
         >
           <div style={{ position: 'relative', width: 200, height: 124, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {sparksOn && !reduced &&
+            {sparksOn && !instant &&
               liked &&
               Array.from({ length: SPARK_COUNT }, (_, i) => {
                 const p = itemProgress(burst.t, i * 26, Math.min(burstMs - i * 26, burstMs * 0.6), easeOut);
@@ -413,7 +395,7 @@ export const DemoT4Heart: FC = () => {
                 style={{
                   color: variantColor,
                   transform: `scale(${scale.toFixed(3)})`,
-                  transition: liked ? 'none' : 'transform 260ms cubic-bezier(0, 0, 0.58, 1)',
+                  transition: 'none',
                 }}
               >
                 <path
@@ -424,14 +406,14 @@ export const DemoT4Heart: FC = () => {
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  style={{ transition: 'fill-opacity 200ms ease-out' }}
+                  style={{ transition: instant ? 'none' : 'fill-opacity 200ms ease-out' }}
                 />
               </svg>
             </button>
           </div>
           <div className="stage-readout icon-readout">
             <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
-            <span>{reduced ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.65 : pulse).toFixed(2)}`}</span><span>{reduced ? 0 : burstMs} мс</span>
+            <span>{instant ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.65 : pulse).toFixed(2)}`}</span><span>{instant ? 0 : burstMs} мс</span>
           </div>
         </div>
       </DemoStage>
@@ -445,10 +427,10 @@ export const DemoT4Heart: FC = () => {
           value={variant}
           onChange={setVariant}
         />
-        <Segmented ariaLabel="Характер акцента иконки" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
+        <Segmented ariaLabel="Характер акцента иконки" options={MOTION_EXAMPLES} value={example} onChange={(next) => { burst.pause(); burst.seek(burstMs); setExample(next); }} />
         <Param
           label="Сила пульса"
-          disabled={example === 'bad'}
+          disabled={instant || example === 'bad'}
           value={pulse}
           min={1.15}
           max={1.6}
@@ -458,6 +440,7 @@ export const DemoT4Heart: FC = () => {
         />
         <Param
           label="Длительность всплеска"
+          disabled={instant}
           value={burstMs}
           min={300}
           max={1500}
@@ -465,7 +448,7 @@ export const DemoT4Heart: FC = () => {
           onChange={setBurstMs}
           format={(v) => `${Math.round(v)} мс`}
         />
-        <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлёт искр при активации">
+        <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлёт искр при активации" disabled={instant}>
           Искры
         </StageChip>
       </div>
@@ -486,11 +469,12 @@ export const DemoT4OutlineFilled: FC = () => {
   const [duration, setDuration] = useState(360);
 
   const reduced = usePrefersReducedMotion();
-  const d = reduced ? 0 : Math.round(duration);
+  const instant = reduced || mode === 'jump';
+  const d = instant ? 0 : Math.round(duration);
   const driftMs = Math.round(d * 2.4);
-  const fillTransition = mode === 'jump' ? 'none' : `fill-opacity ${d}ms cubic-bezier(0, 0, 0.58, 1)`;
+  const fillTransition = instant ? 'none' : `fill-opacity ${d}ms cubic-bezier(0, 0, 0.58, 1)`;
   const boxTransition =
-    mode === 'jump'
+    instant
       ? 'none'
       : mode === 'sync'
         ? `transform ${d}ms cubic-bezier(0, 0, 0.58, 1)`
@@ -562,15 +546,16 @@ export const DemoT4OutlineFilled: FC = () => {
         <Segmented
           ariaLabel="Режим перехода"
           options={[
-            { value: 'jump', label: 'Скачок' },
-            { value: 'sync', label: 'Согласованный' },
-            { value: 'drift', label: 'Рассинхрон' },
+            { value: 'sync', label: 'Хороший' },
+            { value: 'drift', label: 'Перебор' },
+            { value: 'jump', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={setMode}
         />
         <Param
-          label="Длительность без скачка"
+          label="Длительность"
+          disabled={instant}
           value={duration}
           min={150}
           max={1400}
@@ -603,7 +588,7 @@ const KIND_LABELS: Record<ChaosConfig['kind'], string> = {
   blink: 'яркость',
 };
 
-type SystemMode = 'unified' | 'chaos';
+type SystemMode = 'unified' | 'chaos' | 'none';
 
 export const DemoT4System: FC = () => {
   const [mode, setMode] = useState<SystemMode>('unified');
@@ -619,7 +604,7 @@ export const DemoT4System: FC = () => {
 
   const launch = (i: number) => {
     setActive(i);
-    if (!reduced) clock.replay();
+    if (!reduced && mode !== 'none') clock.replay();
   };
   const changeMode = (m: SystemMode) => {
     setMode(m);
@@ -629,7 +614,7 @@ export const DemoT4System: FC = () => {
   };
 
   const visual = (i: number): CSSProperties => {
-    if (reduced || active !== i || !clock.playing) return { opacity: 1, transform: 'none' };
+    if (reduced || mode === 'none' || active !== i || !clock.playing) return { opacity: 1, transform: 'none' };
     if (mode === 'unified') {
       const p = easeOut(clamp01(clock.t / Math.max(1, base)));
       return { opacity: 0.4 + 0.6 * p, transform: `scale(${(0.88 + 0.12 * p).toFixed(3)})` };
@@ -659,7 +644,7 @@ export const DemoT4System: FC = () => {
         caption="Набор иконок: единый язык против хаоса"
         hint="Наведите курсор на иконку, чтобы запустить её анимацию. Можно также перейти на неё клавишей Tab или коснуться на телефоне."
         label="Сравнение системного и хаотичного наборов иконок"
-        status={`${Math.round(Math.min(clock.t, active === null ? 0 : mode === 'unified' ? base : chaos[active].dur))} мс`}
+        status={`${Math.round(Math.min(clock.t, active === null || reduced || mode === 'none' ? 0 : mode === 'unified' ? base : chaos[active].dur))} мс`}
       >
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="system-icons">
@@ -699,8 +684,8 @@ export const DemoT4System: FC = () => {
                   </svg>
                 </button>
                 <span className="stage-readout system-icon-readout">
-                  <span>{mode === 'unified' ? base : chaos[i].dur} мс</span>
-                  {mode === 'unified'
+                  <span>{reduced || mode === 'none' ? 0 : mode === 'unified' ? base : chaos[i].dur} мс</span>
+                  {reduced || mode === 'none' ? <span>Выделение</span> : mode === 'unified'
                     ? <><span>Ease Out</span><span>Масштаб</span></>
                     : <span>{KIND_LABELS[chaos[i].kind]}</span>}
                 </span>
@@ -713,8 +698,9 @@ export const DemoT4System: FC = () => {
         <Segmented
           ariaLabel="Режим набора"
           options={[
-            { value: 'unified', label: 'Единый язык' },
-            { value: 'chaos', label: 'Хаос' },
+            { value: 'unified', label: 'Хороший' },
+            { value: 'chaos', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={changeMode}
@@ -727,7 +713,7 @@ export const DemoT4System: FC = () => {
           step={10}
           onChange={setBase}
           format={(v) => `${Math.round(v)} мс`}
-          disabled={mode === 'chaos'}
+          disabled={reduced || mode !== 'unified'}
         />
       </div>
     </DemoCard>

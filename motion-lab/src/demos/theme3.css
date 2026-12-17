@@ -16,13 +16,6 @@
   outline: 2px solid var(--stage-text);
   outline-offset: 3px;
 }
-/* The preview moves real focus. Use :focus here so the ring is also visible
-   when a learner tries the demo with a mouse or a touch screen. */
-.demo-stage .t3-focus-target:is(:focus, :focus-visible) { outline: none; }
-.t3-focus-target:focus > .demo-btn {
-  outline: 2px solid var(--stage-text);
-  outline-offset: 3px;
-}
 .t3-hit-area > .demo-btn { width: 100%; }
 .demo-scene > .t3-hit-area { width: min(220px, 100%); }
 
@@ -53,4 +46,90 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
+}
+
+.t3-state-demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(var(--sp-3), 3cqi, var(--sp-6));
+  width: min(calc(100% - var(--sp-4)), 560px);
+  padding-block: var(--sp-3);
+}
+.t3-state-example {
+  display: grid;
+  align-content: start;
+  grid-template-rows: auto minmax(52px, auto) auto;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: clamp(var(--sp-2), 2cqi, var(--sp-5));
+  border: 1px solid var(--stage-border);
+  border-radius: var(--ui-control);
+  background: var(--stage-surface);
+}
+.t3-state-example h4 {
+  margin: 0;
+  color: var(--stage-text);
+  font-size: clamp(.85rem, 3cqi, 1rem);
+}
+.t3-state-example .demo-btn { padding-inline: var(--sp-2); }
+.t3-state-example .t3-hit-area { align-items: stretch; }
+.t3-state-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--stage-muted);
+  border-radius: var(--ui-control);
+  background: var(--stage-bg);
+  padding-inline: var(--sp-3);
+  color: var(--stage-text);
+  font: inherit;
+  font-size: 1rem;
+}
+.t3-state-input::placeholder { color: var(--stage-muted); opacity: 1; }
+.t3-state-input:hover { border-color: var(--stage-text); background: var(--stage-surface); }
+.t3-state-input:focus {
+  outline: 2px solid var(--stage-text);
+  outline-offset: 3px;
+  border-color: var(--stage-text);
+}
+.t3-state-demo[data-variant="bad"][data-animate="true"] .t3-state-input:focus { box-shadow: 0 0 16px 7px rgba(250, 193, 102, .36); }
+.t3-state-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--stage-muted);
+  font-size: var(--fs-micro);
+}
+.t3-state-list li {
+  border-inline-start: 2px solid transparent;
+  border-radius: var(--ui-tag);
+  padding: .2em .45em;
+  overflow-wrap: anywhere;
+}
+.t3-state-list li[data-active="true"] {
+  border-inline-start-color: var(--stage-accent);
+  color: var(--stage-text);
+  background: rgba(255, 59, 0, .14);
+  font-weight: 650;
+}
+@container demo (max-width: 301px) {
+  .t3-state-demo { grid-template-columns: minmax(0, 1fr); }
+}
+
+.t3-ripple {
+  width: 8px;
+  height: 8px;
+  background: white;
+  animation: t3-ripple-expand var(--ripple-duration) cubic-bezier(0, 0, .58, 1) forwards;
+  --t3-ripple-scale: 32.5;
+  --t3-ripple-opacity: .22;
+}
+.t3-ripple-excessive {
+  --t3-ripple-scale: 46;
+  --t3-ripple-opacity: .76;
+}
+@keyframes t3-ripple-expand {
+  from { transform: translate(-50%, -50%) scale(1); opacity: var(--t3-ripple-opacity); }
+  to { transform: translate(-50%, -50%) scale(var(--t3-ripple-scale)); opacity: 0; }
 }

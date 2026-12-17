@@ -30,45 +30,43 @@ export interface ClockOptions {
 
 export function useClock(duration: number, options: ClockOptions = {}): Clock {
   const { autoplay = false, loop = true, poster = 0 } = options;
+  // A zero-duration visual state still needs a finite, non-zero range for the clock.
+  const length = Number.isFinite(duration) ? Math.max(1, duration) : 1;
   const reduced = usePrefersReducedMotion();
-  const [t, setT] = useState(() => (reduced || !autoplay) ? clamp01(poster) * duration : 0);
+  const [t, setT] = useState(() => (reduced || !autoplay) ? clamp01(poster) * length : 0);
   const onPoster = useRef(t > 0);
   const [playing, setPlaying] = useState(autoplay && !reduced);
-  useEffect(() => { if (reduced) setPlaying(false); }, [reduced]);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
   const tRef = useRef(t);
   const playingRef = useRef(playing);
-  const durRef = useRef(duration);
+  const durRef = useRef(length);
 
-  durRef.current = duration;
+  durRef.current = length;
+
+  const pause = useCallback(() => {
+    playingRef.current = false;
+    lastTsRef.current = null;
+    setPlaying(false);
+  }, []);
+
+  useEffect(() => { if (reduced) pause(); }, [pause, reduced]);
 
   useEffect(() => {
-    playingRef.current = playing;
-    if (!playing) {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-      lastTsRef.current = null;
-      return;
-    }
+    if (!playing) return;
     const tick = (ts: number) => {
-      if (lastTsRef.current === null) lastTsRef.current = ts;
-      const dt = Math.min(ts - lastTsRef.current, 64);
+      if (!playingRef.current) return;
+      const dt = lastTsRef.current === null ? 0 : Math.min(ts - lastTsRef.current, 64);
       lastTsRef.current = ts;
-      let next = tRef.current + dt;
       const dur = durRef.current;
-      if (next >= dur) {
-        if (loop && !reduced) next = next % dur;
-        else {
-          next = dur;
-          setPlaying(false);
-        }
-      }
+      let next = tRef.current + dt;
+      const finished = next >= dur && (!loop || reduced);
+      if (next >= dur) next = finished ? dur : next % dur;
       tRef.current = next;
       setT(next);
-      rafRef.current = requestAnimationFrame(tick);
+
+      if (finished) pause();
+      else rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
     return () => {
@@ -76,51 +74,48 @@ export function useClock(duration: number, options: ClockOptions = {}): Clock {
       rafRef.current = null;
       lastTsRef.current = null;
     };
-  }, [playing, loop, reduced]);
-
-  const play = useCallback(() => {
-    if (onPoster.current || tRef.current >= durRef.current) tRef.current = 0;
-    onPoster.current = false;
-    setPlaying(true);
-  }, []);
-
-  const pause = useCallback(() => setPlaying(false), []);
-
-  const replay = useCallback(() => {
-    onPoster.current = false;
-    tRef.current = 0;
-    setT(0);
-    setPlaying(true);
-  }, []);
-
-  const toggle = useCallback(() => {
-    if (playingRef.current) setPlaying(false);
-    else play();
-  }, [play]);
+  }, [pause, playing, loop, reduced]);
 
   const seek = useCallback((ms: number) => {
     onPoster.current = false;
     const v = clamp01(ms / durRef.current) * durRef.current;
     tRef.current = v;
+    lastTsRef.current = null;
     setT(v);
   }, []);
 
-  // При смене длительности не выходим за пределы шкалы
+  const play = useCallback(() => {
+    if (onPoster.current || tRef.current >= durRef.current) seek(0);
+    playingRef.current = true;
+    setPlaying(true);
+  }, [seek]);
+
+  const replay = useCallback(() => {
+    seek(0);
+    play();
+  }, [play, seek]);
+
+  const toggle = useCallback(() => {
+    if (playingRef.current) pause();
+    else play();
+  }, [pause, play]);
+
+  // При смене длительности не выходим за пределы шкалы.
   useEffect(() => {
     if (onPoster.current) {
-      tRef.current = clamp01(poster) * duration;
+      tRef.current = clamp01(poster) * length;
       setT(tRef.current);
-    } else if (tRef.current > duration) {
-      tRef.current = duration;
-      setT(duration);
+    } else if (tRef.current > length) {
+      tRef.current = length;
+      setT(length);
     }
-  }, [duration, poster]);
+  }, [length, poster]);
 
   return {
-    t,
-    duration,
+    t: Math.min(t, length),
+    duration: length,
     playing,
-    progress: clamp01(t / duration),
+    progress: clamp01(t / length),
     play,
     pause,
     replay,

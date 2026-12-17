@@ -29,13 +29,6 @@ export const PauseIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 );
 
-export const ReplayIcon = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-    <path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" />
-    <path d="M2.4 1.8v2.8h2.8" strokeLinejoin="round" />
-  </svg>
-);
-
 export const ResetIcon = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
     <path d="M13.4 6.4A5.6 5.6 0 1 0 13.9 9" />
@@ -90,11 +83,9 @@ export function DemoStage({ children, caption, hint, status, tall, short, style,
 
 export interface PlaybackBarProps {
   clock: Clock;
-  /** Exact points to inspect, in ms, for the current parameter values. */
-  checkpoints?: number[];
 }
 
-export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
+export function PlaybackBar({ clock }: PlaybackBarProps) {
   const reduced = usePrefersReducedMotion();
   return (
     <div className="demo-controls playback-bar" role="group" aria-label="Управление воспроизведением">
@@ -105,9 +96,6 @@ export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
         variant="primary"
         onClick={clock.toggle}
       />
-      <Button variant="secondary" className="playback-replay" onClick={clock.replay} aria-label="Повторить с начала">
-        <span className="demo-button-label"><ReplayIcon /> С начала</span>
-      </Button>
       <input
         type="range"
         className="scrub"
@@ -116,7 +104,7 @@ export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
         step={1}
         value={Math.round(clock.t)}
         aria-valuetext={`${Math.round(clock.t)} мс из ${Math.round(clock.duration)} мс`}
-        onChange={(e) => { clock.pause(); clock.seek(Number(e.target.value)); }}
+        onChange={(e) => clock.seek(Number(e.target.value))}
         aria-label="Перемотка по шкале времени"
         style={{ '--fill': `${clock.progress * 100}%` } as CSSProperties}
       />
@@ -124,19 +112,6 @@ export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
         {Math.round(clock.t)} / {ms(clock.duration)}
       </span>
       {reduced && <Badge>Без автозапуска</Badge>}
-      {checkpoints && (
-        <div className="playback-marks" role="group" aria-label="Остановить на отметке">
-          {checkpoints.map((point, index) => {
-            const time = Math.round(point);
-            return (
-              <Button key={index} variant="secondary" aria-label={`Остановить на отметке ${ms(time)}`}
-                onClick={() => { clock.pause(); clock.seek(time); }}>
-                {ms(time)}
-              </Button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
@@ -145,6 +120,8 @@ export function PlaybackBar({ clock, checkpoints }: PlaybackBarProps) {
 
 export interface ParamProps {
   label: string;
+  /** Optional semantic override when a custom label describes duration. */
+  kind?: 'duration';
   value: number;
   min: number;
   max: number;
@@ -156,12 +133,13 @@ export interface ParamProps {
   format?: (v: number) => string;
 }
 
-export function Param({ label, value, min, max, step = 1, unit = '', disabled, onChange, style, format }: ParamProps) {
+export function Param({ label, kind, value, min, max, step = 1, unit = '', disabled, onChange, style, format }: ParamProps) {
   const display = format ? format(value) : `${Math.round(value * 100) / 100}${unit}`;
   // Заполненная часть трека — как у системного слайдера: глаз видит текущее значение
   const fill = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const duration = kind === 'duration' || /длительность/iu.test(label);
   return (
-    <label className="param" style={style}>
+    <label className={duration ? 'param param-duration' : 'param'} style={style}>
       <span className="param-head">
         <span>{label}</span>
         <b>{display}</b>

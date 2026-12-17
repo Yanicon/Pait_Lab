@@ -14,6 +14,10 @@ import { clamp01, easeInOut, easeOut, lerp, linear, type EasingFn } from './moti
 /* ---------- Общий rAF-драйвер переходов ---------- */
 
 type TransitionStep = (p: number) => void;
+type ScreensMode = 'keep' | 'hard' | 'none';
+type SharedMode = 'smooth' | 'snap' | 'none';
+type ModalMode = 'synced' | 'lagged' | 'none';
+type NavMode = 'coordinated' | 'abrupt' | 'none';
 
 /**
  * Проигрывает переход на requestAnimationFrame: step получает
@@ -115,10 +119,11 @@ export function DemoT6Screens() {
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
   const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
-  const [mode, setMode] = useState<'keep' | 'hard'>('keep');
+  const [mode, setMode] = useState<ScreensMode>('keep');
   const [duration, setDuration] = useState(280);
   const [hdrOn, setHdrOn] = useState(true);
   const reduced = usePrefersReducedMotion();
+  const instant = reduced || mode === 'none';
 
   const { run, stop } = useRafTransition();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -159,7 +164,12 @@ export function DemoT6Screens() {
   }, [reduced, screen, stop, applyPose]);
 
   const animatePose = (target: ScreenPose) => {
-    if (reduced) return;
+    if (instant) {
+      stop();
+      Object.assign(poseRef.current, target);
+      applyPose();
+      return;
+    }
     const from = { ...poseRef.current };
     run(
       duration,
@@ -178,6 +188,7 @@ export function DemoT6Screens() {
 
   // Антипример: мгновенная смена, шапка «мигает» — исчезает и появляется заново
   const hardSwap = (to: 'list' | 'detail') => {
+    stop();
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     setHdrOn(false);
     Object.assign(poseRef.current, to === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
@@ -209,8 +220,12 @@ export function DemoT6Screens() {
     animatePose(T6_LIST_POSE);
   };
 
-  const changeMode = (m: 'keep' | 'hard') => {
+  const changeMode = (m: ScreensMode) => {
     setMode(m);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     setHdrOn(true);
     stop();
     Object.assign(poseRef.current, screen === 'detail' ? T6_DETAIL_POSE : T6_LIST_POSE);
@@ -218,7 +233,7 @@ export function DemoT6Screens() {
   };
 
   const item = T6_SCREEN_ITEMS[selected];
-  const isKeep = mode === 'keep';
+  const flashesHeader = !instant && mode === 'hard';
 
   return (
     <DemoCard>
@@ -227,14 +242,14 @@ export function DemoT6Screens() {
         tall
         label="Переход от списка к деталям внутри мини-экрана"
         hint="Переключите режим и проследите, остаётся ли шапка видимой во время перехода."
-        status={reduced ? 'Без движения · 0 мс' : isKeep ? 'Шапка видна · плавно' : 'Шапка мигает · скачок'}
+        status={instant ? 'Без анимации · 0 мс' : flashesHeader ? 'Шапка исчезает · скачок' : `Шапка видна · ${duration} мс`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div
               className="mini-screen-header"
-              key={isKeep ? 'hdr-keep' : `hdr-${screen}`}
-              style={isKeep ? undefined : { opacity: hdrOn ? 1 : 0, transition: 'none' }}
+              key={flashesHeader ? `hdr-${screen}` : 'hdr-keep'}
+              style={flashesHeader ? { opacity: hdrOn ? 1 : 0, transition: 'none' } : undefined}
             >
               <span>{screen === 'list' ? 'Материалы' : item.title}</span>
             </div>
@@ -272,13 +287,14 @@ export function DemoT6Screens() {
         <Segmented
           ariaLabel="Режим перехода"
           options={[
-            { value: 'keep', label: 'Сохранять контекст' },
-            { value: 'hard', label: 'Резкая смена' },
+            { value: 'keep', label: 'Хороший' },
+            { value: 'hard', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={changeMode}
         />
-        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} />
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant || flashesHeader} />
       </div>
     </DemoCard>
   );
@@ -332,10 +348,11 @@ function animateRect(element: HTMLElement, prefix: string, from: ArticleRect, to
 export function DemoT6SharedElement() {
   const [item, setItem] = useState<SharedArticle>(T6_SHARE_CARDS[0]);
   const [phase, setPhase] = useState<SharedArticlePhase>('list');
-  const [motion, setMotion] = useState<'smooth' | 'snap'>('smooth');
+  const [motion, setMotion] = useState<SharedMode>('smooth');
   const [duration, setDuration] = useState(320);
-  const moveMs = motion === 'snap' ? 70 : duration;
   const reduced = usePrefersReducedMotion();
+  const instant = reduced || motion === 'none';
+  const moveMs = instant ? 0 : motion === 'snap' ? 70 : duration;
   const viewportRef = useRef<HTMLDivElement>(null);
   const detailTitleRef = useRef<HTMLHeadingElement>(null);
   const destinationCoverRef = useRef<HTMLSpanElement>(null);
@@ -373,7 +390,7 @@ export function DemoT6SharedElement() {
     const row = sourceRows.current.get(item.id);
     const cover = row?.querySelector<HTMLElement>('.shared-article-cover');
     const destinationCover = destinationCoverRef.current;
-    if (reduced || !viewport || !row || !cover || !destinationCover) {
+    if (instant || !viewport || !row || !cover || !destinationCover) {
       finish();
       return;
     }
@@ -416,16 +433,16 @@ export function DemoT6SharedElement() {
     resize.observe(row);
     run(moveMs * Math.abs(finalProgress - from), p => apply(lerp(from, finalProgress, p)), finish, linear);
     return () => { resize.disconnect(); stop(); };
-  }, [moving, phase, item.id, moveMs, reduced, run, stop]);
+  }, [moving, phase, item.id, moveMs, instant, run, stop]);
 
   const open = (article: SharedArticle) => {
     if (phase !== 'list') return;
     interactedRef.current = true;
     setItem(article);
-    setPhase(reduced ? 'detail' : 'opening');
+    setPhase(instant ? 'detail' : 'opening');
   };
   const close = () => {
-    if (phase === 'detail' || phase === 'opening') setPhase(reduced ? 'list' : 'closing');
+    if (phase === 'detail' || phase === 'opening') setPhase(instant ? 'list' : 'closing');
   };
 
   return (
@@ -434,8 +451,8 @@ export function DemoT6SharedElement() {
         caption="Откуда раскрывается экран"
         tall
         label="Общий элемент: карточка статьи и экран деталей"
-        hint="Нажмите «Назад» или Escape. В обоих вариантах экран вернётся в ту же строку. Сравните, в каком проще проследить за обложкой."
-        status={reduced ? 'Без движения · 0 мс' : `Из строки · ${moveMs} мс · Ease In Out`}
+        hint="Нажмите «Назад» или Escape. В любом режиме экран вернётся в ту же строку. Сравните, в каком проще проследить за обложкой."
+        status={instant ? 'Без анимации · 0 мс' : `Из строки · ${moveMs} мс · Ease In Out`}
       >
         <div style={{ display: 'flex', justifyContent: 'center', minWidth: 0, width: '100%' }}>
           <div className="mini-screen is-wide">
@@ -505,14 +522,14 @@ export function DemoT6SharedElement() {
         <Segmented
           ariaLabel="Раскрытие общей карточки"
           options={[
-            { value: 'smooth', label: 'Хороший пример' },
-            { value: 'snap', label: 'Плохой пример' },
+            { value: 'smooth', label: 'Хороший' },
+            { value: 'snap', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
           ]}
           value={motion}
           onChange={setMotion}
         />
-        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={moving || motion === 'snap'} />
-        <p className="demo-note">Размер обложки меняется с 46 до 52 px. В плохом примере весь переход длится всего 70 мс, поэтому движение трудно заметить.</p>
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant || moving || motion === 'snap'} />
       </div>
     </DemoCard>
   );
@@ -543,7 +560,7 @@ export function DemoT6Modal() {
   const [phase, setPhase] = useState<T6ModalPhase>('closed');
   const [duration, setDuration] = useState(260);
   const [closeMode, setCloseMode] = useState<'animated' | 'instant'>('animated');
-  const [motion, setMotion] = useState<'synced' | 'lagged'>('synced');
+  const [motion, setMotion] = useState<ModalMode>('synced');
 
   const reduced = usePrefersReducedMotion();
   const dialogTitle = useId();
@@ -554,13 +571,16 @@ export function DemoT6Modal() {
   const timerRef = useRef<number | null>(null);
 
   const entered = phase === 'open';
-  const instantClose = closeMode === 'instant' || reduced;
+  const instant = reduced || motion === 'none';
+  const instantClose = closeMode === 'instant' || instant;
   const isClosing = phase === 'closing';
   const baseMs = isClosing ? T6_MODAL_CLOSE_MS : duration;
   const lagged = motion === 'lagged';
-  const dialogMs = reduced ? 0 : lagged ? (isClosing ? 60 : 90) : baseMs;
-  const overlayMs = reduced ? 0 : lagged ? (isClosing ? T6_MODAL_CLOSE_MS : 45) : Math.max(120, Math.round(baseMs * 0.78));
-  const dialogDelay = !reduced && lagged && !isClosing ? 300 : 0;
+  const dialogMs = instant ? 0 : lagged ? (isClosing ? 60 : Math.round(duration * 90 / 260)) : baseMs;
+  const overlayMs = instant ? 0 : lagged
+    ? (isClosing ? T6_MODAL_CLOSE_MS : Math.round(duration * 45 / 260))
+    : Math.max(120, Math.round(baseMs * 0.78));
+  const dialogDelay = !instant && lagged && !isClosing ? Math.round(duration * 300 / 260) : 0;
 
   useEffect(
     () => () => {
@@ -636,7 +656,7 @@ export function DemoT6Modal() {
       timerRef.current = null;
     }
     returnFocus.current = true;
-    setPhase(reduced ? 'open' : 'opening');
+    setPhase(instant ? 'open' : 'opening');
   };
 
   const phaseLabel = phase === 'closed' ? 'закрыто' : phase === 'opening' ? 'открытие' : phase === 'open' ? 'открыто' : 'закрытие';
@@ -648,7 +668,7 @@ export function DemoT6Modal() {
         tall
         label="Модальный слой: открытие и закрытие с обратной анимацией"
         hint="Закройте окно кнопкой, кликом по фону или клавишей Escape."
-        status={`фаза: ${phaseLabel} · закрытие за ${!instantClose ? `${T6_MODAL_CLOSE_MS} мс` : '0 мс'}`}
+        status={`${phaseLabel} · открытие ${instant ? 0 : lagged ? dialogDelay + dialogMs : duration} мс · закрытие ${instantClose ? 0 : T6_MODAL_CLOSE_MS} мс`}
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
           {/* Расширенный экран: попапу с кнопками нужно место */}
@@ -680,7 +700,7 @@ export function DemoT6Modal() {
                 onClick={closeLayer}
                 style={{
                   opacity: entered ? 1 : 0,
-                  transition: `opacity ${overlayMs}ms ease-out`,
+                  transition: instant ? 'none' : `opacity ${overlayMs}ms ease-out`,
                   pointerEvents: entered ? 'auto' : 'none',
                 }}
               >
@@ -694,8 +714,8 @@ export function DemoT6Modal() {
                   style={{
                     padding: 16,
                     opacity: entered ? 1 : 0,
-                    transform: reduced || entered ? 'none' : 'translateY(16px) scale(0.97)',
-                    transition: `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1) ${dialogDelay}ms, opacity ${dialogMs}ms ease-out ${dialogDelay}ms`,
+                    transform: instant || entered ? 'none' : 'translateY(16px) scale(0.97)',
+                    transition: instant ? 'none' : `transform ${dialogMs}ms cubic-bezier(0, 0, 0.58, 1) ${dialogDelay}ms, opacity ${dialogMs}ms ease-out ${dialogDelay}ms`,
                   }}
                 >
                   <div id={dialogTitle} style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>Подтверждение</div>
@@ -720,13 +740,14 @@ export function DemoT6Modal() {
         <Segmented
           ariaLabel="Связь диалога с подложкой"
           options={[
-            { value: 'synced', label: 'Хороший пример' },
-            { value: 'lagged', label: 'Плохой пример' },
+            { value: 'synced', label: 'Хороший' },
+            { value: 'lagged', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
           ]}
           value={motion}
           onChange={setMotion}
         />
-        <Segmented
+        {!instant && <Segmented
           ariaLabel="Режим закрытия"
           options={[
             { value: 'animated', label: 'С обратной анимацией' },
@@ -734,8 +755,8 @@ export function DemoT6Modal() {
           ]}
           value={closeMode}
           onChange={setCloseMode}
-        />
-        <Param label="Длительность открытия" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={lagged} />
+        />}
+        <Param label="Длительность открытия" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant} />
       </div>
     </DemoCard>
   );
@@ -762,7 +783,8 @@ export function DemoT6Nav() {
   const focus = useScreenFocus(level === 2);
   const reduced = usePrefersReducedMotion();
   const [section, setSection] = useState<string>(T6_NAV_ITEMS[0]);
-  const [mode, setMode] = useState<'coordinated' | 'abrupt'>('coordinated');
+  const [mode, setMode] = useState<NavMode>('coordinated');
+  const instant = reduced || mode === 'none';
   const [duration, setDuration] = useState(300);
   const [lastDir, setLastDir] = useState<'push' | 'pop' | null>(null);
 
@@ -804,7 +826,12 @@ export function DemoT6Nav() {
   const push = () => {
     setLevel(2);
     setLastDir('push');
-    if (reduced) return;
+    if (instant) {
+      stop();
+      Object.assign(poseRef.current, T6_NAV_PUSHED);
+      applyPose();
+      return;
+    }
     const from = { ...poseRef.current };
     run(
       duration,
@@ -824,7 +851,12 @@ export function DemoT6Nav() {
   const pop = () => {
     setLevel(1);
     setLastDir('pop');
-    if (reduced) return;
+    if (instant) {
+      stop();
+      Object.assign(poseRef.current, T6_NAV_ROOT);
+      applyPose();
+      return;
+    }
     const from = { ...poseRef.current };
     // Назад — строго зеркально: верхний слой уходит вправо, нижний возвращается
     run(
@@ -842,7 +874,7 @@ export function DemoT6Nav() {
     );
   };
 
-  const changeMode = (m: 'coordinated' | 'abrupt') => {
+  const changeMode = (m: NavMode) => {
     setMode(m);
     stop();
     Object.assign(poseRef.current, level === 2 ? T6_NAV_PUSHED : T6_NAV_ROOT);
@@ -876,7 +908,7 @@ export function DemoT6Nav() {
               </div>
               <div className="mini-screen-body" style={{ gap: 12 }}>
                 <div style={{ fontSize: '0.72rem', lineHeight: 1.55, color: 'var(--stage-muted)' }}>
-                  {reduced ? 'Вы на уровень ниже. Нажмите «Назад», чтобы вернуться в каталог.' : 'Раздел открылся справа, а каталог сдвинулся влево и потемнел.'}
+                  {instant ? 'Вы на уровень ниже. Нажмите «Назад», чтобы вернуться в каталог.' : 'Раздел открылся справа, а каталог сдвинулся влево и потемнел.'}
                 </div>
                 <button
                   type="button"
@@ -906,7 +938,7 @@ export function DemoT6Nav() {
             <span className="stage-readout navigation-status">
               <span aria-hidden="true">Назад: экран уходит вправо</span>
               <span aria-hidden="true">Назад: резкий возврат за 65 мс</span>
-              <span>{reduced ? 'Без движения · 0 мс' : mode === 'abrupt' ? 'Назад: резкий возврат за 65 мс' : 'Назад: экран уходит вправо'}</span>
+              <span>{instant ? 'Без анимации · 0 мс' : mode === 'abrupt' ? 'Назад: резкий возврат за 65 мс' : 'Назад: экран уходит вправо'}</span>
             </span>
             <span className="stage-readout navigation-status">
               {T6_NAV_ITEMS.map(label => <span key={label} aria-hidden="true">Каталог → {label}</span>)}
@@ -919,13 +951,14 @@ export function DemoT6Nav() {
         <Segmented
           ariaLabel="Согласованность направлений"
           options={[
-            { value: 'coordinated', label: 'Согласованные направления' },
-            { value: 'abrupt', label: 'Резкий возврат' },
+            { value: 'coordinated', label: 'Хороший' },
+            { value: 'abrupt', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
           ]}
           value={mode}
           onChange={changeMode}
         />
-        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} />
+        <Param label="Длительность" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant} />
       </div>
     </DemoCard>
   );
@@ -968,7 +1001,8 @@ export function DemoT6ReducedMotion() {
   const [mode, setMode] = useState<T6RMMode>(() => (prefersReduced ? 'none' : 'full'));
   // Only an explicit comparison followed by a navigation action plays
   // the counterexample. It covers the full distance in the fade's 120 ms.
-  const duration = mode === 'none' ? 0 : mode === 'full' ? 280 : 120;
+  const [fullDuration, setFullDuration] = useState(280);
+  const duration = mode === 'none' ? 0 : mode === 'full' ? fullDuration : 120;
   const [screen, setScreen] = useState<'list' | 'detail'>('list');
   const focus = useScreenFocus(screen === 'detail');
   const [selected, setSelected] = useState(0);
@@ -1119,7 +1153,7 @@ export function DemoT6ReducedMotion() {
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Три режима перехода и антипример" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните два перехода по 120 мс. В сокращённом режиме меняется только прозрачность, в плохом примере экран пересекает всю ширину." status={modeHint}>
+      <DemoStage className="stable-lesson-demo" caption="Переход с перемещением и без него" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните два перехода по 120 мс. В сокращённом режиме меняется только прозрачность, в режиме «Перебор» экран пересекает всю ширину." status={modeHint}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="mini-screen-header">
@@ -1178,16 +1212,17 @@ export function DemoT6ReducedMotion() {
         <Segmented
           ariaLabel="Режим движения"
           options={[
-            { value: 'full', label: 'Полное движение' },
+            { value: 'full', label: 'Хороший' },
+            { value: 'fast', label: 'Перебор' },
+            { value: 'none', label: 'Без анимации' },
             { value: 'soft', label: 'Сокращённое' },
-            { value: 'none', label: 'Без движения' },
-            { value: 'fast', label: 'Плохой пример' },
           ]}
           value={mode}
           onChange={changeMode}
         />
+        {mode === 'full' && <Param label="Длительность" value={fullDuration} min={160} max={1200} step={10} unit=" мс" onChange={setFullDuration} />}
         <span className="demo-note">
-          Если в системе включено уменьшение движения, пример откроется в режиме «Без движения». В Figma сравните две версии перехода: Dissolve за 120 мс и Instant.
+          Если в системе включено уменьшение движения, пример откроется в режиме «Без анимации». В Figma сравните две версии перехода: Dissolve за 120 мс и Instant.
         </span>
       </div>
     </DemoCard>

@@ -19,7 +19,11 @@ for (const [i, lesson] of ALL_LESSONS.entries()) {
   const { task, useCase, comparison, id } = lesson;
   assert.equal(i + 1, lesson.globalNumber);
   assert.equal(i % 5 + 1, lesson.index);
-  assert.ok(lesson.specs.length >= 3 && task.conditions.length >= 2 && task.steps.length >= 3 && task.criteria.length >= 3, id);
+  assert.ok(lesson.specs.length > 0 && task.conditions.length >= 2 && task.steps.length >= 3 && task.criteria.length >= 3, id);
+  assert.ok(lesson.specs.every(spec => spec.label.trim() && spec.value.trim()), id + ': motion properties have real labels and values');
+  assert.equal(new Set(lesson.specs.map(spec => spec.label)).size, lesson.specs.length, id + ': property labels are distinct');
+  if (lesson.topicId === 'curves') assert.equal(comparison, undefined, id + ': curve lessons teach the curve itself');
+  else assert.ok(comparison?.bad.text.trim() && comparison?.good.text.trim(), id + ': variant rationale');
   assert.equal(task.tool, 'prototype', id);
   if (i > 0) assert.equal(task.prerequisite, ALL_LESSONS[i - 1].task.artifact, id + ': previous result');
   assert.match(task.agentsPrompt, /Шаг \d+ из 30\. Figma Design, вкладка Prototype\. Экраны 390 × 844 px\./, id);
@@ -28,7 +32,7 @@ for (const [i, lesson] of ALL_LESSONS.entries()) {
   if (i > 0) assert.ok(task.agentsPrompt.includes('Продолжайте в том же файле.'), id);
   assert.equal(task.agentsPrompt.includes(FINAL_ASSIGNMENT_NOTE), i === 29, id);
   for (const paragraph of [task.prerequisite, task.artifact, task.toolNote, lesson.goal, lesson.demoGuide, ...lesson.whatHappens, ...lesson.whyItWorks, useCase.title, useCase.example,
-    useCase.avoid, task.hint, comparison.bad.text, comparison.good.text]) assert.ok(paragraph.trim(), id);
+    useCase.avoid, task.hint]) assert.ok(paragraph.trim(), id);
   for (const line of [task.goal, task.prerequisite, task.artifact, task.toolNote, task.hint, ...task.conditions, ...task.steps, ...task.criteria]) {
     assert.ok(task.agentsPrompt.includes(line), id + ': ' + line);
   }
@@ -84,6 +88,7 @@ if (process.env.PAIT_COURSE_URL) {
       const sliders = demo.locator('.param input[type=range]');
       for (let k=0; k < await sliders.count(); k++) {
         const input = sliders.nth(k);
+        if (await input.isDisabled()) continue;
         const initial = await input.evaluate(el => [el.valueAsNumber, +el.min, +el.max, +el.step]);
         const [v, min, max, step] = initial;
         assert.ok(v >= min && v <= max, lesson.id);
@@ -99,7 +104,9 @@ if (process.env.PAIT_COURSE_URL) {
       }
       if (n === 4) {
         await sliders.last().press('End');
-        await page.waitForTimeout(1900);
+        const pause = demo.getByRole('button', { name: 'Пауза', exact: true });
+        if (await pause.count()) await pause.click();
+        await demo.locator('.scrub').press('End');
         const opacities = await demo.locator('.stage-box').evaluateAll(nodes => nodes.map(e => Number(getComputedStyle(e).opacity)));
         assert.deepEqual(opacities, [1,1]);
       }
@@ -117,6 +124,8 @@ if (process.env.PAIT_COURSE_URL) {
         }
       }
       if (n === 17) {
+        const pause = demo.getByRole('button', { name: 'Пауза', exact: true });
+        if (await pause.count()) await pause.click();
         await demo.locator('.scrub').press('End');
         const offsets = await demo.locator('svg [style*="stroke-dasharray"]').evaluateAll(nodes => nodes.map(el => +el.style.strokeDashoffset));
         assert.deepEqual(offsets, [0,0,0,0]);

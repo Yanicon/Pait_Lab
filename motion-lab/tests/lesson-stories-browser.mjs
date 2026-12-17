@@ -34,7 +34,7 @@ try {
       const article=page.locator('.lesson-flow');
       const demo=article.getByRole('region',{name:'Демонстрация',exact:true});
       const panel=demo.locator('.lesson-demo-panel');
-      await panel.locator('.demo-stage').waitFor();
+      await panel.locator('.demo-stage').first().waitFor();
       assert.equal(await panel.locator('header').getByRole('heading',{name:'Демонстрация',level:2}).count(),1);
       assert.equal(await panel.locator('.demo-instructions').textContent(),lesson.demoGuide);
       assert.equal(await demo.getByText('Как проверить',{exact:true}).count(),0);
@@ -61,8 +61,19 @@ try {
       const expected=LESSON_STORIES[lesson.id];
       assert.deepEqual(await story.getByRole('heading').allTextContents(),['Что происходит','Зачем это нужно','Почему это работает','Где применить']);
       assert.deepEqual((await story.locator('p').allTextContents()).slice(0,4),[expected.what,expected.purpose,expected.why,expected.where]);
-      if(lesson.comparison)
-        assert.match(await article.locator('.comparison-reason').innerText(),/Почему не стоит так делать\./);
+      const comparison = panel.locator('.demo-comparison');
+      if (lesson.topicId === 'curves') {
+        assert.equal(await comparison.count(), 0);
+        for (const name of ['Кривая', 'Пример'])
+          assert.equal(await panel.getByRole('heading', { name, exact: true }).count(), 1, lesson.id);
+      } else {
+        const labels = ['Хороший', 'Перебор', 'Без анимации'];
+        assert.deepEqual(await comparison.locator('dt').allTextContents(), labels, lesson.id);
+        const reasons = await comparison.locator('dd').allTextContents();
+        assert.equal(reasons.length, labels.length);
+        assert.ok(reasons.every(reason => reason.trim().length > 16), lesson.id);
+        assert.equal(new Set(reasons).size, labels.length);
+      }
       const disclosure=article.getByText('Технические детали',{exact:true});
       await disclosure.click();
       assert.equal(await article.locator('.lesson-technical').evaluate(e=>e.open),true);
@@ -70,7 +81,7 @@ try {
       const geometry=await article.evaluate(async e=>{
         await document.fonts.ready;
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const els=[...e.querySelectorAll('.lesson-story, .lesson-story p, .comparison-reason, .compare-card, .lesson-demo-panel, .demo-instructions, .lesson-technical, .lesson-technical p')];
+        const els=[...e.querySelectorAll('.lesson-story, .lesson-story p, .comparison-reason, .demo-comparison, .lesson-demo-panel, .demo-instructions, .lesson-technical, .lesson-technical p')];
         return els.filter(x=>x.scrollWidth-x.clientWidth>1||x.getBoundingClientRect().right>innerWidth+1).map(x=>[x.className,x.innerText.slice(0,35)]);
       });
       assert.deepEqual(geometry,[],width+' '+lesson.id);
@@ -109,13 +120,13 @@ try {
     for(const icon of [second,third])assert.equal(await icon.locator('svg').evaluate(e=>e.style.transform),'none');
     const after=await rects();
     assert.ok(after.every((rect,i)=>rect.every((n,j)=>Math.abs(n-before[i][j])<1.1)),input);
-    await page.getByRole('radio',{name:'Хаос',exact:true}).click();
+    await page.getByRole('radio',{name:'Перебор',exact:true}).click();
     if(touch)await first.tap();
     else if(input==='keyboard'){await page.keyboard.press('Tab');await first.focus();}
     else await first.hover();
     if(!reduced)await page.waitForFunction(()=>document.querySelector('.system-icon-target svg')?.style.transform.includes('rotate'));
     await page.evaluate(()=>location.hash='#/lesson/basics-5');
-    for(const name of ['Понятная','Перегруженная']){
+    for(const name of ['Хороший','Перебор','Без анимации']){
       const option=page.getByRole('radio',{name,exact:true});
       await option.click();
       assert.equal(await option.getAttribute('aria-checked'),'true');
