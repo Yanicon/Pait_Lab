@@ -37,12 +37,14 @@ export function DemoT5CardAppear() {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Появление карточки"
+        style={{ minHeight: Math.max(224, 176 + 2 * distance),
+          paddingBlock: 'var(--sp-4)' }}
         hint="Пунктир отмечает конечное положение карточки."
         status={`Сдвиг ${Math.round(ty)} px · видимость ${Math.round(opacity * 100)}%`}
       >
-        <div style={{ position: 'relative', width: '100%', minHeight: 260, display: 'flex', alignItems: 'flex-start', justifyContent: 'center' }}>
-          <div style={{ position: 'absolute', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-tile)', border: '1px dashed rgba(244,241,235,0.28)' }} />
-          <div className="stage-box" style={{ width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
+        <div style={{ width: '100%', display: 'grid', placeItems: 'center' }}>
+          <div style={{ gridArea: '1 / 1', width: 'min(240px, 94%)', height: 140, borderRadius: 'var(--ui-tile)', border: '1px dashed rgba(244,241,235,0.28)' }} />
+          <div className="stage-box" style={{ gridArea: '1 / 1', width: 'min(240px, 94%)', height: 140, opacity, transform: `translateY(${ty}px) scale(${scale})` }}>
             <div className="stage-card" style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 9, justifyContent: 'center' }}>
               <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--stage-text)' }}>Сводка за неделю</span>
               <span style={{ width: '72%', height: 7, borderRadius: 0, background: 'rgba(255,59,0,0.55)' }} />
@@ -260,7 +262,7 @@ export function DemoT5Hierarchy() {
               <div className="demo-btn" style={{ padding: '11px 26px', transition: 'none' }}>Купить</div>
             </div>
             <div style={{ position: 'relative', ...anim(delays.link, false) }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--stage-text)', textDecoration: 'underline', textUnderlineOffset: 3 }}>Подробнее</span>
+              <span style={{ fontSize: '0.85rem', color: 'var(--stage-text)', fontWeight: 600 }}>Подробнее</span>
             </div>
           </div>
           <div className="stage-readout staged-delays" aria-label="Задержки в миллисекундах">

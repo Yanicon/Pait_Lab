@@ -86,7 +86,6 @@
 .resource-link-icon { margin-block-start: var(--sp-1); }
 @media (hover: hover) {
   .resources-view a.resource-link:hover { background: var(--ui-well); color: var(--ui-ink); }
-  .resource-link:hover .resource-link-name { text-decoration: underline; text-underline-offset: .2em; }
 }
 .studio-footer { margin-block-start: var(--sp-6); }
 .studio-footer .footer-inner { padding-block: var(--sp-4); margin-block-start: 0; }

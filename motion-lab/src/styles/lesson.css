@@ -463,7 +463,7 @@
 .outline-topic + .outline-topic { border-top: 1px solid var(--ui-line); }
 .outline-acc-head, .outline-item {
   display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) max-content auto;
+  grid-template-columns: 2ch minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-2);
   min-height: var(--ui-control-min);
@@ -478,7 +478,7 @@
   transition: background var(--t-fast);
 }
 .outline-acc-head:hover, .outline-item:hover:not(.is-active) { background: var(--ui-well); }
-.outline-acc-index, .outline-num, .outline-acc-count, .outline-acc-chevron {
+.outline-acc-index, .outline-num, .outline-acc-chevron {
   color: var(--ui-muted);
   font-weight: 500;
   font-size: var(--fs-micro);
@@ -598,10 +598,12 @@
 .project-bridge-states dt {font-size: .8125rem;font-weight: 650;}
 .project-bridge-states dd {margin: 0;font-size: .875rem;overflow-wrap: anywhere;}
 .project-bridge-link {
-  min-height: 44px;justify-self: start;text-decoration: underline;text-underline-offset: .22em;
-  color: inherit;background: none;border: 0;padding-inline: 0;cursor: pointer;
+  min-height: 44px; justify-self: start; text-decoration: none;
+  color: inherit; background: var(--ui-well); border: 0; padding-inline: var(--sp-3);
+  border-radius: var(--ui-control); cursor: pointer;
 }
-.project-bridge-link:focus-visible {outline: 2px solid currentColor;outline-offset: 3px;border-radius: .2rem;}
+.project-bridge-link:hover { background: var(--ui-line); }
+.project-bridge-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 550px) { .project-bridge-states {grid-template-columns: minmax(0,1fr);} }
 .agent-details > summary {
   display: list-item; width: fit-content; min-height: 44px; padding-block: 10px;

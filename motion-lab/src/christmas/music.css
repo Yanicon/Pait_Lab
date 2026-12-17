@@ -27,3 +27,6 @@
   overflow-wrap: anywhere;
 }
 .town-music-credits > .x-small { margin-block: 0 var(--sp-2); }
+
+.town-music-credits a:any-link { font-weight: 600; }
+.town-music-credits a:any-link:hover { color: var(--accent-strong); }

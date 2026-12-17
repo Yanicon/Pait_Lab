@@ -124,7 +124,7 @@ try {
       assert.ok(prompt.includes(intro.trim()), id);
       assert.doesNotMatch(await lesson.textContent(), /(?<!\p{L})Полк[аиуе](?!\p{L})/u);
       if (courseStep === 30) {
-        assert.match(await lesson.locator('.task-share-note').textContent(), /поделиться получившейся анимацией с коллегами в чате Pait/);
+        assert.match(await lesson.locator('.task-share-note').textContent(), /поделиться получившейся анимацией с\u00a0коллегами в\u00a0чате Pait/);
       } else {
         assert.equal(await lesson.locator('.task-share-note').count(), 0, id);
       }

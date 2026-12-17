@@ -128,7 +128,6 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
       <div className="outline-body" ref={bodyRef}>
         {TOPICS.map((topic, ti) => {
           const lessons = lessonsByTopic(topic.id);
-          const done = lessons.filter((l) => progress.completedLessons[l.id]).length;
           const isOpen = openTopics.has(topic.id);
           return (
             <section key={topic.id} className="outline-topic" aria-label={topic.title}>
@@ -142,9 +141,6 @@ export function OutlineMenu({ activeId, onOpen, onClose }: OutlineMenuProps) {
                   {String(ti + 1).padStart(2, '0')}
                 </span>
                 <span className="outline-acc-title">{topic.title}</span>
-                <span className={`outline-acc-count${done > 0 ? ' has-done' : ''}`}>
-                  {done}/{lessons.length}
-                </span>
                 <motion.span
                   className="outline-acc-chevron"
                   animate={{ rotate: isOpen ? 180 : 0 }}

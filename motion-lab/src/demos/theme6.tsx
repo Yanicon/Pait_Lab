@@ -863,13 +863,12 @@ export function DemoT6Nav() {
     applyPose();
   };
 
-  const forwardLike = lastDir === 'push';
-  const backLike = lastDir === 'pop';
+  const direction = lastDir === 'push' ? `Каталог → ${section}` : lastDir === 'pop' ? '← Назад в каталог' : 'Каталог';
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Стек навигации: вперёд и назад зеркальны" tall label="Навигация между двумя уровнями с зеркальными направлениями" hint="Уровень вложенности кодируется направлением движения">
-        <div className="navigation-example">
+      <DemoStage className="stable-lesson-demo" caption="Стек навигации: вперёд и назад зеркальны" tall label="Навигация между двумя уровнями с зеркальными направлениями" hint="Вперёд экран въезжает справа, назад уходит вправо."
+        status={instant ? `${direction} · 0 мс` : mode === 'overload' && lastDir === 'pop' ? `${direction} · повторные сдвиги` : direction}>
           <div className="mini-screen">
             <div ref={l1Ref} inert={level !== 1} style={{ position: 'absolute', inset: 0, background: '#1a1a22' }}>
               <div className="mini-screen-header">
@@ -904,30 +903,6 @@ export function DemoT6Nav() {
               </div>
             </div>
           </div>
-          <div className="navigation-legend">
-            <span
-              className="stage-readout"
-              style={{ color: forwardLike ? 'var(--stage-accent)' : 'var(--stage-muted)' }}
-            >
-              → вперёд
-            </span>
-            <span
-              className="stage-readout"
-              style={{ color: backLike ? 'var(--stage-accent)' : 'var(--stage-muted)' }}
-            >
-              ← назад
-            </span>
-            <span className="stage-readout navigation-status">
-              <span aria-hidden="true">Назад: экран уходит вправо</span>
-              <span aria-hidden="true">Назад: повторные сдвиги</span>
-              <span>{instant ? 'Без анимации · 0 мс' : mode === 'overload' ? 'Назад: повторные сдвиги' : 'Назад: экран уходит вправо'}</span>
-            </span>
-            <span className="stage-readout navigation-status">
-              {T6_NAV_ITEMS.map(label => <span key={label} aria-hidden="true">Каталог → {label}</span>)}
-              <span>{level === 2 ? `Каталог → ${section}` : 'Каталог'}</span>
-            </span>
-          </div>
-        </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented
@@ -1136,8 +1111,7 @@ export function DemoT6ReducedMotion() {
 
   return (
     <DemoCard>
-      <DemoStage className="stable-lesson-demo" caption="Переход с перемещением и без него" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните сокращённое проявление за 120 мс и «Перебор»: там экран несколько раз разворачивается, прежде чем остановиться." status={modeHint}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+      <DemoStage className="stable-lesson-demo" caption="Переход с перемещением и без него" tall label="Полный, сокращённый, мгновенный и неудачный переходы" hint="Сравните сокращённое проявление за 120 мс и «Перебор». Заголовок и выделение показывают, какой пункт вы выбрали." status={modeHint}>
           <div className="mini-screen" style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="mini-screen-header">
               <span>Настройки</span>
@@ -1186,10 +1160,6 @@ export function DemoT6ReducedMotion() {
               </div>
             </div>
           </div>
-          <span className="stage-readout" style={{ maxWidth: 300, textAlign: 'center' }}>
-            Следите за заголовком и выделением: они показывают, какой пункт вы выбрали.
-          </span>
-        </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented

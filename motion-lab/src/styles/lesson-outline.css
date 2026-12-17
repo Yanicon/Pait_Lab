@@ -46,9 +46,10 @@
   font-weight: 400;
   overflow-wrap: normal;
 }
-.outline-separated :is(.outline-acc-index, .outline-acc-count, .outline-num) {
+.outline-separated :is(.outline-acc-index, .outline-num) {
   font-size: var(--fs-small);
 }
+.outline-separated .outline-acc-title { font-weight: 500; }
 .outline-separated .outline-item[aria-current] { font-weight: 400; }
 
 @media (hover: hover) {

@@ -305,16 +305,15 @@ export function DemoT1Distance() {
   const backtrack = extraMotionAt(raw, EXTRA_BACKTRACK);
   const cardHeight = 66;
   const maxDistance = 240;
-  // Keep the stage steady while scrubbing distance. Move the shared destination
-  // toward center only as far as the entire longer path and its labels can fit.
+  // Fit the lane to the chosen travel; keep the two destinations aligned
+  // without reserving the maximum slider range in every state.
   const laneHeight = cardHeight + distance;
-  const stageMinHeight = `calc(${cardHeight + maxDistance}px + var(--sp-2) + 2 * var(--sp-5) + 2lh)`;
-  const centerNudge = `min(${(maxDistance - distance) / 2}px, calc(${distance / 2}px + var(--sp-2) / 2 + 1lh))`;
+  const stageMinHeight = `max(224px, calc(${laneHeight}px + var(--sp-2) + 2 * var(--sp-4) + 2lh))`;
 
   return (
     <DemoCard>
-      <DemoStage caption="Две дистанции за одно время" tall style={{ minHeight: stageMinHeight }} hint="Меняйте дистанцию справа, затем сравните обе карточки при одном времени.">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)', position: 'relative', insetBlockStart: centerNudge }}>
+      <DemoStage caption="Две дистанции за одно время" style={{ minHeight: stageMinHeight, paddingBlock: 'var(--sp-4)' }} hint="Меняйте дистанцию справа, затем сравните обе карточки при одном времени.">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)' }}>
           {[
             { label: '12 px', dist: 12, progress: p },
             { label: `${Math.round(distance)} px`, dist: distance, progress: example === 'bad' ? backtrack : p },

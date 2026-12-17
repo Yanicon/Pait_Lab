@@ -26,7 +26,7 @@
         </div>
         <noscript>
           <style>#pait-boot[hidden]{display:grid}#pait-boot-pending{display:none}</style>
-          <p class="pait-loading-subtitle">Для работы PAIT Lab включите JavaScript в браузере.</p>
+          <p class="pait-loading-subtitle">Для работы PAIT Lab включите JavaScript в браузере.</p>
         </noscript>
       </div>
     </div>
@@ -39,8 +39,8 @@
           hash.startsWith('#/games/') ? 'map' : 'home';
         const copy = {
           map: ['Сверяем', 'координаты ёлки', 'Включаем огни и выпускаем поезд.'],
-          game: ['Проверяем', 'допуск к игре', 'Чувство цвета и чувство юмора зачтены.'],
-          santa: ['Разжигаем', 'камин Санты', 'Молоко и печенье уже на столе.']
+          game: ['Проверяем', 'допуск к игре', 'Чувство цвета и чувство юмора зачтены.'],
+          santa: ['Разжигаем', 'камин Санты', 'Молоко и печенье уже на столе.']
         }[scene];
         boot.dataset.pageLoading = scene;
         if (copy) ['start', 'emphasis', 'subtitle'].forEach((part, i) => {

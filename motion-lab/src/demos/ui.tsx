@@ -119,6 +119,7 @@ export interface DemoStageProps {
   hint?: string;
   /** Живой статус (t, прогресс, фаза) — всегда по центру снизу сцены */
   status?: ReactNode;
+  statusAccessible?: boolean;
   tall?: boolean;
   short?: boolean;
   style?: CSSProperties;
@@ -127,7 +128,7 @@ export interface DemoStageProps {
   label?: string;
 }
 
-export function DemoStage({ children, caption, hint, status, tall, short, style, className, label }: DemoStageProps) {
+export function DemoStage({ children, caption, hint, status, statusAccessible=false, tall, short, style, className, label }: DemoStageProps) {
   return (
     <div className={`demo-block${className ? ` ${className}` : ''}`}>
       {caption && <Heading level={3} className="demo-caption">{caption}</Heading>}
@@ -140,7 +141,7 @@ export function DemoStage({ children, caption, hint, status, tall, short, style,
           {children}
         </div>
         {status != null && (
-          <div className="stage-status" aria-hidden="true"><span>{status}</span></div>
+          <div className="stage-status" aria-hidden={statusAccessible ? undefined : true}><span>{status}</span></div>
         )}
       </div>
       {hint && <p className="demo-desc">{hint}</p>}

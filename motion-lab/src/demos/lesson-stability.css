@@ -14,17 +14,21 @@
 }
 .demo-card:has(.stable-lesson-demo) .param-head b { text-align: end; }
 
-.stroke-readout { display: grid; flex: 1 1 0; gap: var(--sp-1); min-width: 0; }
-.stroke-readout .stage-readout {
+.stroke-demo-grid {
   display: grid;
-  grid-template-columns: minmax(7.5ch, 2fr) minmax(10.5ch, 3fr);
-  gap: var(--sp-1);
-  white-space: nowrap;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: center;
+  align-items: start;
+  gap: var(--sp-3);
+  width: min(100% - var(--sp-5), 260px);
 }
+.stroke-readout { display: grid; gap: var(--sp-1); text-align: center; min-width: 0; }
+.stroke-readout .stage-readout { display: grid; justify-items: center; gap: 2px; white-space: nowrap; }
+.stable-lesson-demo .stage-status > span:has(.icon-readout) { justify-self: center; width: min(100%, 220px); }
 .stable-lesson-demo .icon-readout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(100% - var(--sp-5), 18rem);
+  width: 100%;
   gap: var(--sp-1) var(--sp-3);
 }
 .icon-readout > :nth-child(even) { text-align: end; }

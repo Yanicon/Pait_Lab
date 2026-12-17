@@ -92,7 +92,7 @@ function Ratings({profile}:{profile:string}) {
       {(Object.keys(RANKS) as TownRanking[]).map(id=><GameButton key={id} icon={tab===id?<Check/>:undefined} aria-pressed={tab===id} onClick={()=>{setTab(id);setPage(0);}}>{RANKS[id]}</GameButton>)}
     </div>
     {!list.length?<p>Пока нет результатов.</p>:<ol className="x-ranking">{list.slice(page*count,(page+1)*count).map((row,i)=><li value={page*count+i+1} key={row.profileId}>
-      <div><span><b>{row.name}</b>{row.profileId===profile?' (вы)':''}</span><strong>{score(row.score)}</strong></div>
+      <div><span><b data-verbatim>{row.name}</b>{row.profileId===profile?' (вы)':''}</span><strong>{score(row.score)}</strong></div>
     </li>)}</ol>}
     <Pager page={page} count={Math.ceil(list.length/count)} onPage={setPage}/>
   </>;

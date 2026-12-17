@@ -124,10 +124,10 @@
 .curve-flow-button[data-activated=true] { border-color: var(--stage-muted); }
 .curve-flow-button[data-activated=true] > svg { color: var(--stage-accent); }
 .curve-panel .demo-scene:has(:is(.curve-save-example, .curve-menu-example)) { padding: 0; }
-.curve-menu-example { min-block-size: 292px; }
-.curve-panels[data-curve-menu] .curve-panel .demo-scene:has(.curve-menu-example) { block-size: 292px; }
+.curve-menu-example { min-block-size: 268px; }
+.curve-panels[data-curve-menu] .curve-panel .demo-scene:has(.curve-menu-example) { block-size: 268px; }
 @container demo (min-width: 641px) {
-  .curve-panels[data-curve-menu] .curve-panel .demo-scene:has(.curve-graph) { block-size: 292px; }
+  .curve-panels[data-curve-menu] .curve-panel .demo-scene:has(.curve-graph) { block-size: 268px; }
 }
 .curve-save-example, .curve-menu-example {
   position: relative;

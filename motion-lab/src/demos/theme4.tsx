@@ -83,6 +83,7 @@ export const DemoT4Morph: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Из меню в крестик"
+        style={{ minHeight: 156 }}
         hint="Нажмите на меню и крестик. В «Переборе» знак вдобавок раздувается и качается, хотя действие уже сменилось."
         label="Демонстрация морфинга иконки меню в крестик"
         status={`${open ? 'Крестик' : 'Меню'} · ${instant ? '0 мс' : overloaded ? 'Морфинг + лишние качания' : `${motionMs} мс · ${easing === 'spring' ? 'Ease Out Back' : easing === 'ease' ? 'Ease' : 'Ease Out'}`}`}
@@ -212,9 +213,10 @@ export const DemoT4Stroke: FC = () => {
       <div
         style={{
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
-          gap: 16,
-          width: 'min(92%, 380px)',
+          minWidth: 0,
+          gap: 8,
           opacity: focused ? 1 : 0.85,
           transition: 'none',
         }}
@@ -272,20 +274,11 @@ export const DemoT4Stroke: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Сначала круг, затем галочка"
+        style={{ minHeight: 184, paddingBlock: 'var(--sp-4)' }}
         hint="Поставьте демо на паузу и передвиньте бегунок к 62%: круг замкнулся, галочка начинается. В «Переборе» лишние качания отвлекают от штриха."
         label="Появление значка подтверждения по частям"
       >
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 22,
-          }}
-        >
+        <div className="stroke-demo-grid">
           {renderRow('start', 'От начала', true)}
           {renderRow('end', 'От конца', false)}
         </div>
@@ -367,6 +360,12 @@ export const DemoT4Heart: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Состояние иконки"
+        style={{ minHeight: 176 }}
+        statusAccessible
+        status={<span className="stage-readout icon-readout">
+            <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
+            <span>{instant ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.9 : pulse).toFixed(2)}`}</span><span>{instant ? 0 : burstMs} мс</span>
+          </span>}
         hint="Поставьте отметку, затем снимите её и сравните переходы."
         label="Демонстрация иконки как эмоционального отклика"
       >
@@ -453,10 +452,7 @@ export const DemoT4Heart: FC = () => {
               </svg>
             </button>
           </div>
-          <div className="stage-readout icon-readout">
-            <span>{variant === 'heart' ? 'Нравится' : 'В закладках'}</span><span>{count}</span>
-            <span>{instant ? 'Без пульса' : `Пульс ×${(example === 'bad' ? 1.9 : pulse).toFixed(2)}`}</span><span>{instant ? 0 : burstMs} мс</span>
-          </div>
+
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -541,6 +537,12 @@ export const DemoT4OutlineFilled: FC = () => {
     <DemoCard>
       <DemoStage className="stable-lesson-demo"
         caption="Контур → заполненная"
+        style={{ minHeight: 176 }}
+        statusAccessible
+        status={<span className="stage-readout icon-readout">
+            <span>Заливка {active ? 100 : 0}%</span><span>{mode === 'jump' ? 0 : d} мс</span>
+            <span>Масштаб {Math.round(scale * 100)}%</span><span>{mode === 'jump' ? 0 : mode === 'drift' ? driftMs : d} мс</span>
+          </span>}
         hint={reduced ? 'В системе включено уменьшение движения. Масштаб и заливка меняются мгновенно.' : 'Нажимайте звезду. Сравните синхронное заполнение и рост с лишними качаниями уже заполненного значка.'}
         label="Демонстрация смены состояния иконки без резкого скачка"
       >
@@ -593,10 +595,7 @@ export const DemoT4OutlineFilled: FC = () => {
               </g>
             </svg>
           </button>
-          <div className="stage-readout icon-readout">
-            <span>Заливка {active ? 100 : 0}%</span><span>{mode === 'jump' ? 0 : d} мс</span>
-            <span>Масштаб {Math.round(scale * 100)}%</span><span>{mode === 'jump' ? 0 : mode === 'drift' ? driftMs : d} мс</span>
-          </div>
+
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
@@ -741,7 +740,7 @@ export const DemoT4System: FC = () => {
                 </button>
                 <span className="stage-readout system-icon-readout">
                   <span>{reduced || mode === 'none' ? 0 : mode === 'unified' ? base : chaos[i].dur} мс</span>
-                  {reduced || mode === 'none' ? <span>Выделение</span> : mode === 'unified'
+                  {reduced || mode === 'none' ? <span>Акцент</span> : mode === 'unified'
                     ? <><span>Ease Out</span><span>Масштаб</span></>
                     : <span>{KIND_LABELS[chaos[i].kind]}</span>}
                 </span>

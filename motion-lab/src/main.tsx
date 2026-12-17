@@ -12,6 +12,9 @@ import './styles/components.css';
 import './styles/demo.css';
 import './styles/visual-contract.css';
 import App from './App';
+import { installTypography } from './typography';
+
+installTypography(document.body);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

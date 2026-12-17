@@ -62,11 +62,10 @@ p:not(.astryx-text) {
   text-wrap: pretty;
 }
 
+a:any-link { text-decoration: none; }
+
 a:not(.astryx-button, .astryx-link) {
   color: var(--text);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
 }
 
 a:not(.astryx-button, .astryx-link):hover {
