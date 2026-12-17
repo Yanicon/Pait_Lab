@@ -117,6 +117,16 @@
 
 
 .lesson-flow .lesson-demo-panel { background: var(--ui-surface); }
+.demo-preview-panel, .demo-settings-panel { display: contents; }
+.demo-settings-heading { display: none; }
+.demo-card.has-front-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-card.has-front-controls .demo-preview-panel { display: block; grid-row: 2; min-width: 0; }
+.demo-card.has-front-controls .t3-mode-preview-controls { grid-row: 1; }
+.demo-card.has-front-controls .demo-settings-panel > .demo-controls:not(.t3-mode-preview-controls) { grid-row: 3; }
+
 .demo-comparison {
   display: grid;
   gap: var(--sp-2);
@@ -141,7 +151,7 @@
 }
 
 /* Position the controls by their intrinsic role, never by lesson number. */
-.demo-card > .demo-controls {
+.demo-settings-panel > .demo-controls {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -149,6 +159,72 @@
   border-top: 1px solid var(--ui-line);
   padding-top: var(--sp-3);
   margin-top: var(--sp-3);
+}
+@media (min-width: 1025px) {
+  @container lesson (min-width: 800px) {
+    .lesson-flow .demo-card {
+      --demo-desktop: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      align-items: stretch;
+      gap: var(--sp-4);
+    }
+    .lesson-flow .demo-card .demo-preview-panel,
+    .lesson-flow .demo-card .demo-settings-panel {
+      display: flex;
+      flex-direction: column;
+      grid-row: 1;
+      min-width: 0;
+      padding: var(--sp-4);
+      border: 1px solid var(--ui-line);
+      border-radius: var(--ui-card);
+      background: var(--ui-surface);
+      container: demo / inline-size;
+    }
+    .lesson-flow .demo-card .demo-preview-panel { grid-column: 1; }
+    .lesson-flow .demo-card .demo-settings-panel {
+      grid-column: 2;
+      gap: var(--sp-3);
+      align-self: stretch;
+    }
+    .demo-settings-panel .demo-settings-heading {
+      display: block;
+      margin: 0;
+    }
+    .demo-card .demo-settings-panel > .demo-controls {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      align-items: stretch;
+    }
+    .demo-settings-panel .demo-controls .seg-2 {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .demo-settings-panel .demo-controls :is(.seg-4, .seg-5, .seg-6, .seg-7) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .demo-settings-panel .demo-controls .stage-chip {
+      flex-basis: calc(50% - var(--sp-1));
+      min-inline-size: min-content;
+      overflow-wrap: normal;
+    }
+    .demo-settings-panel .demo-controls .param {
+      flex: 1 0 100%;
+      overflow-wrap: normal;
+    }
+    .demo-settings-panel .demo-extra-settings {
+      border: 0;
+      background: transparent;
+    }
+    .demo-settings-panel .demo-extra-settings > summary { display: none; }
+    .demo-settings-panel .demo-extra-body {
+      gap: var(--sp-2);
+      padding: 0;
+      border: 0;
+      flex: 1 0 100%;
+    }
+  }
 }
 .playback-bar {
   display: flex;

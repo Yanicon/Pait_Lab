@@ -303,18 +303,25 @@ export function DemoT1Distance() {
   // Only right-hand motion changes: it doubles back on the same path and still
   // arrives at the exact same position and time as the good variant.
   const backtrack = extraMotionAt(raw, EXTRA_BACKTRACK);
+  const cardHeight = 66;
+  const maxDistance = 240;
+  // Keep the stage steady while scrubbing distance. Move the shared destination
+  // toward center only as far as the entire longer path and its labels can fit.
+  const laneHeight = cardHeight + distance;
+  const stageMinHeight = `calc(${cardHeight + maxDistance}px + var(--sp-2) + 2 * var(--sp-5) + 2lh)`;
+  const centerNudge = `min(${(maxDistance - distance) / 2}px, calc(${distance / 2}px + var(--sp-2) / 2 + 1lh))`;
 
   return (
     <DemoCard>
-      <DemoStage caption="Две дистанции за одно время" tall hint="Меняйте дистанцию справа, затем сравните обе карточки при одном времени.">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)' }}>
+      <DemoStage caption="Две дистанции за одно время" tall style={{ minHeight: stageMinHeight }} hint="Меняйте дистанцию справа, затем сравните обе карточки при одном времени.">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5%', width: 'min(440px, 94%)', position: 'relative', insetBlockStart: centerNudge }}>
           {[
             { label: '12 px', dist: 12, progress: p },
             { label: `${Math.round(distance)} px`, dist: distance, progress: example === 'bad' ? backtrack : p },
           ].map((c, i) => (
             <div key={i} style={{ textAlign: 'center' }}>
-              <div style={{ position: 'relative', width: '100%', height: 310 }}>
-                <div style={{ position: 'absolute', top: 0, left: '50%', width: 'min(170px, 96%)', height: 66, transform: 'translateX(-50%)', border: '1px dashed rgba(255,255,255,0.22)', borderRadius: 'var(--ui-control)' }} />
+              <div style={{ position: 'relative', width: '100%', height: laneHeight, marginBlockEnd: 'var(--sp-2)' }}>
+                <div style={{ position: 'absolute', top: 0, left: '50%', width: 'min(170px, 96%)', height: cardHeight, transform: 'translateX(-50%)', border: '1px dashed rgba(255,255,255,0.22)', borderRadius: 'var(--ui-control)' }} />
                 <div
                   className="stage-box"
                   style={{
@@ -327,7 +334,7 @@ export function DemoT1Distance() {
                   }}
                 >
                   <div className="stage-card" style={{
-                    width: '100%', height: 66, padding: 'var(--sp-2)', display: 'flex',
+                    width: '100%', height: cardHeight, padding: 'var(--sp-2)', display: 'flex',
                     flexDirection: 'column', justifyContent: 'center', gap: 'var(--sp-1)',
                     lineHeight: 'var(--lh-tight)', fontSize: 'var(--fs-small)',
                   }}>
@@ -354,7 +361,7 @@ export function DemoT1Distance() {
             else clock.seek(duration * 0.4);
           }}
         />
-        <Param label="Дистанция правой карточки" value={distance} min={40} max={240} step={4} onChange={(v) => { setDistance(v); if (!clock.playing && raw >= 1) clock.seek(duration * .25); }} format={(v) => `${Math.round(v)} px`} />
+        <Param label="Дистанция правой карточки" value={distance} min={40} max={maxDistance} step={4} onChange={(v) => { setDistance(v); if (!clock.playing && raw >= 1) clock.seek(duration * .25); }} format={(v) => `${Math.round(v)} px`} />
         <Param label="Длительность" value={duration} min={150} max={1500} step={10} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
         <p className="demo-note">Без анимации длину пути не видно: в момент смены состояния обе карточки сразу занимают конечное место.</p>
       </div>

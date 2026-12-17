@@ -3,7 +3,7 @@
    Любое демо собирается из DemoStage + PlaybackBar + Param.
    ============================================================ */
 
-import { Children, type ReactNode, type CSSProperties } from 'react';
+import { Children, createContext, isValidElement, useContext, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -38,18 +38,67 @@ export const ResetIcon = ({ size = 15 }: { size?: number }) => (
 
 /* ---------- Сцена ---------- */
 
+const DesktopSettings = createContext(false);
+
 export function DemoCard({ children }: { children: ReactNode }) {
-  return <Card className="demo-card">{children}</Card>;
+  const root = useRef<HTMLDivElement>(null);
+  const [desktop, setDesktop] = useState(false);
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    // Let the CSS container determine when there is room for the fixed-width sidebar.
+    const sync = () => setDesktop(getComputedStyle(node).getPropertyValue('--demo-desktop').trim() === '1');
+    sync();
+    const watcher = new ResizeObserver(sync);
+    watcher.observe(node);
+    window.addEventListener('resize', sync);
+    return () => {
+      watcher.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
+
+  const content = Children.toArray(children);
+  const groups = content.filter(node =>
+    isValidElement<{ className?: string }>(node) &&
+    node.props.className?.split(/\s+/).includes('demo-controls'),
+  );
+  const frontControls = groups.some(node =>
+    isValidElement<{ className?: string }>(node) &&
+    node.props.className?.split(/\s+/).includes('t3-mode-preview-controls'),
+  );
+  const preview = <div className="demo-preview-panel">{content.filter(node => !groups.includes(node))}</div>;
+  const settings = groups.length > 0 && (
+    <div className="demo-settings-panel">
+      <Heading level={3} className="demo-settings-heading">Настройки анимации</Heading>
+      {groups}
+    </div>
+  );
+  return (
+    <DesktopSettings.Provider value={desktop}>
+      <Card ref={root} className={`demo-card${frontControls ? ' has-front-controls' : ''}`}>
+        {frontControls ? <>{settings}{preview}</> : <>{preview}{settings}</>}
+      </Card>
+    </DesktopSettings.Provider>
+  );
 }
 
 export function ExtraSettings({ children }: { children: ReactNode }) {
+  const desktop = useContext(DesktopSettings);
+  const [expanded, setExpanded] = useState(false);
   const count = Children.toArray(children).length;
   if (!count) return null;
   const last = count % 10;
   const word = count % 100 >= 11 && count % 100 <= 14 ? 'параметров'
     : last === 1 ? 'параметр' : last >= 2 && last <= 4 ? 'параметра' : 'параметров';
   return (
-    <details className="demo-extra-settings">
+    <details
+      className="demo-extra-settings"
+      open={desktop || expanded}
+      onToggle={event => {
+        if (!desktop) setExpanded(event.currentTarget.open);
+      }}
+    >
       <summary>
         <span>Дополнительные настройки</span>
         <span className="demo-extra-count" aria-hidden="true">{count} {word}</span>

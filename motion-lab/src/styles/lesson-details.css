@@ -1,0 +1,53 @@
+/* Editorial sections use the same inset and surface as the demonstration. */
+.lesson-flow > .lesson-variants {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lesson-variants .demo-comparison-variants {
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+.lesson-flow :is(.lesson-variant-card, .spec-chip, .agent-request-card) {
+  min-width: 0;
+  padding: calc(var(--ui-panel-pad) - 1px);
+  background: var(--ui-surface);
+}
+
+/* Let instructional copy use the available measure. Keep natural word
+   wrapping and the inherited overflow fallback on really narrow screens. */
+.lesson-flow :is(.lesson-goal, .demo-instructions, .demo-desc, .demo-note),
+.lesson-flow :is(.explain-block, .task-body) p {
+  max-inline-size: none;
+  max-width: none;
+}
+.lesson-flow :is(.lesson-head, .lesson-story, .lesson-technical, .task-sheet) :is(h1, h2, h3, h4, p),
+.lesson-flow :is(.lesson-section-head, .demo-caption, .demo-instructions, .demo-desc, .demo-note) {
+  text-wrap: wrap;
+}
+
+.agent-request-card {
+  display: grid;
+  gap: var(--sp-3);
+  margin-block-start: var(--sp-2);
+}
+.agent-request-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.agent-request-actions .btn { min-height: var(--ui-control-min); }
+.agent-request-card .agent-prompt {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.lesson-inline-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

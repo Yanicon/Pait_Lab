@@ -136,7 +136,7 @@
 
 /* The radio group stays above the stage, so the first frame is visible
    even when this lesson is opened on a narrow phone. */
-.demo-card > .t3-mode-preview-controls {
+.demo-settings-panel > .t3-mode-preview-controls {
   margin-block: 0 var(--sp-4);
   padding-block: 0;
   border: 0;
@@ -199,20 +199,21 @@
 
 /* On a short landscape screen there is not enough vertical room beneath the
    lesson navigation for a selector stacked above a live preview. */
-@media (orientation: landscape) and (min-width: 500px) and (max-height: 430px) {
-  .demo-card:has(> .t3-mode-preview-controls) {
+@media (orientation: landscape) and (min-width: 500px) and (max-width: 1024px) and (max-height: 430px) {
+  .demo-card.has-front-controls {
     display: grid;
     grid-template-columns: minmax(124px, 1fr) minmax(0, 3fr);
     column-gap: var(--sp-3);
     align-items: start;
   }
-  .demo-card:has(> .t3-mode-preview-controls) > .demo-block { display: contents; }
-  .demo-card:has(> .t3-mode-preview-controls) .demo-caption {
+  .demo-card.has-front-controls .demo-preview-panel,
+  .demo-card.has-front-controls .demo-preview-panel > .demo-block { display: contents; }
+  .demo-card.has-front-controls .demo-caption {
     grid-column: 1 / -1;
     grid-row: 1;
     margin-block-end: var(--sp-2);
   }
-  .demo-card > .t3-mode-preview-controls {
+  .demo-card.has-front-controls .demo-settings-panel > .t3-mode-preview-controls {
     grid-column: 1;
     grid-row: 2;
     margin: 0;
@@ -222,10 +223,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .demo-stage:has(.t3-state-demo) { grid-column: 2; grid-row: 2; }
-  .demo-card:has(> .t3-mode-preview-controls) :is(.demo-desc, .demo-comparison, .demo-controls:not(.t3-mode-preview-controls)) {
+  .demo-card.has-front-controls :is(.demo-desc, .demo-controls:not(.t3-mode-preview-controls)) {
     grid-column: 1 / -1;
   }
-  .demo-card:has(> .t3-mode-preview-controls) .demo-desc { margin-block-start: var(--sp-2); }
+  .demo-card.has-front-controls .demo-desc { margin-block-start: var(--sp-2); }
   .demo-scene:has(.t3-state-demo) {
     align-items: flex-start;
     min-height: 0;

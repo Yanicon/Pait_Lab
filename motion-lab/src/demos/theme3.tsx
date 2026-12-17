@@ -35,18 +35,6 @@ const MOTION_EXAMPLES: { value: MotionExample; label: string }[] = [
 const durationText = (value: number, instant: boolean, multiplier = 1) =>
   `${instant ? 0 : Math.round(value * multiplier)} мс`;
 
-function MotionComparison({ good, excessive, instant }: { good: string; excessive: string; instant: string }) {
-  return (
-    <div className="demo-comparison t3-motion-comparison">
-      <dl className="demo-comparison-variants" aria-label="Чем отличаются варианты">
-        <div><dt>Хороший</dt><dd>{good}</dd></div>
-        <div><dt>Перебор</dt><dd>{excessive}</dd></div>
-        <div><dt>Без анимации</dt><dd>{instant}</dd></div>
-      </dl>
-    </div>
-  );
-}
-
 /** setTimeout-таймеры с автоматической очисткой при размонтировании */
 function useTimers() {
   const idsRef = useRef<number[]>([]);
@@ -222,11 +210,6 @@ export const DemoT3HoverPress: FC = () => {
           <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         </ExtraSettings>
       </div>
-      <MotionComparison
-        good="Короткий подъём и сжатие подтверждают действие, а рамка поля показывает, куда пойдёт ввод."
-        excessive="Кнопка наклоняется, подпрыгивает несколько раз и ярко светится. Это отвлекает от действия; яркое свечение поля мешает заметить текст."
-        instant="Состояния меняются сразу: нажатие и фокус по-прежнему видны."
-      />
     </DemoCard>
   );
 };
@@ -351,11 +334,6 @@ export const DemoT3Feedback: FC = () => {
           />
         )}
       </div>
-      <MotionComparison
-        good="Короткая волна в точке клика или лёгкий пульс подтверждают, что кнопка приняла действие."
-        excessive="Три цветные волны перекрывают кнопку. В режиме «Пульс» она несколько раз подпрыгивает и наклоняется вместо короткого отклика."
-        instant="Счётчик обновляется сразу, но на самой кнопке нет подтверждения."
-      />
     </DemoCard>
   );
 };
@@ -465,11 +443,6 @@ export const DemoT3Loading: FC = () => {
           onChange={setLock}
         />
       </div>
-      <MotionComparison
-        good="Ожидание видно сразу: меняется подпись, а блокировка защищает от повторной отправки."
-        excessive="Кнопка наклоняется и ярко светится, а индикатор всё это время запаздывает."
-        instant="Статичный индикатор и надпись появляются сразу. Блокировка работает так же."
-      />
     </DemoCard>
   );
 };
@@ -619,11 +592,6 @@ export const DemoT3SuccessError: FC = () => {
           onChange={setMode}
         />
       </div>
-      <MotionComparison
-        good="Спокойная смена фона сопровождает результат, а подпись и знак сообщают, что произошло."
-        excessive="Кнопка несколько раз прыгает, наклоняется и ярко светится: читать итог приходится в движении."
-        instant="Результат появляется сразу. С текстом и знаком он понятен и без перехода."
-      />
     </DemoCard>
   );
 };
@@ -941,11 +909,6 @@ export const DemoT3Micro: FC = () => {
           </ExtraSettings>
         )}
       </div>
-      <MotionComparison
-        good="Один пульс отмечает новый лайк, после него заливка и счётчик остаются на месте."
-        excessive="Сердце раскачивается и трижды пульсирует, а при включённых искрах их становится пятнадцать. Такой салют повторяется даже при снятии лайка."
-        instant="Сердце и число обновляются сразу, без пульса и искр."
-      />
     </DemoCard>
   );
 };

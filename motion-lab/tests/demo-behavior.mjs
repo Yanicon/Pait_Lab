@@ -17,7 +17,7 @@ async function verify(width,reduce){
   page.on('pageerror',err=>errors.push(err.message));
   const card=page.locator('.editorial-demonstration .demo-card').first();
   const scene=card.locator('.demo-scene').first();
-  const control=card.locator(':scope > .demo-controls');
+  const control=card.locator('.demo-settings-panel > .demo-controls');
   const status=card.locator('.stage-status').first();
   const button=scene.locator('button').first();
   const seek=async ms=>{
@@ -61,7 +61,8 @@ async function verify(width,reduce){
       assert.deepEqual(overflow,[]);
       if(reduce)assert.equal(await control.getByRole('button',{name:'Пауза'}).count(),0);
       if (n===1 || n===5) {
-        if(n===5) await control.locator('.demo-extra-settings > summary').click();
+        const more=control.locator('.demo-extra-settings > summary');
+        if(n===5 && await more.isVisible()) await more.click();
         const prop=control.locator('button.stage-chip').first();
         assert.equal(await prop.getAttribute('aria-pressed'),'true');
         await prop.click();
@@ -209,7 +210,7 @@ async function verify(width,reduce){
         assert.equal(rows.length,5);
         assert.ok(rows.every((p,i)=>!i||p<rows[i-1])&&rows[4]===0);
         const more=control.locator('.demo-extra-settings > summary');
-        await more.click();
+        if(await more.isVisible()) await more.click();
         await control.getByRole('slider',{name:'Интервал между строками'}).press('Home');
         rows=await scene.locator('.stage-card').evaluateAll(nodes=>nodes.map(e=>Number(e.style.opacity)));
         assert.equal(new Set(rows).size,1);

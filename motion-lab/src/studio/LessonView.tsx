@@ -10,7 +10,8 @@ import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { Text } from '@astryxdesign/core/Text';
 import '../styles/lesson.css';
-import { motion, useReducedMotion } from 'framer-motion';
+import '../styles/lesson-details.css';
+import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import type { Lesson } from '../types/course';
 import { lessonNeighbors, topicOf } from '../data/course';
 import { assignmentIntro, FINAL_ASSIGNMENT_NOTE } from '../data/lessons/defineLessons';
@@ -54,25 +55,24 @@ function SectionHeading({ title, id }: { title: string; id?: string }) {
 
 const GOOD_PARAMETERS_TITLE = 'Какие параметры настроены для хорошей анимации';
 
-function DemoComparison({ comparison }: { comparison: NonNullable<Lesson['comparison']> }) {
+function DemoComparison({ comparison, animation }: { comparison: NonNullable<Lesson['comparison']>; animation: Variants }) {
+  const variants = [
+    { label: 'Хороший', text: comparison.good.text },
+    { label: 'Перебор', text: comparison.bad.text },
+    { label: 'Без анимации', text: comparison.instant ?? 'Итоговое состояние появляется сразу. Можно сравнить, помогает ли движение заметить изменение.' },
+  ];
   return (
-    <section className="demo-comparison" aria-labelledby="demo-comparison-heading">
-      <Heading id="demo-comparison-heading" level={3}>Чем отличаются варианты</Heading>
+    <motion.section variants={animation} className="demo-comparison lesson-variants" aria-labelledby="demo-comparison-heading">
+      <SectionHeading id="demo-comparison-heading" title="Чем отличаются варианты" />
       <dl className="demo-comparison-variants">
-        <div>
-          <dt>Хороший</dt>
-          <dd>{comparison.good.text}</dd>
-        </div>
-        <div>
-          <dt>Перебор</dt>
-          <dd className="comparison-reason">{comparison.bad.text}</dd>
-        </div>
-        <div>
-          <dt>Без анимации</dt>
-          <dd>Итоговое состояние появляется сразу. Можно сравнить, помогает ли движение заметить изменение.</dd>
-        </div>
+        {variants.map(({ label, text }, index) => (
+          <Card className="lesson-variant-card" key={label}>
+            <dt>{label}</dt>
+            <dd className={index === 1 ? 'comparison-reason' : undefined}>{text}</dd>
+          </Card>
+        ))}
       </dl>
-    </section>
+    </motion.section>
   );
 }
 
@@ -172,11 +172,12 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </Suspense>
             </DemoBoundary>
           ) : <p className="muted">Демонстрация временно недоступна.</p>}
-          {Demo && lesson.comparison && lesson.topicId !== 'curves' && lesson.topicId !== 'buttons' && (
-            <DemoComparison comparison={lesson.comparison} />
-          )}
         </Card>
       </motion.section>
+
+      {Demo && lesson.comparison && lesson.topicId !== 'curves' && (
+        <DemoComparison comparison={lesson.comparison} animation={item} />
+      )}
 
       {/* Сначала смысл движения и сравнение, затем цифры и настройка. */}
       <motion.section variants={item} className="editorial-explanation" aria-labelledby="explanation-heading">
@@ -306,9 +307,6 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
                     Если агент доступен в вашем файле, используйте запрос как черновик. Проверьте состояния, триггеры и переходы в Present.
                   </span>
                 </div>
-                <Button variant="secondary" size="sm" onClick={copyAgentsPrompt} aria-label="Скопировать запрос для Figma Agents">
-                  {copied ? 'Скопировано ✓' : 'Копировать запрос'}
-                </Button>
               </div>
               <p className="agent-note micro">
                 {prev
@@ -317,7 +315,15 @@ export function LessonView({ lesson, onOpenLesson, onBack }: LessonViewProps) {
               </p>
               <details key={lesson.id} className="agent-details">
                 <summary>Показать текст запроса</summary>
-                <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+                <Card className="agent-request-card">
+                  <div className="agent-request-actions">
+                    <Button variant="secondary" size="sm" onClick={copyAgentsPrompt}>
+                      {copied ? 'Скопировано ✓' : 'Копировать запрос'}
+                    </Button>
+                    <span className="lesson-inline-status" role="status">{copied && 'Запрос скопирован'}</span>
+                  </div>
+                  <pre className="agent-prompt">{lesson.task.agentsPrompt}</pre>
+                </Card>
               </details>
             </Card>
 

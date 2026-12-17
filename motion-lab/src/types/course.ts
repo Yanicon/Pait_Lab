@@ -40,6 +40,8 @@ export interface LessonTask {
 export interface LessonComparison {
   bad: { title: string; text: string };
   good: { title: string; text: string };
+  /** Что сохраняется или теряется, когда движение отключено. */
+  instant?: string;
 }
 
 export interface Lesson {
