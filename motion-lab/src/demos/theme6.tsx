@@ -9,7 +9,7 @@ import './shared-article.css';
 import './theme6-overload.css';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, Param, Segmented } from './ui';
+import { DemoCard, DemoStage, ExtraSettings, Param, Segmented } from './ui';
 import { clamp01, easeInOut, easeOut, lerp, linear, type EasingFn } from './motion';
 
 /* ---------- Общий rAF-драйвер переходов ---------- */
@@ -726,16 +726,18 @@ export function DemoT6Modal() {
           value={motion}
           onChange={setMotion}
         />
-        {!instant && <Segmented
-          ariaLabel="Режим закрытия"
-          options={[
-            { value: 'animated', label: 'С обратной анимацией' },
-            { value: 'instant', label: 'Мгновенное закрытие' },
-          ]}
-          value={closeMode}
-          onChange={setCloseMode}
-        />}
         <Param label="Длительность открытия" value={duration} min={150} max={1800} step={10} unit=" мс" onChange={setDuration} disabled={instant} />
+        {!instant && <ExtraSettings>
+          <Segmented
+            ariaLabel="Режим закрытия"
+            options={[
+              { value: 'animated', label: 'С обратной анимацией' },
+              { value: 'instant', label: 'Мгновенное закрытие' },
+            ]}
+            value={closeMode}
+            onChange={setCloseMode}
+          />
+        </ExtraSettings>}
       </div>
     </DemoCard>
   );

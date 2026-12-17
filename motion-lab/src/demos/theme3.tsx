@@ -15,7 +15,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
-import { DemoCard, DemoStage, Param, Segmented, StageChip } from './ui';
+import { DemoCard, DemoStage, ExtraSettings, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeOut, lerp } from './motion';
 import './theme3.css';
 import { usePrefersReducedMotion } from './useClock';
@@ -216,9 +216,11 @@ export const DemoT3HoverPress: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
-        <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
         <Param label="Длительность отклика" disabled={instant} value={dur} min={60} max={700} step={10} onChange={setDur} format={(v) => durationText(v, instant, excessive ? 1.7 : 1)} />
+        <ExtraSettings>
+          <Param label="Подъём при наведении" value={lift} min={0} max={14} step={1} onChange={setLift} format={(v) => `${Math.round(v)} px`} />
+          <Param label="Сжатие при нажатии" value={compress} min={0.9} max={1} step={0.01} onChange={setCompress} format={(v) => `${Math.round(v * 100)}%`} />
+        </ExtraSettings>
       </div>
       <MotionComparison
         good="Короткий подъём и сжатие подтверждают действие, а рамка поля показывает, куда пойдёт ввод."
@@ -336,6 +338,7 @@ export const DemoT3Feedback: FC = () => {
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented ariaLabel="Характер отклика на нажатие" options={MOTION_EXAMPLES} value={example}
           onChange={(next) => { clearFeedback(); setExample(next); }} />
+        <Param label="Длительность отклика" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => excessive ? durationText(v * 1.6 + 400, instant) : durationText(v, instant)} />
         {!instant && (
           <Segmented
             ariaLabel="Тип отклика на нажатие"
@@ -347,7 +350,6 @@ export const DemoT3Feedback: FC = () => {
             onChange={(next) => { clearFeedback(); setMode(next); }}
           />
         )}
-        <Param label="Длительность отклика" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => excessive ? durationText(v * 1.6 + 400, instant) : durationText(v, instant)} />
       </div>
       <MotionComparison
         good="Короткая волна в точке клика или лёгкий пульс подтверждают, что кнопка приняла действие."
@@ -452,6 +454,7 @@ export const DemoT3Loading: FC = () => {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented ariaLabel="Появление спиннера" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
+        <Param label="Длительность перехода" disabled={instant} value={dur} min={100} max={900} step={10} onChange={setDur} format={(v) => durationText(v, instant)} />
         <Segmented
           ariaLabel="Блокировать кнопку на время загрузки"
           options={[
@@ -461,7 +464,6 @@ export const DemoT3Loading: FC = () => {
           value={lock}
           onChange={setLock}
         />
-        <Param label="Длительность перехода" disabled={instant} value={dur} min={100} max={900} step={10} onChange={setDur} format={(v) => durationText(v, instant)} />
       </div>
       <MotionComparison
         good="Ожидание видно сразу: меняется подпись, а блокировка защищает от повторной отправки."
@@ -606,6 +608,7 @@ export const DemoT3SuccessError: FC = () => {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <Segmented ariaLabel="Характер перехода к результату" options={MOTION_EXAMPLES} value={example} onChange={setExample} />
+        <Param label="Длительность смены состояния" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => durationText(v, instant)} />
         <Segmented
           ariaLabel="Каналы показа результата"
           options={[
@@ -615,7 +618,6 @@ export const DemoT3SuccessError: FC = () => {
           value={mode}
           onChange={setMode}
         />
-        <Param label="Длительность смены состояния" disabled={instant} value={dur} min={80} max={900} step={10} onChange={setDur} format={(v) => durationText(v, instant)} />
       </div>
       <MotionComparison
         good="Спокойная смена фона сопровождает результат, а подпись и знак сообщают, что произошло."
@@ -921,19 +923,23 @@ export const DemoT3Micro: FC = () => {
             setExample(next);
           }} />
         <Param label="Длительность пульса" disabled={instant} value={pulseDur} min={150} max={1200} step={10} onChange={setPulseDur} format={(v) => durationText(v, instant, excessive ? 2.625 : 1)} />
-        <StageChip on={sparksOn} disabled={instant} onClick={() => {
-          if (sparksOn) {
-            if (sparkRafRef.current !== null) {
-              cancelAnimationFrame(sparkRafRef.current);
-              sparkRafRef.current = null;
-            }
-            setSparks([]);
-            setBurst(false);
-          }
-          setSparksOn((v) => !v);
-        }} title="Разлетаются ли искры при лайке">
-          Разлёт искр
-        </StageChip>
+        {!instant && (
+          <ExtraSettings>
+            <StageChip on={sparksOn} onClick={() => {
+              if (sparksOn) {
+                if (sparkRafRef.current !== null) {
+                  cancelAnimationFrame(sparkRafRef.current);
+                  sparkRafRef.current = null;
+                }
+                setSparks([]);
+                setBurst(false);
+              }
+              setSparksOn((v) => !v);
+            }} title="Разлетаются ли искры при лайке">
+              Разлёт искр
+            </StageChip>
+          </ExtraSettings>
+        )}
       </div>
       <MotionComparison
         good="Один пульс отмечает новый лайк, после него заливка и счётчик остаются на месте."

@@ -9,7 +9,7 @@
 import './lesson-stability.css';
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type FC } from 'react';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
+import { DemoCard, DemoStage, ExtraSettings, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, easeInOut, easeOut, itemProgress, type EasingFn } from './motion';
 
 /* ---------- 4.1 Morph — menu → close ---------- */
@@ -142,16 +142,18 @@ export const DemoT4Morph: FC = () => {
           onChange={setDuration}
           format={(v) => `${Math.round(v)} мс`}
         />
-        {!instant && <Segmented
-          ariaLabel="Кривая перехода"
-          options={[
-            { value: 'ease', label: 'Ease' },
-            { value: 'ease-out', label: 'Ease Out' },
-            { value: 'spring', label: 'Ease Out Back' },
-          ]}
-          value={easing}
-          onChange={setEasing}
-        />}
+        {!instant && <ExtraSettings>
+          <Segmented
+            ariaLabel="Кривая перехода"
+            options={[
+              { value: 'ease', label: 'Ease' },
+              { value: 'ease-out', label: 'Ease Out' },
+              { value: 'spring', label: 'Ease Out Back' },
+            ]}
+            value={easing}
+            onChange={setEasing}
+          />
+        </ExtraSettings>}
       </div>
     </DemoCard>
   );
@@ -301,15 +303,17 @@ export const DemoT4Stroke: FC = () => {
           onChange={setDuration}
           format={(v) => `${Math.round(v)} мс`}
         />
-        <Segmented
-          ariaLabel="Какое направление выделить"
-          options={[
-            { value: 'start', label: 'От начала' },
-            { value: 'end', label: 'От конца' },
-          ]}
-          value={dirFocus}
-          onChange={setDirFocus}
-        />
+        <ExtraSettings>
+          <Segmented
+            ariaLabel="Какое направление выделить"
+            options={[
+              { value: 'start', label: 'От начала' },
+              { value: 'end', label: 'От конца' },
+            ]}
+            value={dirFocus}
+            onChange={setDirFocus}
+          />
+        </ExtraSettings>
       </div>
     </DemoCard>
   );
@@ -456,26 +460,7 @@ export const DemoT4Heart: FC = () => {
         </div>
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
-        <Segmented
-          ariaLabel="Вариант иконки"
-          options={[
-            { value: 'heart', label: 'Сердце' },
-            { value: 'bookmark', label: 'Закладка' },
-          ]}
-          value={variant}
-          onChange={setVariant}
-        />
         <Segmented ariaLabel="Характер акцента иконки" options={MOTION_EXAMPLES} value={example} onChange={(next) => { burst.pause(); burst.seek(burstMs); setExample(next); }} />
-        <Param
-          label="Сила пульса"
-          disabled={instant || example === 'bad'}
-          value={pulse}
-          min={1.15}
-          max={1.6}
-          step={0.01}
-          onChange={setPulse}
-          format={(v) => `×${v.toFixed(2)}`}
-        />
         <Param
           label="Длительность всплеска"
           disabled={instant}
@@ -486,9 +471,30 @@ export const DemoT4Heart: FC = () => {
           onChange={setBurstMs}
           format={(v) => `${Math.round(v)} мс`}
         />
-        <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлёт искр при активации" disabled={instant}>
-          Искры
-        </StageChip>
+        <ExtraSettings>
+          <Segmented
+            ariaLabel="Вариант иконки"
+            options={[
+              { value: 'heart', label: 'Сердце' },
+              { value: 'bookmark', label: 'Закладка' },
+            ]}
+            value={variant}
+            onChange={setVariant}
+          />
+          <Param
+            label="Сила пульса"
+            disabled={instant || example === 'bad'}
+            value={pulse}
+            min={1.15}
+            max={1.6}
+            step={0.01}
+            onChange={setPulse}
+            format={(v) => `×${v.toFixed(2)}`}
+          />
+          <StageChip on={sparksOn} onClick={() => setSparksOn((v) => !v)} title="Разлёт искр при активации" disabled={instant}>
+            Искры
+          </StageChip>
+        </ExtraSettings>
       </div>
     </DemoCard>
   );

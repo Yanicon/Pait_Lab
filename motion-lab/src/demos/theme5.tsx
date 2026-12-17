@@ -8,7 +8,7 @@ import './lesson-stability.css';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Kit';
 import { useClock, usePrefersReducedMotion } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip } from './ui';
+import { DemoCard, DemoStage, ExtraSettings, PlaybackBar, Param, Segmented, StageChip } from './ui';
 import { clamp01, itemProgress, easeOut } from './motion';
 import { extraMotionAt } from './overload1and5';
 
@@ -173,11 +173,13 @@ export function DemoT5Stagger() {
             else clock.seek(240);
           }}
         />
-        <StageChip disabled={instant} on={waveOn && !instant} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
-          Показать волну
-        </StageChip>
-        <Param label="Интервал между строками" disabled={waitInLine || instant} value={stagger} min={0} max={Math.max(stagger, 400)} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" disabled={instant} value={itemDur} min={instant ? 0 : 150} max={1200} step={10} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        {!instant && <ExtraSettings>
+          <Param label="Интервал между строками" disabled={waitInLine} value={stagger} min={0} max={Math.max(stagger, 400)} step={5} onChange={setStagger} format={(v) => `${Math.round(v)} мс`} />
+          <StageChip on={waveOn} onClick={() => setWaveOn((v) => !v)} title="Подсвечивать строку, которая анимируется прямо сейчас">
+            Показать волну
+          </StageChip>
+        </ExtraSettings>}
         <p className="demo-note">В режиме «Перебор» интервал равен длительности строки: изменить очередь можно, изменив длительность. Без анимации все пять строк видны сразу, без подсказки сверху вниз.</p>
       </div>
     </DemoCard>
@@ -286,8 +288,10 @@ export function DemoT5Hierarchy() {
             else clock.seek(220);
           }}
         />
-        <Param label="Базовый интервал" value={base} min={together || instant ? 0 : 40} max={500} step={5} disabled={together || instant} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность элемента" value={instant ? 0 : itemDur} min={instant ? 0 : 150} max={1100} step={10} disabled={instant} onChange={setItemDur} format={(v) => `${Math.round(v)} мс`} />
+        {!together && !instant && <ExtraSettings>
+          <Param label="Базовый интервал" value={base} min={40} max={500} step={5} onChange={setStep} format={(v) => `${Math.round(v)} мс`} />
+        </ExtraSettings>}
         <p className="demo-note">В режиме «Всё сразу» элементы проявляются одновременно. В режиме «Без анимации» они уже видны в конечном состоянии без подъёма или проявления.</p>
       </div>
     </DemoCard>
@@ -438,16 +442,18 @@ export function DemoT5Accordion() {
           onChange={setMotion}
         />
         <Param label="Длительность" value={dur} min={150} max={1400} step={10} onChange={setDur} disabled={motion !== 'animated'} format={(v) => `${Math.round(v)} мс`} />
-        {motion === 'animated' && <Segmented
-          ariaLabel="Кривая раскрытия"
-          options={[
-            { value: 'ease', label: 'Ease' },
-            { value: 'ease-out', label: 'Ease Out' },
-            { value: 'spring', label: 'Ease Out Back' },
-          ]}
-          value={ease}
-          onChange={setEase}
-        />}
+        {motion === 'animated' && <ExtraSettings>
+          <Segmented
+            ariaLabel="Кривая раскрытия"
+            options={[
+              { value: 'ease', label: 'Ease' },
+              { value: 'ease-out', label: 'Ease Out' },
+              { value: 'spring', label: 'Ease Out Back' },
+            ]}
+            value={ease}
+            onChange={setEase}
+          />
+        </ExtraSettings>}
         <p className="demo-note">
           Без анимации и стрелка, и ответ меняются одновременно, но соседние строки сразу оказываются на новых местах. Кривая и длительность относятся к хорошему варианту.
         </p>

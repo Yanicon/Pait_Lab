@@ -3,7 +3,7 @@
    Любое демо собирается из DemoStage + PlaybackBar + Param.
    ============================================================ */
 
-import { type ReactNode, type CSSProperties } from 'react';
+import { Children, type ReactNode, type CSSProperties } from 'react';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -40,6 +40,26 @@ export const ResetIcon = ({ size = 15 }: { size?: number }) => (
 
 export function DemoCard({ children }: { children: ReactNode }) {
   return <Card className="demo-card">{children}</Card>;
+}
+
+export function ExtraSettings({ children }: { children: ReactNode }) {
+  const count = Children.toArray(children).length;
+  if (!count) return null;
+  const last = count % 10;
+  const word = count % 100 >= 11 && count % 100 <= 14 ? 'параметров'
+    : last === 1 ? 'параметр' : last >= 2 && last <= 4 ? 'параметра' : 'параметров';
+  return (
+    <details className="demo-extra-settings">
+      <summary>
+        <span>Дополнительные настройки</span>
+        <span className="demo-extra-count" aria-hidden="true">{count} {word}</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="demo-extra-body">{children}</div>
+    </details>
+  );
 }
 
 export interface DemoStageProps {
@@ -173,7 +193,7 @@ export interface SegmentedProps<T extends string> {
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
   return (
     <SegmentedControl
-      className={`seg seg-${options.length}`}
+      className={`seg seg-${options.length}${options.length === 3 && options.some(o => o.label === 'Перебор') && options.some(o => o.label === 'Без анимации') ? ' seg-compact-comparison' : ''}`}
       label={ariaLabel ?? 'Выбор варианта'}
       layout="fill"
       value={value}

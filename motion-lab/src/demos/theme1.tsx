@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { useClock } from './useClock';
-import { DemoCard, DemoStage, PlaybackBar, Param, Segmented, StageChip, Ball } from './ui';
+import { DemoCard, DemoStage, ExtraSettings, PlaybackBar, Param, Segmented, StageChip, Ball } from './ui';
 import { clamp01, itemProgress, easeInOut, easeOut } from './motion';
 import { EXTRA_BACKTRACK, extraMotionAt } from './overload1and5';
 
@@ -79,6 +79,11 @@ export function DemoT1Motion() {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} />
+        <Segmented ariaLabel="Вариант анимации" options={EXAMPLE_MODES} value={example} onChange={next => {
+          setExample(next);
+          if (!clock.playing && (p < 0.1 || p > 0.9)) clock.seek(duration * 0.65);
+        }} />
+        <Param label="Длительность" disabled={example === 'instant'} value={example === 'instant' ? 0 : duration} min={example === 'instant' ? 0 : 150} max={2500} step={50} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
         <Segmented
           ariaLabel="Объект"
           options={[
@@ -88,17 +93,12 @@ export function DemoT1Motion() {
           value={object}
           onChange={setObject}
         />
-        <Segmented ariaLabel="Вариант анимации" options={EXAMPLE_MODES} value={example} onChange={next => {
-          setExample(next);
-          if (!clock.playing && (p < 0.1 || p > 0.9)) clock.seek(duration * 0.65);
-        }} />
         {square && <>
           <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
           <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
           <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
           <StageChip on={propsOn.color} onClick={() => setPropsOn((s) => ({ ...s, color: !s.color }))}>Цвет</StageChip>
         </>}
-        <Param label="Длительность" disabled={example === 'instant'} value={example === 'instant' ? 0 : duration} min={example === 'instant' ? 0 : 150} max={2500} step={50} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
         <p className="demo-note">{square
           ? 'Без анимации квадрат мгновенно меняет включённые свойства: промежуточных значений не видно.'
           : 'Без анимации форма появляется на месте, но подсказки постепенным проявлением нет.'}</p>
@@ -197,7 +197,6 @@ export function DemoT1Keyframes() {
       </DemoStage>
       <div className="demo-controls" role="group" aria-label="Параметры демо">
         <PlaybackBar clock={clock} />
-        <Param label="Позиция точки B" value={bPos} min={20} max={80} step={1} onChange={setBPos} format={(v) => `${Math.round(v)}%`} />
         <Segmented
           ariaLabel="Вариант анимации"
           options={EXAMPLE_MODES}
@@ -207,8 +206,11 @@ export function DemoT1Keyframes() {
             if (!clock.playing && (t === 0 || t === 1)) clock.seek(duration / 2);
           }}
         />
-        <StageChip on={trail} onClick={() => setTrail((v) => !v)}>Показать траекторию</StageChip>
         <Param label="Длительность" value={duration} min={600} max={2400} step={50} onChange={setDuration} format={v => `${v} мс`} />
+        <Param label="Позиция точки B" value={bPos} min={20} max={80} step={1} onChange={setBPos} format={(v) => `${Math.round(v)}%`} />
+        <ExtraSettings>
+          <StageChip on={trail} onClick={() => setTrail((v) => !v)}>Показать траекторию</StageChip>
+        </ExtraSettings>
         <p className="demo-note">Без анимации видны те же ключевые состояния, но квадрат перескакивает между ними без промежуточных позиций.</p>
       </div>
     </DemoCard>
@@ -279,8 +281,8 @@ export function DemoT1Duration() {
             else clock.seek(delay + baseDuration);
           }}
         />
-        <Param label="Задержка (delay)" value={delay} min={0} max={1200} step={20} onChange={setDelay} format={(v) => `${Math.round(v)} мс`} />
         <Param label="Длительность среднего движения" value={instant ? 0 : baseDuration} min={instant ? 0 : 200} max={800} step={20} disabled={instant} onChange={setBaseDuration} format={(v) => `${v} мс`} />
+        <Param label="Задержка (delay)" value={delay} min={0} max={1200} step={20} onChange={setDelay} format={(v) => `${Math.round(v)} мс`} />
         <p className="demo-note">Длительность среднего движения меняет и остальные два времени, сохраняя их соотношение. Без анимации остаётся только заданная задержка: затем квадраты сразу оказываются в конце дорожек.</p>
       </div>
     </DemoCard>
@@ -418,10 +420,12 @@ export function DemoT1Combine() {
             if (!clock.playing) clock.seek(duration / 3);
           }}
         />
-        <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
-        <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
-        <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
         <Param label="Длительность" value={duration} min={300} max={1800} step={20} onChange={setDuration} format={(v) => `${Math.round(v)} мс`} />
+        <ExtraSettings>
+          <StageChip on={propsOn.pos} onClick={() => setPropsOn((s) => ({ ...s, pos: !s.pos }))}>Позиция</StageChip>
+          <StageChip on={propsOn.opacity} onClick={() => setPropsOn((s) => ({ ...s, opacity: !s.opacity }))}>Прозрачность</StageChip>
+          <StageChip on={propsOn.scale} onClick={() => setPropsOn((s) => ({ ...s, scale: !s.scale }))}>Масштаб</StageChip>
+        </ExtraSettings>
         <p className="demo-note">Без анимации панель появляется сразу, без подъёма или постепенного проявления.</p>
       </div>
     </DemoCard>
