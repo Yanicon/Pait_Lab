@@ -11,6 +11,10 @@ export type Eggs=Record<EggId,{on:boolean;at:number}>;
 export type Rect={left:number;top:number;right:number;bottom:number};
 export type Spot={x:number;y:number;size:number;id:EggId};
 export const initialEggs=()=>Object.fromEntries(easterSpots.map(p=>[p.id,{on:false,at:0}])) as Eggs;
+// The workshop is a world-only interaction; it never creates an overflow row.
+export function compactEggEntries(spots: readonly Spot[]) {
+  return easterSpots.filter(({id})=>id!=='easing'&&!spots.some(spot=>spot.id===id));
+}
 
 const touches=(a:Rect,b:Rect,gap:number)=>a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
 export function eggLayout(f:NightFrame,forbidden:Rect[],scale:number):Spot[]{

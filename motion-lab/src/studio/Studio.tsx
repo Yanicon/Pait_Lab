@@ -229,6 +229,7 @@ export function Studio() {
               </span>
             </AstryxButton>
             <DropdownMenu
+              className="user-menu"
               alignment="end"
               menuWidth={232}
               renderTrigger={trigger => (
@@ -241,7 +242,7 @@ export function Studio() {
                 </button>
               )}
             >
-              <DropdownMenuGroup title={<Text display="block" type="supporting" className="user-menu-name">{user?.name}</Text>}>
+              <DropdownMenuGroup className="user-menu-group" title={<Text display="block" type="supporting" className="user-menu-name">{user?.name}</Text>}>
                 <DropdownMenuItem className="user-menu-item" label="Сменить профиль" onClick={() => setRenameOpen(true)} />
                 <DropdownMenuItem className="user-menu-item" label="Выйти" onClick={() => {
                   signOut();

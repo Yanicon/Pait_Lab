@@ -75,18 +75,33 @@ h2 { font-size: var(--fs-h2); }
 #root .demo-controls .seg {
   --segment-padding: 4px;
   --segment-radius: var(--lesson-inner-radius, var(--ui-min-radius));
+  --segment-item-radius: max(var(--ui-min-radius), calc(var(--segment-radius) - var(--segment-padding)));
   padding: var(--segment-padding);
   border-radius: var(--segment-radius);
   gap: var(--sp-1);
 }
-#root .demo-controls .seg button[role=radio] {
-  border-radius: max(var(--ui-min-radius), calc(var(--segment-radius) - var(--segment-padding)));
+#root .demo-controls .seg > button[role=radio] {
+  border-radius: var(--segment-item-radius);
   color: var(--ui-ink);
 }
-#root .demo-controls .seg button[aria-checked=true] {
+/* Match the hover/press paint and both of Astryx's animated selection layers.
+   Leave the button's touch hit band (::after) and focus outline untouched. */
+#root .demo-controls .seg > button[role=radio]::before,
+#root .demo-controls .seg::before,
+#root .demo-controls .seg::after {
+  border-radius: var(--segment-item-radius);
+}
+/* The touch lens may slide, but its lift must not scale the painted corners. */
+#root .demo-controls .seg::before,
+#root .demo-controls .seg::after {
+  scale: none !important;
+}
+#root .demo-controls .seg > button[role=radio],
+#root .demo-controls .seg > button[role=radio]::before,
+#root .demo-controls .seg::before,
+#root .demo-controls .seg::after {
   border: 0;
   box-shadow: none;
-  border-color: transparent;
 }
 @media (forced-colors: active) {
   #root .demo-controls .seg button[aria-checked=true] { color: HighlightText; }
@@ -169,8 +184,25 @@ html[data-astryx-theme] :is(.user-menu-item, .user-menu-item .astryx-text) {
   border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--sp-2)));
 }
 html[data-astryx-theme] .astryx-dropdown-menu { border-radius: var(--ui-card); }
-html[data-astryx-theme] .user-menu-item {
-  border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--sp-2)));
+html[data-astryx-theme] .astryx-dropdown-menu.user-menu {
+  --user-menu-inset: var(--sp-4);
+  --_dropdown-menu-radius: var(--ui-card);
+  --_dropdown-menu-padding: var(--user-menu-inset);
+  padding: var(--user-menu-inset);
+}
+.user-menu .user-menu-group {
+  display: grid;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+}
+.user-menu .astryx-dropdown-menu-section-heading {
+  padding: 0 var(--sp-3);
+  margin-block-end: var(--sp-1);
+  min-inline-size: 0;
+}
+html[data-astryx-theme] .user-menu .user-menu-item {
+  padding-inline: var(--sp-3);
+  border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--user-menu-inset)));
 }
 
 @media (hover: hover) {
