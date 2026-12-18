@@ -131,7 +131,7 @@ export function createSnowQuestFoley() {
     if (t - lastFrame < 0.034) return
     lastFrame = t
     const pace = clamp(frame.speed / 18)
-    const rolling = frame.grounded ? clamp((frame.speed - 0.7) / 11) : 0
+    const rolling = frame.grounded ? clamp((frame.speed - 0.7) / 11) * (frame.ice ? 1 : 2 / 3) : 0
     const storm = clamp(frame.storm)
     const wind = clamp(Math.abs(frame.wind))
     const buffeting = 0.83 + Math.sin(t * 2.8) * 0.11 + Math.sin(t * 5.3) * 0.06
