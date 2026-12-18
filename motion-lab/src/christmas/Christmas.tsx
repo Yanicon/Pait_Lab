@@ -14,6 +14,7 @@ import { cancelMapSoundtrack, mapSoundtrack, startMapSoundtrack } from './mapMus
 import { isMapEntryClick, stopMapMusicIntro } from './mapMusicIntro';
 import { armSantaRoomAudio, quietSantaRoomAudio } from './santa/roomAudio';
 import { MapMusicCredits } from './MapMusicCredits';
+import { restoredParts } from '../snowquest/progress';
 import type { ChristmasProgress, GameCommit, Settings, SoundCue } from './contract';
 import './kit.css';
 import './immersive.css';
@@ -24,6 +25,7 @@ const TownMap = lazy(() => import('./city/TownMap'));
 const ColorSense = lazy(() => import('./colorSense/ColorSense'));
 const ColorGessr = lazy(() => import('./colorGessr/ColorGessr'));
 const Airlines = lazy(() => import('./airlines'));
+const SnowQuest = lazy(() => import('../snowquest/SnowQuest'));
 const format = new Intl.NumberFormat('ru');
 const plurals = new Intl.PluralRules('ru');
 function quantity(n:number, forms:[string,string,string]) {
@@ -159,6 +161,7 @@ const titles={menu:'Игровое меню',settings:'Настройки',ratin
 function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:GamesRoute}) {
   const [progress,setProgress]=useState(()=>loadProgress(profile));
   const [book,setBook]=useState(()=>loadTown(profile));
+  const [questOpen,setQuestOpen]=useState(false);
   const [overlay,setOverlay]=useState<Overlay>(null);
   const [toast,setToast]=useState('');
   const [hidden,setHidden]=useState(()=>document.hidden);
@@ -186,7 +189,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     return ()=>{document.removeEventListener('visibilitychange',observe);clearTimeout(toastTimer.current);};
   },[profile,name]);
   const allowSound=!hidden&&(overlay===null||overlay==='settings');
-  const mapAllowsMusic=!game&&!hidden;
+  const mapAllowsMusic=!game&&!hidden&&!questOpen;
   const musicWanted=mapAllowsMusic&&progress.settings.music;
   useEffect(()=>()=>{audio.current?.close();cancelMapSoundtrack();},[]);
   useEffect(()=>{audio.current?.settings(progress.settings.sound,false,!allowSound);},[progress.settings.sound,allowSound]);
@@ -199,7 +202,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     // Pointer down may not grant media playback on touch browsers.
     if(nativeEvent.type==='pointerdown') return;
     const target=nativeEvent.target;
-    const leavesMap=target instanceof Element && target.closest('.town-pin,.x-imm-back');
+    const leavesMap=target instanceof Element && target.closest('.town-pin,.x-imm-back,.town-snowquest');
     if(!leavesMap){
       if(musicWanted)startMapSoundtrack();
     }
@@ -250,7 +253,16 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     }
     play('select');window.location.hash=gameURL(route[destination]);
   },[play,profile]);
+  const openQuest=useCallback(()=>{
+    mapSoundtrack.setEnabled(false);stopMapMusicIntro(true);play('select');
+    setQuestOpen(true);
+  },[play]);
+  const closeQuest=useCallback(()=>setQuestOpen(false),[]);
+  const unlockQuestEffects=useCallback(()=>audio.current?.gesture(),[]);
   const colorOptions={reducedMotion:reduced,sound:progress.settings.sound,paused};
+  if(!game&&questOpen) return <GameError onSettled={showScene}><Suspense fallback={<PageLoading scene="game"/>}>
+    <SnowQuest profile={profile} onExit={closeQuest} reduced={reduced} startsMuted={!progress.settings.sound} musicEnabled={progress.settings.music} unlockEffects={unlockQuestEffects} play={play}/>
+  </Suspense></GameError>;
   return <section className="x-christmas x-immersive x-town" data-game={game??undefined} data-motion={reduced?'low':'full'} data-quality={low?'low':'high'} data-inactive={paused}
       onPointerDownCapture={handleAudioGesture} onPointerUpCapture={handleAudioGesture} onClickCapture={handleAudioGesture} onKeyDownCapture={handleAudioGesture} aria-labelledby="x-page-title">
     {!sceneReady&&<PageLoading scene={loadingScene(route)}/>}
@@ -272,7 +284,7 @@ function ChristmasRoute({profile,name,route}:{profile:string;name:string;route:G
     </header>
     <div className="x-imm-arena" data-mode={game?'game':'town'} inert={!sceneReady}>
       <div className="x-game-wrap" key={game??'town'}><GameError onSettled={showScene}><Suspense fallback={null}>
-        {!game&&<TownMap stars={summary.stars} onTravel={travel} onReady={showScene} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
+        {!game&&<TownMap stars={summary.stars} onSnowQuest={openQuest} snowQuestDone={restoredParts(profile)===3} onTravel={travel} onReady={showScene} gameNames={{first:TOWN_LOCATIONS.sense.title,second:TOWN_LOCATIONS.gessr.title}} reducedMotion={reduced} lowGraphics={low} sound={progress.settings.sound&&!paused}/>}
         {game==='santa'&&profile!=='guest'&&<SantaHouse profile={profile} motion={!reduced} sound={progress.settings.sound} paused={paused} gesture={santaAudioGesture} onReady={showScene}/>}
         {game==='sense'&&<ColorSense best={book.sense.best} onFinish={commitSense} {...colorOptions}/>}
         {game==='gessr'&&<ColorGessr best={book.gessr.best} onFinish={commitGessr} {...colorOptions}/>}

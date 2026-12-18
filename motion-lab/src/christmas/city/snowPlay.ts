@@ -6,6 +6,7 @@ export type SnowPlayAtlases = {
   snowCompact?: HTMLImageElement;
   familyWide?: HTMLImageElement;
   familyCompact?: HTMLImageElement;
+  questSnowman?: boolean;
 };
 
 const atlas = {
@@ -58,11 +59,11 @@ export function paintSnowPlay(
   if(!clock){clock={start:time,alreadyQuiet:quietStart};buildClocks.set(c,clock);}
   const tossFrame=Math.floor((time+1.22)*atlas.fps)%atlas.toss;
   draw(toss,atlas.build+(quietStart?9:tossFrame));
-  const since=time-clock.start;
+  const since=time-clock.start+(atlases.questSnowman?13.65:0);
   const first=family?.anchor??build, firstScale=(family?.unit??u)/atlas.pixelsPerWorldUnit;
   const additions=fieldWide?atlases.familyWide:atlases.familyCompact;
   if(!family?.people.length || !additions?.complete || !additions.naturalWidth || (!clock.alreadyQuiet&&since<13.65)){
-    draw(first,clock.alreadyQuiet?atlas.build-1:snowBuildFrame(since),firstScale);
+    draw(first,clock.alreadyQuiet||atlases.questSnowman?atlas.build-1:snowBuildFrame(since),firstScale);
     return;
   }
   if(clock.familyStart===undefined)clock.familyStart=time;

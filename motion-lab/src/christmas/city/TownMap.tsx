@@ -10,7 +10,7 @@ import { nightPlatePreviews } from './nightPlatePreview';
 import { milestones, nightPlate, progressDetails, type VisitorBounds } from './nightProgress';
 import { initialEggs } from './easterLayout';
 import { sceneGeometry } from './easterArt';
-import { festivalLayout, type Market } from './festivalLife';
+import { festivalLayout, festivalSpace, type Market } from './festivalLife';
 import { useTownProgressClearance } from './useTownProgressClearance';
 import './town-map.css';
 import './night-town.css';
@@ -32,7 +32,7 @@ function constrainedPhone(isPhone:boolean) {
   return isPhone&&!!link&&(link.saveData||link.effectiveType==='slow-2g'||link.effectiveType==='2g'||
     link.effectiveType==='3g'||!!link.downlink&&link.downlink<2);
 }
-type Props={ stars:number;onTravel:(destination:Destination)=>void;onReady?:()=>void;reducedMotion?:boolean;sound?:boolean;lowGraphics?:boolean;gameNames?:{first:string;second:string} };
+type Props={ stars:number;onSnowQuest?:()=>void;snowQuestDone?:boolean;onTravel:(destination:Destination)=>void;onReady?:()=>void;reducedMotion?:boolean;sound?:boolean;lowGraphics?:boolean;gameNames?:{first:string;second:string} };
 
 function FallbackTown({onReady,...props}:Props){
   // The lazy fallback has mounted; let its first local canvas paint run first.
@@ -48,7 +48,7 @@ export default function TownMap(props:Props){
     : <NightTown {...props} onError={flagUnavailable}/>;
 }
 
-function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
+function NightTown({stars,onTravel,onReady,onSnowQuest,snowQuestDone=false,reducedMotion=false,sound=false,lowGraphics=false,gameNames,onError}:Props&{onError:()=>void}){
   const town=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), snowCanvas=useRef<HTMLCanvasElement>(null);
   useTownProgressClearance(town);
   const plateImage=useRef<HTMLImageElement>(null);
@@ -130,7 +130,7 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     // Keep an initially reduced pose clear of the snow logo. Retain the same
     // phase if motion is enabled later, rather than snapping six seconds back.
     const trainOffset=inputRef.current.reducedMotion?6:0;
-    const assets:NightSprites={trainReady:false};
+    const assets:NightSprites={trainReady:false,questSnowman:snowQuestDone};
     type DepthStatus='loading'|'native'|'fallback';
     let trainSettled=false,trainHasArt=false,festivalSettled=false,vehicleStatus:DepthStatus='loading',sceneryStatus:DepthStatus='loading';
     let composedPlate='';
@@ -374,6 +374,73 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
     lastTravel.current=t;onTravel(id);
   }
   const fair=festivalLayout(frame,navigationBounds);
+  const family=onSnowQuest&&festivalReady?festivalSpace(frame,navigationBounds).family:undefined;
+  const figure=family?.people[0]??family?.anchor;
+  const hotspotUnit=family?.unit??12;
+  const hotspotWidth=Math.max(44,Math.min(72,hotspotUnit*2));
+  const hotspotHeight=Math.max(44,Math.min(80,hotspotUnit*2.35));
+  const anchorX=figure?Math.max(hotspotWidth/2,Math.min(frame.w-hotspotWidth/2,figure.x)):0;
+  const anchorY=figure?Math.max(hotspotHeight/2,Math.min(frame.h-hotspotHeight/2,figure.y-.68*hotspotUnit)):0;
+  const hotspotStyle:CSSProperties|undefined=figure&&frame.w>hotspotWidth&&frame.h>hotspotHeight?{
+    left:anchorX+'px',top:anchorY+'px',width:hotspotWidth+'px',height:hotspotHeight+'px',
+  }:undefined;
+  const [questHint,setQuestHint]=useState(false);
+  useEffect(()=>{
+    if(!festivalReady||!onSnowQuest||startup?.file!==plate||loaded!==plate)return;
+    let reveal=0, hide=0;
+    const cancel=()=>{
+      window.clearTimeout(reveal);window.clearTimeout(hide);setQuestHint(false);
+    };
+    const show=()=>{
+      if(document.hidden)return;
+      setQuestHint(true);
+      hide=window.setTimeout(()=>setQuestHint(false),5200);
+      reveal=window.setTimeout(show,16500);
+    };
+    const onVisibility=()=>{cancel();if(!document.hidden)reveal=window.setTimeout(show,2200);};
+    onVisibility();
+    document.addEventListener('visibilitychange',onVisibility);
+    return()=>{window.clearTimeout(reveal);window.clearTimeout(hide);document.removeEventListener('visibilitychange',onVisibility);};
+  },[festivalReady,onSnowQuest,plate,loaded,startup?.file]);
+  const hintGap=6;
+  const pickHint=()=>{
+    if(!hotspotStyle||!questHint)return;
+    const top=hotspotHeight/2;
+    for(const [width,height,margin] of [[160,34,7],[136,34,7],[136,22,4]]){
+      const hintHeight=height,yMin=margin,yMax=frame.h-hintHeight-margin;
+      const half=width/2, xMin=half+margin, xMax=frame.w-half-margin;
+      if(xMax<xMin||yMax<yMin)continue;
+      const clampX=(x:number)=>Math.max(xMin,Math.min(xMax,x));
+      const clear=(x:number,y:number)=>
+        y>=yMin&&y<=yMax&&navigationBounds.every(o=>
+          x+half+4<o.left||x-half-4>o.right||y+hintHeight+4<o.top||y-4>o.bottom);
+      // Prefer attaching the text near the sculpture, rather than over game pins.
+      for(const dy of [-top-hintHeight-hintGap,top+hintGap,-top-hintHeight-hintGap-13,top+hintGap+13]){
+        const y=anchorY+dy;
+        for(const dx of [0,-26,26,-48,48]){
+          const x=clampX(anchorX+dx);
+          if(clear(x,y))return {x,y,width,height};
+        }
+      }
+      // A dense landscape HUD can fill all four local slots. Test the exact
+      // rectangle edges as well as neighboring slots, and use the closest
+      // position that does not cover any of the current controls.
+      const xs=[clampX(anchorX),xMin,xMax,...navigationBounds.flatMap(o=>[
+        clampX(o.left-half-5),clampX(o.right+half+5),
+      ])];
+      const ys=[yMin,yMax,...navigationBounds.flatMap(o=>[o.top-hintHeight-5,o.bottom+5]),
+        anchorY-hintHeight/2,anchorY-top-hintHeight-hintGap,anchorY+top+hintGap];
+      let best:{x:number;y:number;width:number;height:number}|undefined, distance=Infinity;
+      for(const x of xs)for(const y of ys){
+        if(!clear(x,y))continue;
+        const dy=Math.abs(y+hintHeight/2-anchorY);
+        const here=Math.hypot((x-anchorX)*.90,dy)+(dy<top?12:0);
+        if(here<distance){best={x,y,width,height};distance=here;}
+      }
+      if(best)return best;
+    }
+  };
+  const hint=pickHint();
   const compact=frame.h<305;
   const railHud=shortRailControls(frame.w,frame.h);
   const floatingMidLandscape=!railHud&&frame.plate.width===1640&&frame.w>=680&&frame.w<1150;
@@ -413,6 +480,12 @@ function NightTown({stars,onTravel,onReady,reducedMotion=false,sound=false,lowGr
       style={plateStyle}/>
     <canvas ref={canvas} className="town-actors" aria-hidden="true" data-object="train village santa-flyby"/>
     <canvas ref={snowCanvas} className="town-snowfall" aria-hidden="true"/>
+    {onSnowQuest&&hotspotStyle&&<button type="button" className="town-snowquest" aria-label="Снеговик"
+      style={hotspotStyle} onClick={onSnowQuest}>
+      {hint&&<span className="town-snowquest-hint" data-side={hint.y+hint.height/2<anchorY?'above':'below'}
+        data-static={held} data-narrow={hint.width<160} data-short={hint.height<34} style={{width:hint.width,height:hint.height,left:hint.x-anchorX+hotspotWidth/2,top:hint.y-anchorY+hotspotHeight/2,
+          '--town-hint-tail':(anchorX-hint.x)+'px'} as CSSProperties} aria-hidden="true">Нажми на снеговика</span>}
+    </button>}
     <nav className="town-destinations" aria-label="Места зимнего города">
       {destinationOrder.map((id,i)=>{
         const d=townLots[id],[label,cap]=names[id];
