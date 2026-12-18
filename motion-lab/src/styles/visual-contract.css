@@ -73,9 +73,12 @@ h2 { font-size: var(--fs-h2); }
   text-decoration: none;
 }
 #root .demo-controls .seg {
-  --segment-padding: 4px;
-  --segment-radius: var(--lesson-inner-radius, var(--ui-min-radius));
+  --segment-padding: var(--sp-1);
+  /* Give the track room for the minimum inner radius and a concentric inset. */
+  --segment-radius: max(var(--lesson-inner-radius, var(--ui-min-radius)), calc(var(--ui-min-radius) + var(--segment-padding)));
   --segment-item-radius: max(var(--ui-min-radius), calc(var(--segment-radius) - var(--segment-padding)));
+  --_segmented-control-radius: var(--segment-radius);
+  --_segmented-control-padding: var(--segment-padding);
   padding: var(--segment-padding);
   border-radius: var(--segment-radius);
   gap: var(--sp-1);
@@ -106,8 +109,23 @@ h2 { font-size: var(--fs-h2); }
 @media (forced-colors: active) {
   #root .demo-controls .seg button[aria-checked=true] { color: HighlightText; }
 }
-#root .demo-controls .seg button[aria-checked] > span {
+#root .demo-controls .seg > button[role=radio] > span {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  overflow: hidden;
   overflow-wrap: normal;
+  text-overflow: clip;
+}
+#root .demo-controls .seg > button[role=radio] > span[data-segment-label-overflow] {
+  --segment-fade-edge: to right;
+  text-align: start;
+  -webkit-mask-image: linear-gradient(var(--segment-fade-edge), #000 calc(100% - min(35%, var(--sp-3))), transparent);
+  mask-image: linear-gradient(var(--segment-fade-edge), #000 calc(100% - min(35%, var(--sp-3))), transparent);
+}
+#root .demo-controls .seg > button[role=radio] > span[data-segment-label-overflow]:dir(rtl) {
+  --segment-fade-edge: to left;
 }
 #root .lesson-nav-card > .small {
   color: var(--ui-ink);
@@ -121,7 +139,7 @@ h2 { font-size: var(--fs-h2); }
 .topic-lessons, .resource-links { display: grid; gap: var(--sp-1); }
 .lesson-flow :is(.explain-block, .note-card) { row-gap: var(--sp-1); }
 :is(.gate-panel, .hero, .topic, .lesson-demo-panel, .lesson-flow .demo-card, .explain-block-wrap,
-  .task-sheet, .lesson-variant-card, .spec-chip, .agent-card, .agent-request-card, .resource-group,
+  .task-sheet, .lesson-variant-card, .spec-chip, .agent-card, .agent-request-card,
   .pait-dialog) { border-radius: var(--ui-card); }
 /* Shared control labels and numeric values, including actual scene controls.
    A demo keeps its illustration colors and animated geometry. */
@@ -179,9 +197,6 @@ html[data-astryx-theme] :is(.user-menu-item, .user-menu-item .astryx-text) {
   --topic-child-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--topic-inset)));
 }
 .topic :is(.topic-visual, .lesson-row, .pait-badge) { border-radius: var(--topic-child-radius); }
-.resources-view a.resource-link {
-  border-radius: max(var(--ui-min-radius), calc(var(--ui-card) - var(--sp-2)));
-}
 html[data-astryx-theme] .astryx-dropdown-menu { border-radius: var(--ui-card); }
 html[data-astryx-theme] .astryx-dropdown-menu.user-menu {
   --user-menu-inset: var(--sp-4);

@@ -241,8 +241,35 @@ export interface SegmentedProps<T extends string> {
 }
 
 export function Segmented<T extends string>({ options, value, onChange, ariaLabel }: SegmentedProps<T>) {
+  const group = useRef<HTMLDivElement>(null);
+  const optionKey = JSON.stringify(options);
+  useLayoutEffect(() => {
+    const labels = Array.from(group.current?.querySelectorAll<HTMLSpanElement>(':scope > button[role="radio"] > span') ?? []);
+    const range = document.createRange();
+    const updateOverflow = () => {
+      for (const label of labels) {
+        const labelWidth = label.getBoundingClientRect().width;
+        range.selectNodeContents(label);
+        const overflow = labelWidth > 0 && range.getBoundingClientRect().width > labelWidth + 0.25;
+        label.toggleAttribute('data-segment-label-overflow', overflow);
+        const button = label.parentElement;
+        if (overflow) button?.setAttribute('title', label.textContent ?? '');
+        else button?.removeAttribute('title');
+      }
+    };
+    const observer = new ResizeObserver(updateOverflow);
+    labels.forEach(label => observer.observe(label));
+    document.fonts.addEventListener('loadingdone', updateOverflow);
+    updateOverflow();
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener('loadingdone', updateOverflow);
+    };
+  }, [optionKey]);
+
   return (
     <SegmentedControl
+      ref={group}
       className={`seg seg-${options.length}${options.length === 3 && options.some(o => o.label === 'Перебор') && options.some(o => o.label === 'Без анимации') ? ' seg-compact-comparison' : ''}`}
       label={ariaLabel ?? 'Выбор варианта'}
       layout="fill"

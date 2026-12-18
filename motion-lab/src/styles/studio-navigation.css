@@ -63,13 +63,21 @@
   align-items: start;
   gap: var(--sp-4);
 }
+/* The painted card owns the radius. The row inset includes the card stroke. */
+.resource-card {
+  --resource-card-radius: var(--ui-card);
+  --resource-card-stroke: 1px;
+  --resource-list-inset: var(--sp-2);
+  border-radius: var(--resource-card-radius);
+  border-width: var(--resource-card-stroke);
+}
 .resource-group-title { padding: var(--sp-4); }
 .resource-links {
   display: grid;
   gap: var(--sp-1);
   list-style: none;
   margin: 0;
-  padding: 0 var(--sp-2) var(--sp-2);
+  padding: 0 var(--resource-list-inset) var(--resource-list-inset);
 }
 .resources-view a.resource-link {
   display: grid;
@@ -78,10 +86,14 @@
   gap: var(--sp-1) var(--sp-2);
   min-height: var(--ui-control-min);
   padding: var(--sp-3) var(--sp-2);
-  border-radius: var(--ui-control);
+  border-radius: max(var(--ui-min-radius), calc(var(--resource-card-radius) - var(--resource-card-stroke) - var(--resource-list-inset)));
   color: var(--ui-ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+.resources-view a.resource-link:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
 }
 .resource-link-note { grid-column: 1 / -1; }
 .resource-link-icon { margin-block-start: var(--sp-1); }
