@@ -135,8 +135,8 @@ export function createSnowQuestFoley() {
     const storm = clamp(frame.storm)
     const wind = clamp(Math.abs(frame.wind))
     const buffeting = 0.83 + Math.sin(t * 2.8) * 0.11 + Math.sin(t * 5.3) * 0.06
-    snow.level.gain.setTargetAtTime(rolling * (frame.ice ? 0.037 : 0.22), t, 0.062)
-    grit.level.gain.setTargetAtTime(rolling * (frame.ice ? 0.112 : 0.083), t, 0.062)
+    snow.level.gain.setTargetAtTime(rolling * (frame.ice ? 0.022 : 0.132), t, 0.062)
+    grit.level.gain.setTargetAtTime(rolling * (frame.ice ? 0.067 : 0.050), t, 0.062)
     snow.filter.frequency.setTargetAtTime(frame.ice ? 1180 : 510 + pace * 780, t, 0.11)
     grit.filter.frequency.setTargetAtTime(frame.ice ? 1400 : 2040 + pace * 800, t, 0.11)
     lfo.frequency.setTargetAtTime(4.5 + pace * 18, t, 0.1)

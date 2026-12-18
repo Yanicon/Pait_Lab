@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { freshRun, makeLevel, trackCenter, trackHeight, trackWidth, surfaceAt, hazardX, hazardPose, isMovingHazard, finishSnowStart, isBridge, boostCenters, courseFeatures, featurePose, courseEvent, boostRemaining, BOOST_DURATION, BOOST_MULTIPLIER, bearBody, stepRun } from '../src/snowquest/physics.ts';
+import { freshRun, makeLevel, trackCenter, trackHeight, trackWidth, surfaceAt, hazardX, hazardPose, isMovingHazard, finishSnowStart, isBridge, boostCenters, courseDistance, courseFeatures, featurePose, courseEvent, boostRemaining, BOOST_DURATION, BOOST_MULTIPLIER, bearBody, stepRun } from '../src/snowquest/physics.ts';
 
 const dt = 1 / 120;
 const idle = { left: false, right: false, fast: false, brake: false, jump: false };
@@ -58,18 +58,20 @@ function seededRoute(level, config={sample:.10,edge:1.30,dead:.19,risk:18}) {
   return run;
 }
 
-for(const seed of [0,1,7,42,99,2027,0xdeadbeef,0xffffffff]){
+for(const seed of [0,1,7,42,99,2027,0xdeadbeef,0xffffffff,4,13,31,114,234,1476,9564,0x1aba]){
   const levels=[0,1,2].map(i=>makeLevel(i,seed));
   assert.deepEqual(levels,[0,1,2].map(i=>makeLevel(i,seed)));
   if(seed!==7) assert.notDeepEqual(levels[2].hazards,makeLevel(2,7).hazards);
   for(const [i,l] of levels.entries()){
+    assert.equal(l.length,[660,990,1485][i]);
+    if(i>0)assert.equal(l.length/levels[i-1].length,1.5);
     assert.equal(trackCenter(l,0),0);
     assert.ok(trackHeight(l,0)>20 && Math.abs(trackHeight(l,l.length))<1e-8);
     assert.ok(l.hazards.every((h,j)=>h.z>0&&h.z<l.length&&(!j||h.z>=l.hazards[j-1].z)));
     const moving = l.hazards.filter(isMovingHazard);
     assert.equal(l.hazards.length, [40,80,160][i]);
     assert.ok(l.hazards.some(h=>h.kind==='tree'));
-    assert.equal(moving.length,[18,25,40][i]);
+    assert.equal(moving.length,[18,36,72][i]);
     assert.deepEqual([...new Set(moving.map(h=>h.kind))].sort(),['deer','gate','roller','rotator']);
     assert.ok(l.hazards.every(h=>h.z<finishSnowStart(l)-8));
     // The full playable width receives fresh snow; even a very large ball
@@ -86,7 +88,7 @@ for(const seed of [0,1,7,42,99,2027,0xdeadbeef,0xffffffff]){
         assert.ok(!p.active || w+Math.abs(p.x-trackCenter(l,h.z)) > h.radius+1.82+.2);
       }
     }
-    const bridge=i===1 ? 423 : i===2 ? 708 : null;
+    const bridge=i===1 ? courseDistance(l,423) : i===2 ? courseDistance(l,708) : null;
     if(bridge!==null){
       assert.ok(isBridge(l,bridge));
       assert.ok(trackWidth(l,bridge)<4);
@@ -109,7 +111,7 @@ for(const seed of [0,1,7,42,99,2027,0xdeadbeef,0xffffffff]){
     if(!process.env.SNOW_TUNE){
       assert.equal(pass.status,'won');
       assert.ok(pass.hits<=3);
-      const [min,max]=[[60,80],[80,100],[90,120]][i];
+      const [min,max]=[[60,80],[95,120],[135,165]][i];
       assert.ok(pass.time>=min&&pass.time<=max, `route ${i+1}: ${pass.time} not in ${min}..${max}`);
     }
   }
@@ -349,7 +351,7 @@ for(let n=0;n<128;n++){
   for(let i=0;i<3;i++){
     const l=makeLevel(i,seed);
     assert.equal(l.hazards.length, [40,80,160][i]);
-    assert.equal(l.hazards.filter(isMovingHazard).length,[18,25,40][i]);
+    assert.equal(l.hazards.filter(isMovingHazard).length,[18,36,72][i]);
     const trees=l.hazards.filter(h=>h.kind==='tree');
     assert.ok(trees.length>0);
     for(const tree of trees){

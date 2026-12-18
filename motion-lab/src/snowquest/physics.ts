@@ -54,18 +54,21 @@ export interface Run {
   hits: number;
 }
 
+const ROUTE_STRETCH = [1, 990 / 870, 1485 / 1120] as const;
+const alongRoute = (i:number,z:number) => z*ROUTE_STRETCH[i];
+
 const COURSES = [
   {
     title: 'Большой спуск', subtitle: 'Горный склон · основание снеговика', length: 660, target: 1.16,
     peak: 29, halfWidth: 6.05, speed: 10.1, density: 0.58, interval: 16, movers: 18, finishSnow: 52, bridge: null, boosts: [174, 411],
   },
   {
-    title: 'Ледяной лес', subtitle: 'Еловый лес и замёрзшая река · средний шар', length: 870, target: 0.96,
-    peak: 22, halfWidth: 5.2, speed: 10, density: 0.30, interval: 15, movers: 25, finishSnow: 56, bridge: [393, 453], boosts: [274, 586],
+    title: 'Ледяной лес', subtitle: 'Еловый лес и замёрзшая река · средний шар', length: 990, target: 0.96,
+    peak: 25, halfWidth: 5.75, speed: 10, density: .30 / ROUTE_STRETCH[1], interval: 14, movers: 36, finishSnow: 56, bridge: [alongRoute(1,393), alongRoute(1,453)], boosts: [alongRoute(1,274), alongRoute(1,586)],
   },
   {
-    title: 'Последний снежок', subtitle: 'Открытый перевал · голова снеговика', length: 1120, target: 0.78,
-    peak: 34, halfWidth: 5.45, speed: 10.7, density: 0.17, interval: 15, movers: 40, finishSnow: 61, bridge: [693, 735], boosts: [316, 848, 1004],
+    title: 'Последний снежок', subtitle: 'Открытый перевал · голова снеговика', length: 1485, target: 0.78,
+    peak: 44, halfWidth: 6.05, speed: 10.7, density: .17 / ROUTE_STRETCH[2], interval: 13, movers: 72, finishSnow: 61, bridge: [alongRoute(2,693), alongRoute(2,735)], boosts: [alongRoute(2,316), alongRoute(2,848), alongRoute(2,1004)],
   },
 ] as const;
 
@@ -97,14 +100,19 @@ export function isBridge(level: Level, z: number): boolean {
   const b = bridgeAt(level);
   return !!b && z >= b[0] && z <= b[1];
 }
+/** Converts legacy layout metres to the same point on the longer route. */
+export const courseDistance = (level:Level,z:number) => alongRoute(level.id-1,z);
 export function boostCenters(level: Level): readonly number[] { return course(level).boosts; }
 export function finishSnowStart(level: Level): number { return level.length - course(level).finishSnow; }
 
 const featureList = (i: number): readonly CourseFeature[] => {
   const make = (kind: CourseFeature['kind'], start: number, end: number, x: number, width: number, direction: -1 | 1, phase: number): CourseFeature =>
     ({kind,start,end,x,width,direction,phase});
-  const spring = (z: number, x: number, direction: -1 | 1) => make('spring', z-1.9,z+1.9,x,2.4+i*.12,direction,0);
-  const zone = (kind: 'wind'|'bear', a: number, b: number, direction: -1 | 1, phase: number) => make(kind,a,b,0,20,direction,phase);
+  const spring = (z: number, x: number, direction: -1 | 1) => {
+    const pos=alongRoute(i,z);
+    return make('spring',pos-1.9,pos+1.9,x,2.4+i*.12,direction,0);
+  };
+  const zone = (kind: 'wind'|'bear', a: number, b: number, direction: -1 | 1, phase: number) => make(kind,alongRoute(i,a),alongRoute(i,b),0,20,direction,phase);
   const features = i === 0
     ? [spring(112,-2.1,1),spring(296,2.25,-1),spring(540,-2.1,1),zone('wind',215,254,1,.71)]
     : i === 1
@@ -288,20 +296,20 @@ export function makeLevel(index: number, seed: number): Level {
   addSurface(0, c.length, -c.halfWidth + .7, 1.45, 'powder');
   addSurface(0, c.length, c.halfWidth - .7, 1.45, 'powder');
   if (i === 0) {
-    addSurface(81, 103, 1.0, 4.65, 'stone');
-    addSurface(519, 543, -1.7, 4.2, 'stone');
+    addSurface(alongRoute(i,81), alongRoute(i,103), 1.0, 4.65, 'stone');
+    addSurface(alongRoute(i,519), alongRoute(i,543), -1.7, 4.2, 'stone');
   } else if (i === 1) {
-    addSurface(112, 208, 0, 18, 'ice');
-    addSurface(344, 391, 0, 18, 'ice');
-    addSurface(457, 525, 0, 18, 'ice');
-    addSurface(612, 729, -.6, 8.6, 'ice');
+    addSurface(alongRoute(i,112), alongRoute(i,208), 0, 18, 'ice');
+    addSurface(alongRoute(i,344), alongRoute(i,391), 0, 18, 'ice');
+    addSurface(alongRoute(i,457), alongRoute(i,525), 0, 18, 'ice');
+    addSurface(alongRoute(i,612), alongRoute(i,729), -.6, 8.6, 'ice');
   } else {
-    addSurface(116, 179, 0, 9.4, 'ice');
-    addSurface(367, 418, 0, 8.1, 'stone');
-    addSurface(482, 554, -1.1, 6.0, 'ice');
-    addSurface(585, 685, 0, 11, 'ice');
-    addSurface(738, 802, 1.1, 8.6, 'ice');
-    addSurface(914, 968, 1.2, 6.6, 'stone');
+    addSurface(alongRoute(i,116), alongRoute(i,179), 0, 9.4, 'ice');
+    addSurface(alongRoute(i,367), alongRoute(i,418), 0, 8.1, 'stone');
+    addSurface(alongRoute(i,482), alongRoute(i,554), -1.1, 6.0, 'ice');
+    addSurface(alongRoute(i,585), alongRoute(i,685), 0, 11, 'ice');
+    addSurface(alongRoute(i,738), alongRoute(i,802), 1.1, 8.6, 'ice');
+    addSurface(alongRoute(i,914), alongRoute(i,968), 1.2, 6.6, 'stone');
   }
 
   // Composed snow strips alternate sides; each has room for a deliberate approach on the marked surface.
@@ -333,6 +341,17 @@ export function makeLevel(index: number, seed: number): Level {
     if (boostSites.some(strip => z >= strip-12 && z <= strip+16)) continue;
     if (springs.some(f=>z >= f.start-3.1 && z<=f.end+5.4)) continue;
     slots.push(z);
+  }
+  // Reserve a small number of well-spaced alternate slots so the exact
+  // moving count never depends on which random spacings hit relief zones.
+  if(i>0&&slots.length<=c.movers){
+    for(let z=minZ+2;z<finalApproach-10&&slots.length<=c.movers;z+=2.31){
+      if(b&&z>=b[0]-18&&z<=b[1]+18)continue;
+      if(boostSites.some(strip=>z>=strip-12&&z<=strip+16))continue;
+      if(springs.some(f=>z>=f.start-3.1&&z<=f.end+5.4))continue;
+      if(slots.every(other=>Math.abs(other-z)>=8.4))slots.push(z);
+    }
+    slots.sort((a,b)=>a-b);
   }
   const movingKinds: readonly Hazard['kind'][] = i === 0
     ? ['rotator', 'gate', 'deer', 'roller', 'rotator']
@@ -369,7 +388,7 @@ export function makeLevel(index: number, seed: number): Level {
     level.hazards.push({ z: 180, x: 0, kind: 'log', radius: 1.75, height: .64 });
     level.hazards.push({ z: 418, x: 0, kind: 'log', radius: 1.83, height: .72 });
   } else if (i === 2) {
-    level.hazards.push({ z: 855, x: 0, kind: 'log', radius: 1.8, height: .78 });
+    level.hazards.push({ z: alongRoute(i,855), x: 0, kind: 'log', radius: 1.8, height: .78 });
   }
   // A second, independent seeded pass places small solid scenery on the
   // playable shoulders. It must not move any established obstacle or fill the

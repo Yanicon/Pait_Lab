@@ -21,6 +21,43 @@ type Props={profile:string;onExit:()=>void;reduced:boolean;startsMuted:boolean;m
 export default function SnowQuest(props:Props){
   const [parts,setParts]=useState(()=>restoredParts(props.profile));
   const [muted,setMuted]=useState(props.startsMuted);
+  // A new Attempt resets physics and foley, not the musical phrase.
+  const score=useRef<ReturnType<typeof createSnowQuestMusic>|null>(null);
+  const scoreStarted=useRef(false);
+  const scorePhase=useRef<Phase>('ready');
+  const mutedForScore=useRef(props.startsMuted);
+  const musicEnabled=useRef(props.musicEnabled);
+  musicEnabled.current=props.musicEnabled;
+  const syncScore=useCallback((intensity?:number)=>{
+    const phase=scorePhase.current;
+    const active=scoreStarted.current&&!document.hidden
+      &&phase!=='paused'&&phase!=='complete'&&phase!=='noWebGL';
+    score.current?.update({active,enabled:musicEnabled.current&&!mutedForScore.current,intensity});
+  },[]);
+  useEffect(()=>{
+    const instance=createSnowQuestMusic();
+    score.current=instance;
+    const visibility=()=>syncScore();
+    document.addEventListener('visibilitychange',visibility);
+    syncScore();
+    return()=>{
+      document.removeEventListener('visibilitychange',visibility);
+      instance.dispose();score.current=null;
+    };
+  },[syncScore]);
+  useEffect(()=>syncScore(),[props.musicEnabled,syncScore]);
+  const transitionScore=useCallback((phase:Phase)=>{
+    scorePhase.current=phase;
+    if(phase==='running')scoreStarted.current=true;
+    syncScore();
+  },[syncScore]);
+  const unlockScore=useCallback(()=>{
+    if(scoreStarted.current&&musicEnabled.current&&!mutedForScore.current)score.current?.unlock();
+  },[]);
+  const changeMute=useCallback((value:boolean)=>{
+    mutedForScore.current=value;
+    setMuted(value);syncScore();
+  },[syncScore]);
   const [replay,setReplay]=useState(false);
   const [attempt,setAttempt]=useState(()=>({stage:Math.min(parts,2),seed:seed()}));
   const retry=useCallback((stage:number)=>setAttempt({stage,seed:seed()}),[]);
@@ -29,30 +66,25 @@ export default function SnowQuest(props:Props){
     const saved=keepParts(props.profile,n);
     setParts(replay?n:saved);
   },[props.profile,replay]);
-  return <Attempt key={attempt.stage+':'+attempt.seed} {...props} startsMuted={muted} onMute={setMuted} attempt={attempt} parts={parts} onSave={save} retry={retry} restart={restart}/>;
+  return <Attempt key={attempt.stage+':'+attempt.seed} {...props} startsMuted={muted} onMute={changeMute} transitionScore={transitionScore} unlockScore={unlockScore} syncScore={syncScore} attempt={attempt} parts={parts} onSave={save} retry={retry} restart={restart}/>;
 }
 
-function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,onMute,musicEnabled,unlockEffects,play}:Props&{
+function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,onMute,transitionScore,unlockScore,syncScore,unlockEffects,play}:Props&{
   attempt:{stage:number;seed:number};parts:number;onSave:(n:number)=>void;onMute:(v:boolean)=>void;retry:(stage:number)=>void;restart:()=>void;
+  transitionScore:(phase:Phase)=>void;unlockScore:()=>void;syncScore:(intensity?:number)=>void;
 }){
   const level=useMemo(()=>makeLevel(attempt.stage,attempt.seed),[attempt]);
   const [phase,setPhase]=useState<Phase>(parts===3?'complete':'ready');
   const phaseRef=useRef<Phase>(phase);
   const muteRef=useRef(startsMuted), [muted,setMuted]=useState(startsMuted);
-  const score=useRef<ReturnType<typeof createSnowQuestMusic>|null>(null);
   const foley=useRef<ReturnType<typeof createSnowQuestFoley>|null>(null);
-  const musicRef=useRef(musicEnabled);musicRef.current=musicEnabled;
   const hasStarted=useRef(false);
   useEffect(()=>{
-    const instance=createSnowQuestMusic();
     const effects=createSnowQuestFoley();
     effects.setEnabled(!muteRef.current);
-    score.current=instance;foley.current=effects;
-    return()=>{instance.dispose();effects.dispose();score.current=null;foley.current=null;};
+    foley.current=effects;
+    return()=>{effects.dispose();foley.current=null;};
   },[]);
-  useEffect(()=>{
-    score.current?.update({active:phaseRef.current==='running',enabled:musicEnabled&&!muteRef.current});
-  },[musicEnabled]);
   const reducedRef=useRef(reduced);reducedRef.current=reduced;
   const partsRef=useRef(parts);partsRef.current=parts;
   const area=useRef<HTMLElement>(null), canvas=useRef<HTMLCanvasElement>(null), panel=useRef<HTMLDivElement>(null);
@@ -73,13 +105,13 @@ function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,
   const audio=useCallback((cue:SoundCue)=>{if(!muteRef.current)play(cue);},[play]);
   const move=useCallback((p:Phase)=>{
     phaseRef.current=p;setPhase(p);clear();
-    score.current?.update({active:p==='running',enabled:musicRef.current&&!muteRef.current});
+    transitionScore(p);
     foley.current?.setPlaying(p==='running',p==='lost'||p==='small'||p==='stageWon'||p==='complete');
     if(p==='running')area.current?.focus({preventScroll:true});
-  },[clear]);
+  },[clear,transitionScore]);
   const unlock=useCallback(()=>{
-    if(!muteRef.current){unlockEffects();score.current?.unlock();foley.current?.unlock();}
-  },[unlockEffects]);
+    if(!muteRef.current){unlockEffects();unlockScore();foley.current?.unlock();}
+  },[unlockEffects,unlockScore]);
 
   useEffect(()=>{
     const node=canvas.current;if(!node)return;
@@ -143,7 +175,7 @@ function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,
                 h.kind==='deer'?.56:.35);
             }
           }
-          if(run.status==='running')score.current?.update({active:true,enabled:musicRef.current&&!muteRef.current,intensity:pct((run.speed-6)*8+chase*41+wind*27+(boostRemaining(run)>0?45:0))/100});
+          if(run.status==='running')syncScore(pct((run.speed-6)*8+chase*41+wind*27+(boostRemaining(run)>0?45:0))/100);
         }
         if(run.status==='won'){
           staged=attempt.stage+1;celebration=.001;onSave(staged);move(attempt.stage===2?'complete':'stageWon');audio('deliver');
@@ -165,7 +197,7 @@ function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,
     window.addEventListener('blur',visibility);
     raf=requestAnimationFrame(frame);
     return()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('blur',visibility);node.removeEventListener('webglcontextlost',lostContext);scene.dispose();};
-  },[level,initial,attempt.stage,move,onSave,audio]);
+  },[level,initial,attempt.stage,move,onSave,audio,syncScore]);
   
   useEffect(()=>{
     const keydown=(e:KeyboardEvent)=>{
@@ -216,12 +248,10 @@ function Attempt({attempt,parts,onSave,retry,restart,onExit,reduced,startsMuted,
     muteRef.current=!muteRef.current;setMuted(muteRef.current);onMute(muteRef.current);
     foley.current?.setEnabled(!muteRef.current);
     if(!muteRef.current){unlock();audio('select');}
-    score.current?.update({active:phaseRef.current==='running',enabled:musicRef.current&&!muteRef.current});
   };
   const go=()=>{
     hasStarted.current=true;
-    unlock();
-    audio('confirm');move('running');
+    move('running');unlock();audio('confirm');
   };
   const progress=100*hud.z/level.length;
   const size=Math.round(100*hud.radius/level.target);

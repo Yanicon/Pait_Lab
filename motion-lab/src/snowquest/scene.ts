@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { bearBody, boostRemaining, courseFeatures, featurePose, finishSnowStart, hazardHalfDepth, hazardPose, isBridge, springTopHeight, surfaceAt, trackCenter, trackHeight, trackWidth, treeTrunkScale, type CourseFeature, type Hazard, type Level, type Run } from './physics';
+import { bearBody, boostRemaining, courseDistance, courseFeatures, featurePose, finishSnowStart, hazardHalfDepth, hazardPose, isBridge, springTopHeight, surfaceAt, trackCenter, trackHeight, trackWidth, treeTrunkScale, type CourseFeature, type Hazard, type Level, type Run } from './physics';
 import { createVillage } from './village';
 import { createWeather } from './weather';
 import { createSpeedLens } from './speedLens';
@@ -27,13 +27,14 @@ const sampledZ = (l:Level,z:number) => limit(z,0,l.length);
 const center = (l:Level,z:number) => trackCenter(l,sampledZ(l,z));
 const height = (l:Level,z:number) => trackHeight(l,sampledZ(l,z));
 const halfWidth = (l:Level,z:number) => trackWidth(l,sampledZ(l,z));
-const ridgePhase = (z:number) => smooth(280,420,z)*(1-smooth(730,835,z));
+const ridgePhase = (l:Level,z:number) => smooth(courseDistance(l,280),courseDistance(l,420),z)
+  *(1-smooth(courseDistance(l,730),courseDistance(l,835),z));
 function surfaceY(l:Level,x:number,z:number){
   const y=height(l,z), d=Math.abs(x-center(l,z)), half=halfWidth(l,z);
   const outside=smooth(half*.78,half+2,d);
   const hills=(3.1+3*sin(z*.039))*shape(x,z)+3.7*sin(x*.05+z*.02);
-  const close=l.id===3?ridgePhase(z)*8*smooth(half+1,half+11,d):0;
-  const canyon=l.id===3?ridgePhase(z)*11*smooth(half+8,half+26,d):0;
+  const close=l.id===3?ridgePhase(l,z)*8*smooth(half+1,half+11,d):0;
+  const canyon=l.id===3?ridgePhase(l,z)*11*smooth(half+8,half+26,d):0;
   const bridge=(l.id===2||l.id===3)&&isBridge(l,sampledZ(l,z));
   const bank=bridge?smooth(half-.5,half+2,d)*(1-smooth(half+19,half+34,d))*-3.1:0;
   const quiet=z>l.length-15?mix(1,.2,smooth(l.length-15,l.length+5,z)):1;
@@ -140,7 +141,7 @@ function landscape(level:Level,start:number,end:number) {
       const sf=z>=0&&z<=level.length?surfaceAt(level,z,x):'packed';
       const texture=shape(x,z), shoulder=smooth(.82,1.35,Math.abs(f));
       off.copy(terrainSnow).lerp(bulkSnow,limit(texture*.21+.21,0,.5));
-      if(level.id===3)off.lerp(cliff,ridgePhase(z)*smooth(1.2,2.3,Math.abs(f))*(.23+.6*smooth(-.2,.95,texture)));
+      if(level.id===3)off.lerp(cliff,ridgePhase(level,z)*smooth(1.2,2.3,Math.abs(f))*(.23+.6*smooth(-.2,.95,texture)));
       packed.copy(sf==='ice'?ice:sf==='powder'?powder:sf==='drift'?drift:sf==='stone'?stone:hard);
       if(sf==='ice')packed.lerp(iceFrost,.15+.17*sin(z*.58+x*.42)+.085*cos(x*2.7+z*.37));
       if(z>=finalSnow&&z<=level.length)packed.lerp(powder,.58+.18*sin(z*.32+x*.76));
@@ -761,7 +762,7 @@ export function createScene(canvas:HTMLCanvasElement, level:Level) {
       if(i%3===0)stones.push({x,y:y-.06,z,sx:size,sy:size*.51,sz:size*.74,spin:rand()*TAU});
       else snowbanks.push({x,y:y-.14,z,sx:size*1.51,sy:size*.45,sz:size*.65,spin:rand()*TAU});
     }
-    if(level.id===3&&ridgePhase(start+CHUNK*.5)>.15){
+    if(level.id===3&&ridgePhase(level,start+CHUNK*.5)>.15){
       for(let i=0;i<15;i++){
         const z=start+rand()*CHUNK,s=i%2?1:-1,spread=7+rand()*11;
         const size=2.1+rand()*4.4;
@@ -981,9 +982,9 @@ export function createScene(canvas:HTMLCanvasElement, level:Level) {
       }
     }
     if(avalanche){
-      avalanche.visible=z>322&&z<755;
+      avalanche.visible=z>courseDistance(level,322)&&z<courseDistance(level,755);
       if(avalanche.visible){
-        const lead=limit(Math.floor((z+34)/47)*47,366,715);
+        const lead=limit(Math.floor((z+34)/47)*47,courseDistance(level,366),courseDistance(level,715));
         for(let i=0;i<mistFall.length;i++){
           const [a,b,c]=mistFall[i], t=reduced?a:(run.time*.29+a)%1, zz=lead+(b-.5)*24+22*t;
           const lateral=halfWidth(level,zz)+7.1+14*(1-t), xx=center(level,zz)-lateral;
